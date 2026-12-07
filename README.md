@@ -11,7 +11,7 @@ Built for the [eve Builder Challenge](https://eve.dev/challenge).
 | Agent | What it does |
 | --- | --- |
 | **Editor** (root agent) | Decides what runs, checks every fact against the primary source, writes in Spanish and English, renders the issue and asks the team for the OK in Telegram. |
-| **Cronista** (subagent) | Sweeps free sources: GitHub releases, changelogs and newsrooms over RSS, design and culture blogs, Hacker News, Reddit, Bluesky, and every link the team drops in the group. Looks for **crossings**: announcements from different places that say something together that none of them says alone. |
+| **Cronista** (subagent) | Sweeps free sources: GitHub releases, changelogs and newsrooms over RSS, design and culture blogs, Hacker News, Bluesky, and every link the team drops in the group. Looks for **crossings**: announcements from different places that say something together that none of them says alone. |
 | **Curador** (subagent) | Reads the studio's own Are.na channels to learn its eye, then searches Are.na for new references that match. Always links and credits the original. |
 
 ## How it learns

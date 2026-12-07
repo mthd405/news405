@@ -15,7 +15,7 @@ async function log(quien: Quien, que: string, detalle?: string) {
 export const leerFuentes = (quien: Quien) =>
   defineTool({
     description:
-      "Barre las fuentes fijas gratis del diario (releases de GitHub, changelogs y newsrooms por RSS, blogs de diseño, cripto y cultura, Reddit, Hacker News, Bluesky) y devuelve los items de las últimas horas. Filtrá por tema para gastar menos.",
+      "Barre las fuentes fijas gratis del diario (releases de GitHub, changelogs y newsrooms por RSS, blogs de diseño, cripto y cultura, Hacker News, Bluesky) y devuelve los items de las últimas horas. Filtrá por tema para gastar menos.",
     inputSchema: z.object({
       horas: z.number().int().min(6).max(168).default(30).describe("Ventana hacia atrás, en horas"),
       temas: z

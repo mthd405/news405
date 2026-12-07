@@ -40,24 +40,13 @@ export const FEEDS: FuenteFeed[] = [
   // Diseño y desarrollo web
   { nombre: "Codrops", url: "https://tympanus.net/codrops/feed/", tema: "diseño", peso: 2 },
   { nombre: "Sidebar", url: "https://sidebar.io/feed.xml", tema: "diseño", peso: 2 },
-  { nombre: "Brand New", url: "https://www.underconsideration.com/brandnew/index.xml", tema: "diseño", peso: 2 },
-  { nombre: "It's Nice That", url: "https://www.itsnicethat.com/rss", tema: "diseño", peso: 1 },
+  { nombre: "It's Nice That", url: "https://feeds.feedburner.com/itsnicethat/SlXC", tema: "diseño", peso: 1 },
   // Cripto
   { nombre: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/", tema: "cripto", peso: 1 },
   { nombre: "The Defiant", url: "https://thedefiant.io/api/feed", tema: "cripto", peso: 1 },
   // Cultura y moda
   { nombre: "Highsnobiety", url: "https://www.highsnobiety.com/feed/", tema: "cultura", peso: 1 },
   { nombre: "Hypebeast", url: "https://hypebeast.com/feed", tema: "cultura", peso: 1 },
-];
-
-// Subreddits: experiencia de gente que lo usa de verdad. Se leen por RSS.
-export const SUBREDDITS: Array<{ sub: string; tema: Tema }> = [
-  { sub: "ClaudeAI", tema: "ia" },
-  { sub: "LocalLLaMA", tema: "ia" },
-  { sub: "webdev", tema: "dev" },
-  { sub: "web_design", tema: "diseño" },
-  { sub: "threejs", tema: "dev" },
-  { sub: "graphic_design", tema: "diseño" },
 ];
 
 // Cuentas de Bluesky para mirar (handle, sin @). Se leen con la API pública, sin login.

@@ -1,7 +1,7 @@
-// Lectores de fuentes gratis: RSS/Atom, releases de GitHub, Hacker News, Reddit, Bluesky.
+// Lectores de fuentes gratis: RSS/Atom, releases de GitHub, Hacker News, Bluesky.
 // Cada lector devuelve items compactos y nunca tira: si una fuente falla, lo anota en `errores`.
 
-import { BLUESKY, FEEDS, REPOS, SUBREDDITS, type Tema } from "./fuentes";
+import { BLUESKY, FEEDS, REPOS, type Tema } from "./fuentes";
 
 export interface Item {
   fuente: string;
@@ -185,13 +185,6 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
     tareas.push({
       fuente: f.nombre,
       correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: 10, puntaje: f.peso, primaria: f.primaria }),
-    });
-  }
-  for (const s of SUBREDDITS) {
-    if (!quiere(s.tema)) continue;
-    tareas.push({
-      fuente: `r/${s.sub}`,
-      correr: () => leerFeed(`r/${s.sub}`, `https://www.reddit.com/r/${s.sub}/top/.rss?t=day`, s.tema, { desde, max: 8 }),
     });
   }
   for (const b of BLUESKY) {
