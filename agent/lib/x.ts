@@ -1,4 +1,6 @@
-// X (Twitter). Dos caminos:
+// X (Twitter). Tres caminos (el 0 es el de todos los días y es gratis):
+//
+//   0. La red del estudio (RED_X), leída por FxTwitter de madrugada: ver agent/lib/redx.ts.
 //
 //   1. La toma del día (TOMA_X): posts leídos a mano desde un navegador con sesión, con las mismas
 //      búsquedas que usa el lector automático. Se guardan acá con su link, su fecha y sus me gusta, y
@@ -365,7 +367,12 @@ const aItem = (p: PostX): Item => ({
 
 // Lo de X que entra al radar: la toma del día y, si hay clave, la API.
 export async function leerX(desde: Date): Promise<Item[]> {
-  const toma = TOMA_X.filter((p) => Date.parse(p.fecha) >= desde.getTime()).map(aItem);
+  const tomaManual = TOMA_X.filter((p) => Date.parse(p.fecha) >= desde.getTime()).map(aItem);
+  // La red leída gratis por FxTwitter en las tareas de la madrugada. La toma a mano gana si repiten.
+  const { itemsDeRed } = await import("./redx");
+  const yaEstan = new Set(tomaManual.map((t) => t.url));
+  const red = await itemsDeRed(desde).catch(() => []);
+  const toma = [...tomaManual, ...red.filter((t) => !yaEstan.has(t.url))];
   const token = process.env.X_BEARER_TOKEN;
   if (!token) return toma;
   const deApi = (await Promise.allSettled(BUSQUEDAS_X.map((b) => buscar(b, desde, token)))).flatMap((r) =>

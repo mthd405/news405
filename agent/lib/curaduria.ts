@@ -177,11 +177,12 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
   // Las cuentas de la red del estudio que lo levantaron cuentan como medios que lo confirman.
   const ecos = it.ecos?.length ?? 0;
   if (ecos) razones.push(`lo levantaron ${ecos} cuenta${ecos > 1 ? "s" : ""} de la red`);
-  const medios = Math.max(extra.medios ?? 1, 1 + ecos);
+  // Dos ecos valen un medio: un repost pesa menos que una nota propia. JOYCO con 7 ecos vale como 4 medios.
+  const medios = Math.max(extra.medios ?? 1, 1 + Math.min(Math.ceil(ecos / 2), 3));
   const clase = noticia.length > color.length || (noticia.length === color.length && color.length === 0 && medios > 1) ? "noticia" : "color";
   if (medios > 1) {
     p += (clase === "noticia" ? 2 : 0.8) * Math.min(medios - 1, 3);
-    if (medios > ecos + 1 || !ecos) razones.push(`lo publicaron ${medios} medios`);
+    if ((extra.medios ?? 1) > 1) razones.push(`lo publicaron ${extra.medios} medios`);
   }
   // Actualidad: lo de las últimas horas suma; lo de ayer o antes resta.
   if (it.fecha) {

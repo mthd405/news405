@@ -31,10 +31,10 @@ Ningún medio pesa más que otro: lo que decide es la noticia misma.
 
 La portada del radar sale de la misma regla, sin modelo, en `agent/lib/curaduria.ts`: **el recorte son 18 notas** (cupo por tema con diseño primero, máximo dos por fuente, lugar para el under) y **la curaduría ampliada llega a 40**. X entra por `agent/lib/x.ts` (la toma del día y, cuando haya clave, la API). Si el equipo corrige el criterio, se cambia ahí y acá.
 
-**X sin navegador.** Los agentes no entran a X con una sesión. X llega por tres caminos, de más a menos confiable:
-1. **Los links que manda el equipo** a la bandeja: cada post se lee entero y gratis con `leer_pagina` (usa FxTwitter). Es la señal más fuerte.
-2. **La red del estudio** (`RED_X` en `x.ts`): las cuentas de diseño, desarrollo, arte y cultura que siguen @s4nt1_405, @cifu_405 y @mthd_405. Casi todas publican lo mismo en otro lado (su sitio, GitHub, Bluesky, newsletter): cuando un post de la red trae un link, la noticia se confirma ahí, no en X.
-3. **La API de X**, solo si el equipo carga `X_BEARER_TOKEN` en Vercel (es paga, lo decide el equipo): busca por tema y lee la red de a 16 cuentas.
+**X sin navegador y sin pagar.** Los agentes no entran a X con una sesión y no hay API paga. X llega así:
+1. **La red del estudio** (`RED_X` en `x.ts`): las cuentas de diseño, desarrollo, arte y cultura que siguen @s4nt1_405, @cifu_405 y @mthd_405. Se leen gratis por FxTwitter tres veces por día (`agent/schedules/red-x/`, `agent/lib/redx.ts`) y entran al radar como cualquier fuente. Es la fuente principal de lo que pasa antes de que lo publiquen los medios: un estudio lanza algo y su gente lo levanta. Para sumar una cuenta, se agrega a `RED_X`.
+2. **Los links que manda el equipo** a la bandeja: sirven para afinar el criterio, no para llenar el diario. El diario tiene que traer lo que el equipo todavía no vio.
+3. Cuando un post trae un link, la noticia se confirma en ese sitio, no en X.
 Cuando varias cuentas de la red levantan lo mismo (`ecos`), cuenta como medios que lo confirman. Cada nota de X dice **quién lo publica** (`quien`): quién es, para quién trabaja y si es la fuente oficial o alguien que lo cuenta.
 
 El diario se lee sobre un **globo**: cada nota y cada breve tiene un `lugar`. Si la noticia pasa en un lugar físico, va ahí. Si es digital, va a la sede de la empresa, estudio o persona de la que se habla: algo de Vercel va a San Francisco aunque sea un anuncio online; algo de Mercado Libre va a Buenos Aires. Coordenadas de la ciudad con dos decimales, y en `motivo` por qué ahí ("sede de Vercel", "pasa en Milán"). Si la nota cruza cosas de varias ciudades, las otras van en `otros_lugares`.
