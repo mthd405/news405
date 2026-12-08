@@ -13,7 +13,7 @@
 // alguien que nadie conoce y pega igual. La curaduría ampliada son las 40 que siguen.
 // Las listas se editan acá; el criterio en palabras está en CRITERIO y en agent/instructions.md.
 
-import type { Tema } from "./fuentes";
+import { FEEDS, type Tema } from "./fuentes";
 import type { Item } from "./lectores";
 
 export interface Curado {
@@ -86,10 +86,13 @@ const AFINIDAD: Senal[] = [
   [/\b(salone|design week|design miami|fashion week|met gala|couture|luxury|lvmh|kering|chanel|prada|gucci|fashion)\b/i, "moda y diseño de producto"],
   [/\b(music|album|label|streaming|royalt(y|ies)|record(ing)? industry|concert|tour|festival|film|cinema|box office|studio|publishing|publisher|magazine|newspaper|media)\b/i, "industria cultural"],
   [/\b(creator|internet culture|meme|platform|subscription|newsletter economy|games?|gaming|video game)\b/i, "cultura de internet"],
-  [/\b(argentin\w*|buenos aires|latin america|latinoam\w*|milei)\b/i, "cerca nuestro"],
   // Castellano
   [/\b(inteligencia artificial|diseño|arquitectura|museo|bienal|muestra|exposición|artista|galería|editorial|música|cine|moda|tecnolog\w+)\b/i, "afinidad (castellano)"],
 ];
+
+// Argentina y la región: suma aparte, no compite con la afinidad por oficio.
+const ARGENTINA = /\b(argentin\w*|buenos aires|córdoba|rosario|mendoza|montevideo|uruguay\w*|latin america|latam|latinoam\w*)\b/i;
+const FUENTES_AR = new Set(FEEDS.filter((f) => f.sede === "Buenos Aires").map((f) => f.nombre));
 
 // 2. Lo que no es para este diario.
 const AFUERA: Senal[] = [
@@ -147,6 +150,10 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
   p += afinidad.reduce((s, r) => s + (DISENO.has(r) ? 1.8 : 1.2), 0) - afuera.length * 3;
   razones.push(...afinidad.map((r) => `toca al oficio: ${r}`), ...afuera.map((r) => `− fuera de línea: ${r}`));
   if (it.tema === "diseño") { p += 0.8; razones.push("diseño va primero"); }
+  // Lo que pasa en Argentina y la región, y lo que lanza un estudio o alguien independiente
+  // (el caso JOYCO con PortalGL), es lo que más le interesa al equipo.
+  if (!afuera.length && (ARGENTINA.test(`${contexto} ${it.quien ?? ""}`) || FUENTES_AR.has(it.fuente))) { p += 1.5; razones.push("Argentina o la región"); }
+  if (under && noticia.includes("lanzamiento o anuncio")) { p += 1; razones.push("lo lanza un estudio o alguien independiente"); }
 
   // 3. ¿es de ahora y está confirmado?
   if (it.primaria) { p += 1; razones.push("fuente oficial"); }
