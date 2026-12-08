@@ -54,7 +54,8 @@ function cercanos(a: Item, b: Item): boolean {
 }
 
 export function cruzar(items: Item[]): Cruce {
-  const docs = items.map((it) => ({ it, t: terminos(`${it.titulo}`) }));
+  // Solo títulos: con la bajada aparecen cruces falsos ("wall street", "house stories").
+  const docs = items.map((it) => ({ it, t: terminos(it.titulo) }));
   const df = new Map<string, number>();
   for (const d of docs) for (const w of d.t) df.set(w, (df.get(w) ?? 0) + 1);
   const raro = (w: string) => {

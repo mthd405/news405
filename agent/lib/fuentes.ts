@@ -43,6 +43,10 @@ export const FEEDS: FuenteFeed[] = [
   // Tecnología en el mundo (no solo Silicon Valley)
   { nombre: "Rest of World", url: "https://restofworld.org/feed/latest", tema: "mundo", peso: 2 },
   { nombre: "The Verge", url: "https://www.theverge.com/rss/index.xml", tema: "ia", peso: 1 },
+  { nombre: "TechCrunch", url: "https://techcrunch.com/feed/", tema: "ia", peso: 1 },
+  { nombre: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index", tema: "ia", peso: 1 },
+  { nombre: "WIRED", url: "https://www.wired.com/feed/rss", tema: "ia", peso: 1 },
+  { nombre: "404 Media", url: "https://www.404media.co/rss/", tema: "ia", peso: 2 },
   // Diseño y desarrollo web
   { nombre: "Codrops", url: "https://tympanus.net/codrops/feed/", tema: "diseño", peso: 2 },
   { nombre: "Sidebar", url: "https://sidebar.io/feed.xml", tema: "diseño", peso: 2 },

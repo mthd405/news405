@@ -3,6 +3,8 @@
 // el radar es el ruido de fondo, para ver dónde se está moviendo algo.
 
 import { filtrar } from "./antislop";
+import { rastrear, type Rastro } from "./citas";
+import { duenoDe, type Dueno } from "./duenos";
 import { cruzar, type Tema } from "./cruces";
 import { FEEDS, REPOS } from "./fuentes";
 import { leerTodo, type Item } from "./lectores";
@@ -22,10 +24,11 @@ export interface PuntoRadar {
 export interface Radar {
   puntos: PuntoRadar[];
   sinLugar: number;
-  temas: Tema[];
+  temas: Array<Tema & { rastro?: Rastro }>;
   primeros: Array<{ fuente: string; veces: number; ventaja_media_min?: number }>;
   descartados: { total: number; porMotivo: Record<string, number> };
   revisados: number;
+  duenos: Record<string, Dueno>; // quién está detrás de cada medio que aparece
 }
 
 function sedeDeFuente(it: Item): { lugar: Lugar; motivo: string } | null {
@@ -75,13 +78,21 @@ export async function radar(horas = 48): Promise<Radar> {
     if (p) puntos.push({ ...p, tema_id: temaDe.get(it.url) });
     else sinLugar++;
   }
+  // El rastro (a quién cita cada nota) para los temas más calientes: lee las notas completas.
+  const rastros = await Promise.all(temas.slice(0, 10).map((t) => rastrear(t).catch(() => undefined)));
   const datos: Radar = {
     puntos,
     sinLugar,
-    temas,
+    temas: temas.map((t, i) => ({ ...t, rastro: rastros[i] })),
     primeros,
     descartados: { total: f.descartes.length, porMotivo: f.porMotivo },
     revisados: unicos.length,
+    duenos: Object.fromEntries(
+      [...new Set(unicos.map((i) => i.fuente))].flatMap((f) => {
+        const d = duenoDe(f);
+        return d ? [[f, d]] : [];
+      }),
+    ),
   };
   cache = { t: Date.now(), horas, datos };
   return datos;
