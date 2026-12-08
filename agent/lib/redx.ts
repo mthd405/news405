@@ -169,7 +169,8 @@ export async function itemsDeRed(desde: Date): Promise<Item[]> {
     vistos.add(p.url);
     if (p.respuesta || PROPIAS.has(p.handle) || Date.parse(p.fecha) < desde.getTime()) continue;
     const texto = limpiar(p.texto);
-    if (texto.length < 25 || PUBLICIDAD.test(p.texto)) continue;
+    // Lo que arranca con una mención es una respuesta encubierta; no se entiende solo.
+    if (texto.length < 25 || texto.startsWith("@") || PUBLICIDAD.test(p.texto)) continue;
     // Un repost de la red puede ser un meme: tiene que hablar del oficio o anunciar algo.
     if (!OFICIO.test(`${texto} ${p.tarjeta ?? ""}`)) continue;
     const ecos = new Set([...(porUrl.get(p.url) ?? []), ...(p.enlace ? porSitio.get(p.enlace) ?? [] : [])]);
