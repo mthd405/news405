@@ -130,8 +130,50 @@ export function radar(horas = 48): Promise<Radar> {
   return datos;
 }
 
+// La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
+// los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
+export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
+
+export async function radarGuardado(horas: number, forzar = false): Promise<Radar> {
+  const { leerJSON, escribirJSON } = await import("./store");
+  const clave = `radar/${horas}.json`;
+  if (!forzar) {
+    const g = await leerJSON<Radar>(clave);
+    if (g && Date.now() - Date.parse(g.generado) < 30 * 3.6e6) return g;
+  }
+  const d = await radar(horas);
+  await escribirJSON(clave, d).catch((e) => console.error(`[news_405] no se pudo guardar ${clave}`, e));
+  return d;
+}
+
+// Historial: cada día se guarda lo curado (recorte y ampliada), para que la semana y el mes no dependan
+// de cuánto guarda cada feed (la mayoría tiene solo los últimos días). Lo escribe el schedule radar-largo.
+export async function guardarHistorial(d: Radar): Promise<number> {
+  const { leerJSON, escribirJSON, hoyBA } = await import("./store");
+  const clave = `historial/${hoyBA()}.json`;
+  const previos = (await leerJSON<Item[]>(clave)) ?? [];
+  const nuevos: Item[] = d.notas
+    .filter((n) => n.portada || n.ampliada)
+    .map((n) => ({ fuente: n.fuente, tema: n.tema, titulo: n.titulo, url: n.url, fecha: n.fecha, resumen: n.resumen, imagen: n.imagen, quien: n.quien, ecos: n.ecos }));
+  const todos = [...new Map([...previos, ...nuevos].map((it) => [it.url, it])).values()];
+  await escribirJSON(clave, todos);
+  return todos.length;
+}
+
+async function leerHistorial(horas: number): Promise<Item[]> {
+  const { leerJSON, listar } = await import("./store");
+  const desde = new Date(Date.now() - horas * 3.6e6).toISOString().slice(0, 10);
+  const claves = (await listar("historial/")).filter((k) => k.slice(-15, -5) >= desde);
+  const dias = await Promise.all(claves.map((k) => leerJSON<Item[]>(k).catch(() => null)));
+  return dias.flatMap((d) => d ?? []);
+}
+
 async function armarRadar(horas: number): Promise<Radar> {
-  const { items, errores } = await leerTodo({ horas });
+  const lectura = await leerTodo({ horas });
+  const errores = lectura.errores;
+  let items = lectura.items;
+  // El historial va primero: si una nota está en los dos, gana la lectura de hoy (trae votos y me gusta).
+  if (horas > 48) items = (await leerHistorial(horas).catch(() => [] as Item[])).concat(items);
   const unicos = [...new Map(items.map((it) => [it.url, it])).values()];
   const filtrado = filtrar(unicos);
   const { temas, primeros, temaDe } = cruzar(filtrado.pasan);

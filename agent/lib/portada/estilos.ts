@@ -49,7 +49,7 @@ html[data-lang="es"] .l-en,html[data-lang="en"] .l-es{display:none}
 /* ---------- estructura: noticias a la izquierda, globo fijo a la derecha ---------- */
 .app{display:grid;grid-template-columns:minmax(0,1fr) var(--globo)}
 main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - var(--cabeza))}
-.globo{position:sticky;top:var(--cabeza);height:calc(100dvh - var(--cabeza));overflow-y:auto;scrollbar-width:none;
+.globo{position:sticky;top:calc(var(--cabeza) + var(--husos) + 1px);height:calc(100dvh - var(--cabeza) - var(--husos) - 1px);overflow-y:auto;scrollbar-width:none;
   padding:14px 16px 20px;display:flex;flex-direction:column;gap:12px}
 .globo .rotulo{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:12px;color:var(--mute)}
 .globo .rotulo b{color:var(--texto);font-weight:500}
@@ -80,7 +80,8 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
   .cabeza .der button{padding-left:16px}
 }
 @media (max-width:900px){.reloj{display:none}}
-.mercados{border-bottom:1px solid var(--linea)}
+/* Los precios quedan fijos debajo de la cabecera al scrollear, igual que la hora. */
+.husos.mercados{position:sticky;top:var(--cabeza);z-index:29;background:var(--bg);border-bottom:1px solid var(--linea)}
 .husos{height:var(--husos);overflow:hidden;font-family:var(--mono);font-size:11px;color:var(--mute);
   mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .husos{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}

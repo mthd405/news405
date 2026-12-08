@@ -21,7 +21,7 @@ createServer(async (req, res) => {
       const { mercados } = await import("../agent/lib/mercados");
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await mercados()));
     } else if (url.pathname === "/eve/v1/diario/radar.json") {
-      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await radar(url.searchParams.get("horas") === "168" ? 168 : 48)));
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await radar([168, 720].includes(Number(url.searchParams.get("horas"))) ? Number(url.searchParams.get("horas")) : 48)));
     } else if (url.pathname.startsWith("/eve/v1/diario/e/")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(renderEdicion(EDICION_PRUEBA, [0, 1, 2, 3, 4, 5], true));
     } else {

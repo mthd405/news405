@@ -25,8 +25,8 @@ export interface Curado {
 
 // El criterio, para mostrarlo en la página.
 export const CRITERIO = {
-  es: "news_405 es el diario de un estudio de diseño y desarrollo. Cuenta lo que pasa en diseño primero, y después en startups y tecnología, arte y cultura. Ordena por relevancia: arriba va lo que le cambia algo a más gente del oficio, como un lanzamiento de Canva, Figma o Adobe, un fallo sobre derechos de autor o una bienal; debajo, lo que lanza un estudio chico o alguien independiente y la comunidad levantó. Mira todo el mundo: Argentina y la región suman, pero no pasan adelante de una noticia más grande de otro lado. Dos vistas: hoy, lo de las últimas 48 horas, y la semana, lo más relevante de los últimos siete días. Solo hechos de ahora, con fuente: no entran opinión, preguntas, ensayos, política, guerras, celebridades, crimen, deportes ni notas de color.",
-  en: "news_405 is the paper of a design and development studio. It covers design first, then startups and technology, art and culture. It ranks by relevance: on top goes what changes something for more people in the craft, like a Canva, Figma or Adobe launch, a copyright ruling or a biennial; below, what a small studio or an independent maker launched and the community picked up. It looks at the whole world: Argentina and the region count, but they do not jump ahead of a bigger story from elsewhere. Two views: today, the last 48 hours, and the week, the most relevant of the last seven days. Only facts from now, with a source: no opinion, questions, essays, politics, wars, celebrities, crime, sports or human-interest pieces.",
+  es: "news_405 es el diario de un estudio de diseño y desarrollo. Cuenta lo que pasa en diseño primero (también dirección de arte, campañas y motion), y después en startups y tecnología, arte y cultura. Ordena por relevancia: arriba va lo que le cambia algo a más gente del oficio, como un lanzamiento de Canva, Figma o Adobe, un fallo sobre derechos de autor o una bienal; debajo, lo que lanza un estudio chico o alguien independiente y la comunidad levantó. Mira todo el mundo: Argentina y la región suman, pero no pasan adelante de una noticia más grande de otro lado. Tres vistas: hoy, lo de las últimas 48 horas; la semana, lo más relevante de los últimos siete días, y el mes, lo de los últimos treinta. Solo hechos de ahora, con fuente: no entran opinión, preguntas, ensayos, política, guerras, celebridades, crimen, deportes ni notas de color.",
+  en: "news_405 is the paper of a design and development studio. It covers design first (art direction, campaigns and motion included), then startups and technology, art and culture. It ranks by relevance: on top goes what changes something for more people in the craft, like a Canva, Figma or Adobe launch, a copyright ruling or a biennial; below, what a small studio or an independent maker launched and the community picked up. It looks at the whole world: Argentina and the region count, but they do not jump ahead of a bigger story from elsewhere. Three views: today, the last 48 hours; the week, the most relevant of the last seven days; and the month, the last thirty. Only facts from now, with a source: no opinion, questions, essays, politics, wars, celebrities, crime, sports or human-interest pieces.",
 };
 
 type Senal = [RegExp, string];
@@ -76,6 +76,8 @@ const COLOR: Senal[] = [
 
 // 2. Lo que toca al oficio del estudio.
 const AFINIDAD: Senal[] = [
+  [/\b(art direct(ion|or|ors)|creative direct(ion|or|ors)|ad campaign|campaign|commercial|music video|title sequence|motion design|motion graphics|key visual|lookbook|brand film|cgi|vfx|animation studio)\b/i, "dirección de arte"],
+  [/\b(startups?|raises|seed round|series [a-d]|y combinator|yc-backed|accelerator|unicorn|valuation)\b/i, "startups"],
   [/\b(ai|a\.i\.|llm|model|gpt|claude|gemini|grok|chatbot|agents?|machine learning|neural|inference|open weights?)\b/i, "IA"],
   [/\b(open source|developers?|api|sdk|framework|javascript|typescript|python|rust|browser|compiler|database|github|npm|programming|software|chip|gpu|nvidia)\b/i, "desarrollo"],
   [/\b(apple|google|meta|microsoft|amazon|openai|anthropic|figma|adobe|vercel|cloudflare|spotify|tiktok|youtube|instagram|x\.com|bluesky|substack|netflix|samsung|nintendo)\b/i, "plataformas"],
@@ -94,7 +96,8 @@ const AFINIDAD: Senal[] = [
 const MUESTRA = /\b(exhibition|exhibit|retrospective|survey show|biennale|biennial|triennial|documenta|art basel|frieze|manifesta|art fair|pavilions?|on view|show opens|muestra|bienal|exposición|retrospectiva|feria)\b/i;
 
 // Artistas y temas que el equipo no quiere en el diario, aunque los cubran todos los medios.
-const VETADOS = /\bbanksy\b/i;
+// objkt (mercado de NFT): tampoco.
+const VETADOS = /\b(banksy|objkt(com)?)\b/i;
 
 // Los actores grandes del oficio: lo que hacen mueve a toda la industria del diseño, el arte y la tecnología.
 const GRANDES = /\b(Canva|Figma|Adobe|Apple|Google|OpenAI|Anthropic|Microsoft|Meta|Nvidia|Autodesk|Blender|ComfyUI|Midjourney|Runway|Framer|Webflow|Vercel|GitHub|Pantone|Spotify|Netflix|Samsung|Sony|Nintendo|Amazon|TikTok|YouTube|Instagram|Shopify|Unity|Epic Games|Christie'?s|Sotheby'?s|Art Basel|Pritzker|LVMH|Prada|IKEA|Pentagram|Wolff Olins|Landor)\b/;
@@ -117,12 +120,14 @@ const AFUERA: Senal[] = [
 
 // Lo que toca al diseño suma más: es lo primero del diario.
 // La arquitectura es parte del diseño, pero pesa como cualquier otro tema: no suma extra.
-const DISENO = new Set(["diseño", "moda y diseño de producto"]);
+const DISENO = new Set(["diseño", "moda y diseño de producto", "dirección de arte"]);
 const ARQ = "toca al oficio: arquitectura y ciudad";
 export const MAX_ARQ = 2; // en el recorte, máximo de notas de arquitectura
 
 // Fuentes chicas o independientes: lo que publican cuenta como under. No suman puntaje: se les
 // guarda lugar en el recorte para que no todo sea lo que dicen las empresas y los medios grandes.
+// Fuentes de dirección de arte y motion: publican piezas, no noticias.
+const ARTE_DIR = new Set(["Motionographer", "Stash"]);
 const UNDER = new Set(["Hacker News", "Sidebar", "Codrops", "Creative Boom", "Nada Respetable", "421", "Gràffica"]);
 const esUnder = (it: Item) =>
   it.under ?? (UNDER.has(it.fuente) || it.fuente.startsWith("Bluesky"));
@@ -130,7 +135,7 @@ const esUnder = (it: Item) =>
 // El recorte y la curaduría ampliada.
 export const RECORTE = 18;
 export const AMPLIADA = 40;
-export const CUPO: Record<Tema, number> = { diseño: 7, tech: 5, arte: 3, cultura: 3 };
+export const CUPO: Record<Tema, number> = { diseño: 7, tech: 6, arte: 3, cultura: 2 };
 export const UNDER_MIN = 4; // lugares del recorte guardados para el under
 export const POR_FUENTE = 2; // en el recorte, máximo por fuente
 export const POR_FUENTE_AMPLIADA = 4;
@@ -159,7 +164,13 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
 
   // Un título que no dice qué pasó ("El infierno está vacío", "3 viajes de ida") no sirve en la
   // portada: el que lee no sabe si es una película, un libro o una muestra.
-  if (!noticia.length) {
+  // En las fuentes de dirección de arte, cada nota es una pieza nueva (una campaña, un video, unos
+  // títulos): "Estudio | Proyecto" ya dice qué pasó, y entra como trabajo publicado.
+  const pieza = ARTE_DIR.has(it.fuente) && !color.length;
+  if (pieza) {
+    p += 1.5;
+    razones.push("pieza nueva de dirección de arte");
+  } else if (!noticia.length) {
     p -= 1.5;
     razones.push("− el título no dice qué pasó");
     if (t.split(/\s+/).length < 7) p -= 1;
@@ -181,7 +192,7 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   // proyecto, un producto. No es under una nota de un medio chico ni un post sobre una empresa grande.
   const under = chico && !grande && (it.tema === "diseño" || it.tema === "tech") && noticia.includes("lanzamiento o anuncio") && !color.length;
   if (grande && noticia.length && !color.length) { p += 1.8; razones.push(`relevancia: lo hace ${grande[1]}`); }
-  if (under && noticia.includes("lanzamiento o anuncio")) { p += 0.5; razones.push("lo lanza un estudio o alguien independiente"); }
+  if (under && noticia.includes("lanzamiento o anuncio")) { p += 1.2; razones.push("lo lanza un estudio o alguien independiente"); }
   // Un obituario solo importa si es de alguien del oficio (diseño, arquitectura, moda).
   if (noticia.includes("murió alguien") && !afinidad.some((r) => DISENO.has(r))) { p -= 6; razones.push("− obituario fuera del diseño"); }
   // Arte: importa lo que se puede ir a ver (una muestra, una bienal, una feria, un pabellón), no quién
@@ -232,7 +243,7 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
     // En la semana, lo de los siete días compite parejo y lo reciente suma un poco.
     const ventana = (extra.horas ?? 48) > 48 ? extra.horas! : 30;
     if (h >= 0 && h < ventana) p += (ventana > 30 ? 0.5 : 1.5) * (1 - h / ventana);
-    else if (h >= ventana) { p -= 1; razones.push(ventana > 30 ? "− es de antes de esta semana" : "− no es de hoy"); }
+    else if (h >= ventana) { p -= 1; razones.push(ventana > 200 ? "− es de antes de este mes" : ventana > 30 ? "− es de antes de esta semana" : "− no es de hoy"); }
   }
   return { puntaje: Math.round(p * 10) / 10, clase, razones, under };
 }

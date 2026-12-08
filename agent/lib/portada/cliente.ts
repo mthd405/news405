@@ -18,7 +18,8 @@ export const CLIENTE = String.raw`
   var D = JSON.parse(document.getElementById("datos").textContent);
   var ED = D.edicion || [];
   var R = null; // el radar, cuando llega
-  var PERIODO = "hoy", RS = {}; // hoy (48 h) o semana (168 h); cada radar se pide una vez
+  var PERIODO = "hoy", RS = {}; // hoy (48 h), semana (168 h) o mes (720 h); cada radar se pide una vez
+  var HORAS = { hoy: 48, semana: 168, mes: 720 };
   var NOTA = {}, CRUCE = {}; // índices por id
   var raiz = document.documentElement;
   var $vista = document.getElementById("vista");
@@ -87,7 +88,7 @@ export const CLIENTE = String.raw`
     var partes = h.split("?");
     var p = partes[0].split("/").filter(Boolean);
     var q = new URLSearchParams(partes[1] || "");
-    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), ver: q.get("ver"), p: q.get("p") === "semana" ? "semana" : "hoy" };
+    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), ver: q.get("ver"), p: HORAS[q.get("p")] ? q.get("p") : "hoy" };
   }
 
   var VISTAS = {
@@ -98,7 +99,7 @@ export const CLIENTE = String.raw`
 
   function pintar(subir) {
     var r = rutaActual();
-    // Cambiar entre hoy y la semana cambia el radar; si todavía no llegó, se pide.
+    // Cambiar entre hoy, la semana y el mes cambia el radar; si todavía no llegó, se pide.
     if (r.vista === "hoy" && r.p !== PERIODO) {
       PERIODO = r.p;
       R = RS[PERIODO] || null;
@@ -120,8 +121,8 @@ export const CLIENTE = String.raw`
     return '<a class="volver" href="' + esc(ultimaLista) + '">&larr; ' + L("Volver", "Back") + "</a>";
   }
   function esperando() {
-    return '<div class="cargando">' + (PERIODO === "semana"
-      ? L("Leyendo las fuentes de los últimos siete días. Tarda unos segundos más que hoy…", "Reading the last seven days of sources. It takes a few seconds longer than today…")
+    return '<div class="cargando">' + (PERIODO !== "hoy"
+      ? L("Leyendo lo curado de " + (PERIODO === "mes" ? "los últimos treinta días" : "los últimos siete días") + "…", "Reading the curated stories of the last " + (PERIODO === "mes" ? "thirty" : "seven") + " days…")
       : L("Leyendo las fuentes del día. La primera lectura tarda unos segundos…", "Reading today's sources. The first read takes a few seconds…")) + "</div>";
   }
 
@@ -131,8 +132,10 @@ export const CLIENTE = String.raw`
 
   // ---------- Hoy: la portada ----------
   // El titular de la portada. Provisorio: hay una lista de alternativas para que elija el equipo.
-  function titular(semana) {
-    return semana ? L("Lo que vale la pena saber de esta semana.", "What's worth knowing this week.") : L("Lo que vale la pena saber hoy.", "What's worth knowing today.");
+  function titular(per) {
+    return per === "mes" ? L("Lo que vale la pena saber de este mes.", "What's worth knowing this month.")
+      : per === "semana" ? L("Lo que vale la pena saber de esta semana.", "What's worth knowing this week.")
+      : L("Lo que vale la pena saber hoy.", "What's worth knowing today.");
   }
 
   // ¿La edición ya cuenta esta nota? Sí, si cita su link o el de alguna nota de su mismo cruce.
@@ -166,15 +169,15 @@ export const CLIENTE = String.raw`
   function enAmpliada(n) { return n.portada || n.ampliada; }
 
   function vistaHoy(r) {
-    var amp = r.ver === "ampliada", semana = r.p === "semana";
-    // La edición es del día: en la semana va solo el radar de los siete días.
+    var amp = r.ver === "ampliada", semana = r.p !== "hoy";
+    // La edición es del día: en la semana y el mes va solo el radar del período.
     var eds = !r.tema && !r.ciudad && !semana ? ED.map(deEdicion) : [];
     var intro = L("Noticias curadas de diseño, startups, arte y cultura, ordenadas por relevancia: primero lo que mueve a todo el oficio, después lo que lanzan estudios e independientes. Solo hechos.",
       "Curated news on design, startups, art and culture, ranked by relevance: first what moves the whole craft, then what studios and independent makers launch. Facts only.");
     // La edición viene en la página; el radar tarda unos segundos. Mientras tanto se lee la edición.
     if (!R) {
-      var h0 = '<section class="bloque"><h1 class="titular">' + titular(semana) + '</h1><p class="bajada">' + intro + "</p></section>";
-      if (D.prueba && ED.length) h0 += avisoPrueba();
+      var h0 = '<section class="bloque"><h1 class="titular">' + titular(r.p) + '</h1><p class="bajada">' + intro + "</p></section>";
+      if (D.prueba && eds.length) h0 += avisoPrueba();
       return h0 + (eds.length ? listaNotas(eds) : "") + esperando();
     }
     var recorte = R.notas.filter(enRecorte), ampliada = R.notas.filter(enAmpliada);
@@ -189,23 +192,25 @@ export const CLIENTE = String.raw`
         ? base.filter(function (n) { return n.tema === r.tema; })
         : eds.concat(base.filter(function (n) { return !(ED.length && enEdicion(n)); }));
 
-    var h = '<section class="bloque"><h1 class="titular">' + titular(semana) + "</h1>" +
+    var h = '<section class="bloque"><h1 class="titular">' + titular(r.p) + "</h1>" +
       '<p class="bajada">' + intro + " " + L(
-        (semana ? "En los últimos siete días leímos " : "Hoy leímos ") + R.fuentes.length + " fuentes, entre medios, cuentas oficiales y X: de <span class=\"n\">" + R.notas.length + "</span> noticias, el recorte se queda con <span class=\"n\">" + recorte.length + "</span> y la curaduría ampliada con <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">Ver el criterio</a>.",
-        (semana ? "Over the last seven days we read " : "Today we read ") + R.fuentes.length + " sources, outlets, official accounts and X: out of <span class=\"n\">" + R.notas.length + "</span> stories, the cut keeps <span class=\"n\">" + recorte.length + "</span> and the extended selection <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">See the criteria</a>."
+        (r.p === "mes" ? "En los últimos treinta días leímos " : semana ? "En los últimos siete días leímos " : "Hoy leímos ") + R.fuentes.length + " fuentes, entre medios, cuentas oficiales y X: de <span class=\"n\">" + R.notas.length + "</span> noticias, el recorte se queda con <span class=\"n\">" + recorte.length + "</span> y la curaduría ampliada con <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">Ver el criterio</a>.",
+        (r.p === "mes" ? "Over the last thirty days we read " : semana ? "Over the last seven days we read " : "Today we read ") + R.fuentes.length + " sources, outlets, official accounts and X: out of <span class=\"n\">" + R.notas.length + "</span> stories, the cut keeps <span class=\"n\">" + recorte.length + "</span> and the extended selection <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">See the criteria</a>."
       ) + " " + L("Actualizado ", "Updated ") + hace(R.generado) + ".</p></section>";
 
     var q = function (tema, ver, per) {
       var p = [];
-      if ((per === undefined ? r.p : per) === "semana") p.push("p=semana");
+      var pp = per === undefined ? r.p : per;
+      if (pp !== "hoy") p.push("p=" + pp);
       if (tema) p.push("tema=" + encodeURIComponent(tema));
       if (ver) p.push("ver=" + ver);
       return "#/" + (p.length ? "?" + p.join("&") : "");
     };
     h += '<div class="temas" role="toolbar" aria-label="' + L("Recorte y temas", "Cut and topics") + '">' +
       '<span class="nivel">' +
-      '<a href="' + q(r.tema, amp ? "ampliada" : "", "hoy") + '" aria-pressed="' + !semana + '">' + L("Hoy", "Today") + "</a>" +
-      '<a href="' + q(r.tema, amp ? "ampliada" : "", "semana") + '" aria-pressed="' + semana + '">' + L("Semana", "Week") + "</a></span>" +
+      '<a href="' + q(r.tema, amp ? "ampliada" : "", "hoy") + '" aria-pressed="' + (r.p === "hoy") + '">' + L("Hoy", "Today") + "</a>" +
+      '<a href="' + q(r.tema, amp ? "ampliada" : "", "semana") + '" aria-pressed="' + (r.p === "semana") + '">' + L("Semana", "Week") + "</a>" +
+      '<a href="' + q(r.tema, amp ? "ampliada" : "", "mes") + '" aria-pressed="' + (r.p === "mes") + '">' + L("Mes", "Month") + "</a></span>" +
       '<span class="nivel">' +
       '<a href="' + q(r.tema, "") + '" aria-pressed="' + !amp + '">' + L("Recorte", "The cut") + "<sup>" + recorte.length + "</sup></a>" +
       '<a href="' + q(r.tema, "ampliada") + '" aria-pressed="' + amp + '">' + L("Ampliada", "Extended") + "<sup>" + ampliada.length + "</sup></a></span>" +
@@ -273,8 +278,8 @@ export const CLIENTE = String.raw`
   }
   function avisoPrueba() {
     return '<p class="prueba"><b>' + L("Edición de prueba.", "Test issue.") + "</b> " +
-      L("La armamos a mano para probar el diseño; los datos están verificados, pero el equipo todavía no la aprobó.",
-        "Put together by hand to test the design; the facts are checked, but the team has not approved it yet.") + "</p>";
+      L("La armó la redacción de agentes para probar el diseño: los datos están verificados en las fuentes, pero el equipo todavía no la aprobó.",
+        "The agent newsroom put it together to test the design: the facts are checked against the sources, but the team has not approved it yet.") + "</p>";
   }
   function imagenDeEdicion(e) {
     if (!R) return null;
@@ -711,7 +716,7 @@ export const CLIENTE = String.raw`
 
   function cargar(per) {
     per = per || PERIODO;
-    fetch(D.base + "/radar.json" + (per === "semana" ? "?horas=168" : "")).then(function (r) {
+    fetch(D.base + "/radar.json" + (per !== "hoy" ? "?horas=" + HORAS[per] : "")).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
     }).then(function (d) {

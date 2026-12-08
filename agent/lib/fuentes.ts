@@ -44,6 +44,10 @@ export const FEEDS: FuenteFeed[] = [
   { nombre: "Simon Willison", url: "https://simonwillison.net/atom/everything/", tema: "tech" },
   { nombre: "The Verge", url: "https://www.theverge.com/rss/index.xml", tema: "tech", sede: "Nueva York" },
   { nombre: "TechCrunch", url: "https://techcrunch.com/feed/", tema: "tech", sede: "San Francisco" },
+  // Startups: rondas, lanzamientos y aceleradoras.
+  { nombre: "TechCrunch Startups", url: "https://techcrunch.com/category/startups/feed/", tema: "tech", sede: "San Francisco" },
+  { nombre: "Sifted", url: "https://sifted.eu/feed", tema: "tech", sede: "Londres" },
+  { nombre: "Y Combinator", url: "https://www.ycombinator.com/blog/rss", tema: "tech", primaria: true, sede: "San Francisco" },
   { nombre: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index", tema: "tech", sede: "Nueva York" },
   { nombre: "WIRED", url: "https://www.wired.com/feed/rss", tema: "tech", sede: "San Francisco" },
   { nombre: "404 Media", url: "https://www.404media.co/rss/", tema: "tech" },
@@ -64,6 +68,10 @@ export const FEEDS: FuenteFeed[] = [
   { nombre: "Design Week", url: "https://www.designweek.co.uk/feed/", tema: "diseño", sede: "Londres" },
   { nombre: "Creative Boom", url: "https://www.creativeboom.com/feed/", tema: "diseño", sede: "Manchester" },
   { nombre: "Fast Company Co.Design", url: "https://www.fastcompany.com/co-design/rss", tema: "diseño", sede: "Nueva York" },
+  // Dirección de arte, motion y campañas.
+  { nombre: "Motionographer", url: "https://motionographer.com/feed/", tema: "diseño", sede: "Nueva York" },
+  { nombre: "Stash", url: "https://www.stashmedia.tv/feed/", tema: "diseño", sede: "Londres" },
+  { nombre: "Adweek", url: "https://www.adweek.com/feed/", tema: "diseño", sede: "Nueva York" },
   { nombre: "Gràffica", url: "https://graffica.info/feed/", tema: "diseño", sede: "Valencia" },
   // Arte: noticias del sector (instituciones, mercado, cargos, bienales), no notas de color
   { nombre: "The Art Newspaper", url: "https://www.theartnewspaper.com/rss.xml", tema: "arte", sede: "Londres" },

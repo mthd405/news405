@@ -1,4 +1,4 @@
-// Edición de prueba, armada a mano para probar el diseño de la portada. No la aprobó el equipo:
+// Edición de prueba, armada por Claude (la redacción) para probar el diseño de la portada. No la aprobó el equipo:
 // se muestra solo con ?prueba=1 y con un aviso. Datos verificados el 8 de diciembre de 2026.
 import type { Edicion } from "./schema";
 
@@ -433,12 +433,12 @@ export const EDICION_PRUEBA: Edicion = {
 
   correcciones: {
     es: [
-      "Edición de prueba armada a mano el 8 de diciembre de 2026 para probar la portada. No pasó por el cronista, el curador ni la aprobación del equipo, y no tiene sección de inspiración.",
+      "Edición de prueba que armó Claude, el agente que hace la redacción, el 8 de diciembre de 2026 para probar la portada: eligió las notas y verificó cada dato en sus fuentes. No pasó por la aprobación del equipo y no tiene sección de inspiración.",
       "No se pudieron leer: la demanda del Times, el despacho de Reuters y Forbes. Lo que dicen no entró.",
       "La demanda del Times se presentó en San Francisco: la nota va en Nueva York por la sede del diario y marca San Francisco como segundo lugar.",
     ],
     en: [
-      "Test edition put together by hand on December 8, 2026 to try out the front page. It did not go through the reporter, the curator or team approval, and has no inspiration section.",
+      "Test issue put together by Claude, the agent that runs the newsroom, on December 8, 2026 to try out the front page: it picked the stories and checked every fact against its sources. It has not been approved by the team and has no inspiration section.",
       "Could not be read: the Times complaint, the Reuters report and Forbes. What they say was left out.",
       "The Times suit was filed in San Francisco: the story sits in New York because of the paper's headquarters and marks San Francisco as a second location.",
     ],
