@@ -1,5 +1,5 @@
 // La web del diario. Rutas públicas de solo lectura:
-//   /eve/v1/diario              portada: el globo con las noticias ubicadas donde pasan
+//   /eve/v1/diario              portada: noticias curadas y el globo con dónde pasan (?prueba=1 suma la edición de prueba)
 //   /eve/v1/diario/radar.json   el radar del globo: fuentes filtradas (anti slop), ubicadas y cruzadas
 //   /eve/v1/diario/hoy          la última edición publicada
 //   /eve/v1/diario/e/:n         una edición (005 en adelante las arma el agente; 000 a 004 son las originales)
@@ -16,13 +16,22 @@ const html = (cuerpo: string, status = 200) =>
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
   });
 
+// Números de las ediciones publicadas, de la más vieja a la más nueva. Las hechas a mano (000 a
+// ULTIMA_EDICION_MANUAL) siempre cuentan; las del agente, solo si el equipo las aprobó.
 async function publicadas(): Promise<number[]> {
   const { numerosDeEdiciones, leerEdicion, ULTIMA_EDICION_MANUAL } = await import("../lib/redaccion");
   const nums = await numerosDeEdiciones();
-  const ok: number[] = [];
-  for (const n of nums) if ((await leerEdicion(n))?.estado === "publicada") ok.push(n);
+  const guardadas = await Promise.all(nums.map(leerEdicion));
+  const ok = nums.filter((_, i) => guardadas[i]?.estado === "publicada");
   const manuales = Array.from({ length: ULTIMA_EDICION_MANUAL + 1 }, (_, i) => i);
   return [...new Set([...manuales, ...ok])].sort((a, b) => a - b);
+}
+
+// Las últimas `cuantas` ediciones publicadas, de la más nueva a la más vieja.
+async function ultimasEdiciones(nums: number[], cuantas: number) {
+  const { leerEdicion } = await import("../lib/redaccion");
+  const guardadas = await Promise.all([...nums].reverse().slice(0, cuantas).map(leerEdicion));
+  return guardadas.flatMap((g) => (g?.estado === "publicada" ? [g.edicion] : []));
 }
 
 async function servirEdicion(n: number): Promise<Response> {
@@ -39,26 +48,31 @@ export default defineChannel({
   routes: [
     GET("/eve/v1/diario", async (req) => {
       const { leerEdicion } = await import("../lib/redaccion");
-      const { renderMapa, puntosDeEdiciones } = await import("../lib/mapa");
-      const nums = await publicadas();
-      const eds = [];
-      for (const n of [...nums].reverse().slice(0, 7)) {
-        const g = await leerEdicion(n);
-        if (g?.estado === "publicada") eds.push(g.edicion);
-      }
-      // Vista previa de un borrador sobre el globo: /eve/v1/diario?b=5&k=PREVIEW_TOKEN
+      const { renderPortada, notasDeEdiciones } = await import("../lib/portada");
       const u = new URL(req.url);
+      const eds = await ultimasEdiciones(await publicadas(), 7);
+      let privada = false;
+
+      // ?prueba=1: suma la edición de prueba, armada a mano y todavía sin aprobar, con un aviso.
+      const prueba = u.searchParams.get("prueba") === "1";
+      if (prueba) {
+        const { EDICION_PRUEBA } = await import("../lib/edicion-prueba");
+        eds.unshift(EDICION_PRUEBA);
+        privada = true;
+      }
+
+      // ?b=5&k=PREVIEW_TOKEN: vista previa de un borrador antes de aprobarlo.
       const b = u.searchParams.get("b");
-      let preview = false;
       if (b && process.env.PREVIEW_TOKEN && u.searchParams.get("k") === process.env.PREVIEW_TOKEN) {
         const g = await leerEdicion(Number(b));
         if (g) {
           eds.unshift(g.edicion);
-          preview = true;
+          privada = true;
         }
       }
-      const r = html(renderMapa({ puntos: puntosDeEdiciones(eds), ultima: nums.at(-1) }));
-      if (preview) {
+
+      const r = html(renderPortada({ edicion: notasDeEdiciones(eds), prueba }));
+      if (privada) {
         r.headers.set("cache-control", "no-store");
         r.headers.set("x-robots-tag", "noindex");
       }
@@ -97,9 +111,11 @@ export default defineChannel({
       const { leerEdicion } = await import("../lib/redaccion");
       const { pagina, navEdiciones, esc } = await import("../lib/render");
       const nums = await publicadas();
+      const desc = [...nums].reverse();
+      const guardadas = await Promise.all(desc.map(leerEdicion));
       const filas: string[] = [];
-      for (const n of [...nums].reverse()) {
-        const g = await leerEdicion(n);
+      for (const [i, n] of desc.entries()) {
+        const g = guardadas[i];
         const titulo = g ? g.edicion.principal[0].titulo : null;
         filas.push(
           `<li><span class="n">${String(n).padStart(3, "0")}${g ? ` · ${g.edicion.fecha}` : ""}</span><a href="/eve/v1/diario/e/${n}"><h3>${

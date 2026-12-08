@@ -1,0 +1,646 @@
+// El JS que corre en el navegador. Es JavaScript plano (sin compilar) dentro de String.raw: se escribe
+// normal, con la única regla de no usar comillas invertidas ni "$" seguido de llave.
+//
+// Partes:
+//   1. datos y utilidades
+//   2. rutas: #/ (hoy), #/n/:id (nota), #/cruces, #/c/:id (cruce), #/edicion, #/e/:id, #/fuentes
+//   3. vistas: cada una devuelve HTML
+//   4. el globo: qué mostrar según la ruta (el dibujo está en globo.ts)
+//   5. arranque: idioma, franja de horarios, carga del radar
+
+export const CLIENTE = String.raw`
+(function () {
+  "use strict";
+
+  // ======================================================================
+  // 1. datos y utilidades
+  // ======================================================================
+  var D = JSON.parse(document.getElementById("datos").textContent);
+  var ED = D.edicion || [];
+  var R = null; // el radar, cuando llega
+  var NOTA = {}, CRUCE = {}; // índices por id
+  var raiz = document.documentElement;
+  var $vista = document.getElementById("vista");
+  var movil = window.matchMedia("(max-width:900px)").matches;
+  var quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function lang() { return raiz.dataset.lang === "en" ? "en" : "es"; }
+  function L(es, en) { return lang() === "en" ? en : es; }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function bi(t) { return t ? esc(t[lang()] || t.es) : ""; }
+  function negritas(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+  function biNeg(t) { return t ? negritas(t[lang()] || t.es) : ""; }
+  function hace(iso) {
+    var m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (!iso || isNaN(m)) return "";
+    if (m < 60) return L("hace " + m + " min", m + " min ago");
+    var h = Math.round(m / 60);
+    if (h < 48) return L("hace " + h + " h", h + " h ago");
+    return L("hace " + Math.round(h / 24) + " días", Math.round(h / 24) + " days ago");
+  }
+  function duracion(min) { return min < 60 ? min + " min" : Math.round(min / 6) / 10 + " h"; }
+  function dominio(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+  function tres(n) { return String(n).padStart(3, "0"); }
+
+  var TEMAS = { mundo: ["Mundo", "World"], tech: ["Tech", "Tech"], "diseño": ["Diseño", "Design"], arte: ["Arte", "Art"], cultura: ["Cultura", "Culture"] };
+  var ORDEN_TEMAS = ["mundo", "tech", "diseño", "arte", "cultura"];
+  function nombreTema(t) { var x = TEMAS[t]; return x ? L(x[0], x[1]) : t; }
+
+  function mediosDe(n) { var c = n.cruce && CRUCE[n.cruce]; return c ? c.fuentes.length : 1; }
+
+  // Cómo está confirmada una nota, en una etiqueta corta.
+  function etiquetaConf(n) {
+    var m = mediosDe(n);
+    var txt = {
+      oficial: L("Fuente oficial", "Official source"),
+      varios_medios: L(m + " medios", m + " outlets"),
+      fuente_repetida: L(m + " medios, una fuente", m + " outlets, one source"),
+      una_fuente: L("Una sola fuente", "Single source")
+    }[n.confirmacion];
+    return '<span class="conf ' + n.confirmacion + '">' + txt + "</span>";
+  }
+
+  function imagen(url, clase) {
+    if (!url) return "";
+    return '<div class="img ' + (clase || "") + '"><img src="' + esc(url) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>';
+  }
+
+  // Un dominio es "oficial" para una nota si su nombre aparece en el título (cohere.com en "Cohere…").
+  function esOficial(dom, titulo) {
+    var t = String(titulo).toLowerCase().replace(/[^a-z0-9]/g, "");
+    var nombre = dom.split(".")[0].replace(/[^a-z0-9]/g, "");
+    return nombre.length >= 4 && t.indexOf(nombre) >= 0;
+  }
+
+  // ======================================================================
+  // 2. rutas
+  // ======================================================================
+  var ultimaLista = "#/";
+
+  function rutaActual() {
+    var h = location.hash.replace(/^#/, "") || "/";
+    var partes = h.split("?");
+    var p = partes[0].split("/").filter(Boolean);
+    var q = new URLSearchParams(partes[1] || "");
+    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad") };
+  }
+
+  var VISTAS = {
+    hoy: vistaHoy, n: vistaNota, cruces: vistaCruces, c: vistaCruce,
+    edicion: vistaEdicion, e: vistaNotaEdicion, fuentes: vistaFuentes
+  };
+  var SECCION = { hoy: "hoy", n: "hoy", cruces: "cruces", c: "cruces", edicion: "edicion", e: "edicion", fuentes: "fuentes" };
+
+  function pintar(subir) {
+    var r = rutaActual();
+    var vista = VISTAS[r.vista] || vistaHoy;
+    if (["hoy", "cruces", "edicion", "fuentes"].indexOf(r.vista) >= 0) ultimaLista = location.hash || "#/";
+    document.querySelectorAll("#nav a[data-ruta]").forEach(function (a) {
+      if (a.dataset.ruta === SECCION[r.vista]) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    $vista.innerHTML = vista(r);
+    globo.mostrar(r);
+    if (subir) window.scrollTo(0, movil && r.vista.length === 1 ? $vista.offsetTop - 52 : 0);
+  }
+  window.addEventListener("hashchange", function () { pintar(true); });
+
+  function volver() {
+    return '<a class="volver" href="' + esc(ultimaLista) + '">&larr; ' + L("Volver", "Back") + "</a>";
+  }
+  function esperando() {
+    return '<div class="cargando">' + L("Leyendo las fuentes del día. La primera lectura tarda unos segundos…", "Reading today's sources. The first read takes a few seconds…") + "</div>";
+  }
+
+  // ======================================================================
+  // 3. vistas
+  // ======================================================================
+
+  // ---------- Hoy: la portada ----------
+  // El titular de la portada. Provisorio: hay una lista de alternativas para que elija el equipo.
+  function titular() { return L("El recorte del día.", "Today's cut."); }
+
+  // ¿La edición ya cuenta esta nota? Sí, si cita su link o el de alguna nota de su mismo cruce.
+  var URLS_EDICION = {};
+  ED.forEach(function (e) { e.fuentes.forEach(function (f) { URLS_EDICION[f.url] = 1; }); });
+  function enEdicion(n) {
+    if (URLS_EDICION[n.url]) return true;
+    var c = n.cruce && CRUCE[n.cruce];
+    return Boolean(c && c.items.some(function (it) { return URLS_EDICION[it.url]; }));
+  }
+
+  function vistaHoy(r) {
+    // La edición viene en la página; el radar tarda unos segundos. Mientras tanto se lee la edición.
+    if (!R) {
+      return '<section class="bloque"><h1 class="titular">' + titular() + "</h1>" +
+        '<p class="bajada">' + L("Noticias curadas para quien diseña, programa, hace arte o trabaja en cultura. Cada una dice quién la confirma, a quién cita y quién está detrás del medio.",
+          "News curated for people who design, code, make art or work in culture. Each one says who confirms it, whom it cites and who is behind the outlet.") + "</p></section>" +
+        (ED.length ? tiraEdicion() : "") + esperando();
+    }
+    var enPortada = R.notas.filter(function (n) { return n.portada; });
+    var cuenta = {};
+    enPortada.forEach(function (n) { cuenta[n.tema] = (cuenta[n.tema] || 0) + 1; });
+
+    // Sin filtro, arriba va la edición: lo que ella ya cuenta no se repite abajo.
+    var lista = r.ciudad
+      ? R.notas.filter(function (n) { return n.lugar && n.lugar.ciudad === r.ciudad; })
+      : r.tema
+        ? enPortada.filter(function (n) { return n.tema === r.tema; })
+        : enPortada.filter(function (n) { return !(ED.length && enEdicion(n)); });
+
+    var h = '<section class="bloque"><h1 class="titular">' + titular() + "</h1>" +
+      '<p class="bajada">' + L(
+        "Noticias curadas para quien diseña, programa, hace arte o trabaja en cultura. Hoy leímos " + R.fuentes.length + " fuentes, entre medios y cuentas oficiales: de <span class=\"n\">" + R.notas.length + "</span> noticias, elegimos <span class=\"n\">" + enPortada.length + "</span>. Cada una dice quién la confirma, a quién cita y quién está detrás del medio. <a class=\"sub\" href=\"#/fuentes\">Ver el criterio</a>.",
+        "News curated for people who design, code, make art or work in culture. Today we read " + R.fuentes.length + " sources, outlets and official accounts: out of <span class=\"n\">" + R.notas.length + "</span> stories, we picked <span class=\"n\">" + enPortada.length + "</span>. Each one says who confirms it, whom it cites and who is behind the outlet. <a class=\"sub\" href=\"#/fuentes\">See the criteria</a>."
+      ) + " " + L("Actualizado ", "Updated ") + hace(R.generado) + ".</p></section>";
+
+    h += '<div class="temas" role="toolbar" aria-label="' + L("Temas", "Topics") + '">' +
+      '<button data-tema="" aria-pressed="' + (!r.tema && !r.ciudad) + '">' + L("Todo", "All") + "<sup>" + enPortada.length + "</sup></button>" +
+      ORDEN_TEMAS.map(function (t) {
+        return '<button data-tema="' + t + '" aria-pressed="' + (r.tema === t) + '">' + nombreTema(t) + "<sup>" + (cuenta[t] || 0) + "</sup></button>";
+      }).join("") +
+      (r.ciudad ? '<a class="chip" href="#/">' + esc(r.ciudad) + " &times;</a>" : "") + "</div>";
+
+    if (!r.tema && !r.ciudad && ED.length) h += tiraEdicion();
+    if (!lista.length) return h + '<div class="vacio">' + L("Nada en portada para este tema ahora.", "Nothing on the front page for this topic right now.") + "</div>";
+
+    // La primera va grande; después, las que tienen imagen en grilla; el resto en lista.
+    var lead = lista[0], resto = lista.slice(1);
+    var grilla = resto.filter(function (n) { return n.imagen; }).slice(0, 6);
+    var filas = resto.filter(function (n) { return grilla.indexOf(n) < 0; });
+
+    h += notaLead(lead);
+    if (grilla.length) h += '<div class="grilla">' + grilla.map(notaCard).join("") + "</div>";
+    if (filas.length) h += '<div class="lista">' + filas.map(notaFila).join("") + "</div>";
+    if (!r.ciudad) h += loQueNoEntro(r.tema);
+    return h;
+  }
+
+  function metaNota(n) {
+    return '<div class="meta"><span>' + nombreTema(n.tema) + "</span>" +
+      (n.lugar ? "<span>" + esc(n.lugar.ciudad) + "</span>" : "") +
+      '<span class="f">' + esc(n.fuente) + "</span><span>" + hace(n.fecha) + "</span></div>";
+  }
+  function atrCiudad(n) { return n.lugar ? ' data-ciudad="' + esc(n.lugar.ciudad) + '"' : ""; }
+
+  function notaLead(n) {
+    return '<a class="lead" href="#/n/' + n.id + '"' + atrCiudad(n) + ">" + imagen(n.imagen) +
+      "<div>" + metaNota(n) + "<h2>" + esc(n.titulo) + "</h2>" + (n.resumen ? "<p>" + esc(n.resumen) + "</p>" : "") +
+      '<div class="pie">' + etiquetaConf(n) + "</div></div></a>";
+  }
+  function notaCard(n) {
+    return '<a class="card" href="#/n/' + n.id + '"' + atrCiudad(n) + ">" + imagen(n.imagen) + metaNota(n) +
+      "<h3>" + esc(n.titulo) + '</h3><div class="pie">' + etiquetaConf(n) + "</div></a>";
+  }
+  function notaFila(n) {
+    return '<a class="fila' + (n.imagen ? "" : " sin-img") + '" href="#/n/' + n.id + '"' + atrCiudad(n) + "><div>" + metaNota(n) +
+      "<h3>" + esc(n.titulo) + "</h3>" + etiquetaConf(n) + "</div>" + imagen(n.imagen) + "</a>";
+  }
+
+  function tiraEdicion() {
+    var num = ED[0].edicion;
+    return '<div class="seccion"><h2>' + L("Edición ", "Issue ") + tres(num) + (D.prueba ? L(" · prueba", " · test") : "") + "</h2><p>" +
+      L("Lo que eligió y verificó la redacción, con los hechos y sus fuentes.", "What the newsroom picked and checked, with the facts and their sources.") + "</p></div>" +
+      (D.prueba ? avisoPrueba() : "") +
+      '<div class="lista">' + ED.map(function (e) { return filaEdicion(e); }).join("") + "</div>";
+  }
+  function avisoPrueba() {
+    return '<p class="prueba"><b>' + L("Edición de prueba.", "Test issue.") + "</b> " +
+      L("La armamos a mano para probar el diseño; los datos están verificados, pero el equipo todavía no la aprobó.",
+        "Put together by hand to test the design; the facts are checked, but the team has not approved it yet.") + "</p>";
+  }
+  function imagenDeEdicion(e) {
+    if (!R) return null;
+    for (var i = 0; i < e.fuentes.length; i++) {
+      for (var j = 0; j < R.notas.length; j++) if (R.notas[j].url === e.fuentes[i].url && R.notas[j].imagen) return R.notas[j].imagen;
+    }
+    return null;
+  }
+  function filaEdicion(e) {
+    var img = imagenDeEdicion(e);
+    return '<a class="fila' + (img ? "" : " sin-img") + '" href="#/e/' + esc(e.id) + '" data-ciudad="' + esc(e.lugar.ciudad) + '"><div>' +
+      '<div class="meta"><span class="ed">' + esc(e.kicker) + "</span><span>" + esc(e.lugar.ciudad) + "</span></div>" +
+      "<h3>" + bi(e.titulo) + '</h3><span class="conf oficial">' + e.hechos.length + L(" hechos, ", " facts, ") + e.fuentes.length + L(" fuentes", " sources") + "</span></div>" +
+      imagen(img) + "</a>";
+  }
+
+  function loQueNoEntro(tema) {
+    var afuera = R.notas.filter(function (n) { return !n.portada && (!tema || n.tema === tema); });
+    var h = '<details class="afuera"><summary>' + L(
+      "<b>" + afuera.length + " noticias</b> pasaron el filtro pero no llegaron a portada, y el filtro tiró <b>" + R.descartados.total + "</b> más. Ver cuáles y por qué.",
+      "<b>" + afuera.length + " stories</b> passed the filter but did not make the front page, and the filter dropped <b>" + R.descartados.total + "</b> more. See which and why.") + "</summary>";
+    h += afuera.slice(0, 120).map(function (n) {
+      return '<div class="chica"><span class="p">' + n.puntaje.toFixed(1) + '</span><div><a href="#/n/' + n.id + '">' + esc(n.titulo) + "</a>" +
+        '<div class="r">' + esc(n.fuente) + " · " + (n.razones.length ? esc(n.razones.join(", ")) : L("sin señales de noticia", "no news signals")) + "</div></div></div>";
+    }).join("");
+    return h + "</details>";
+  }
+
+  // ---------- una nota del radar: el rastro ----------
+  function vistaNota(r) {
+    if (!R) return esperando();
+    var n = NOTA[r.id];
+    if (!n) return '<div class="vacio">' + L("Esa nota ya no está en el radar (se renueva cada pocas horas). ", "That story is no longer on the radar (it refreshes every few hours). ") + '<a href="#/">' + L("Ir a hoy", "Go to today") + "</a></div>";
+    var cruce = n.cruce && CRUCE[n.cruce];
+
+    var h = '<article class="lectura">' + volver() + metaNota(n) + "<h1>" + esc(n.titulo) + "</h1>" + imagen(n.imagen);
+    if (n.resumen) h += '<div class="atrib">' + L("La bajada de ", "The standfirst from ") + esc(n.fuente) + L(", tal cual", ", as published") + '</div><p class="resumen">' + esc(n.resumen) + "</p>";
+    h += veredicto(n, cruce);
+
+    h += "<h2>" + L("El rastro", "The trail") + '</h2><p class="nota-h">' + L(
+      "Abrimos cada nota y anotamos a quién cita. Si todos citan lo mismo, es una sola fuente repetida. En rojo, lo que citan varios; en blanco, la fuente oficial.",
+      "We open each story and note whom it cites. If they all cite the same thing, it is one source repeated. In red, what several cite; in white, the official source.") + "</p>";
+    h += cruce ? rastroCruce(cruce) : rastroSolo(n);
+
+    var fuentes = cruce ? cruce.fuentes : [n.fuente];
+    h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" + duenos(fuentes);
+
+    h += "<h2>" + (n.portada ? L("Por qué está en portada", "Why it is on the front page") : L("Por qué no llegó a portada", "Why it did not make the front page")) + "</h2>" +
+      '<p class="nota-h">' + L("Puntaje " + n.puntaje.toFixed(1) + " (entra desde 4,4). Sale de reglas fijas, sin modelo:", "Score " + n.puntaje.toFixed(1) + " (cut-off 4.4). From fixed rules, no model:") + "</p>" +
+      '<div class="razones">' + (n.razones.length ? n.razones.map(function (x) { return '<span class="' + (x.charAt(0) === "−" ? "menos" : "") + '">' + esc(x) + "</span>"; }).join("") : "<span>" + L("sin señales", "no signals") + "</span>") + "</div>";
+
+    h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h">' + (n.lugar
+      ? L("En el mapa en <b>" + esc(n.lugar.ciudad) + ", " + esc(n.lugar.pais) + "</b>: " + esc(n.motivo_lugar) + ". Lo ubicó el sistema, no una persona.", "On the map in <b>" + esc(n.lugar.ciudad) + "</b>: " + esc(n.motivo_lugar) + ". Placed by the system, not by a person.")
+      : L("Sin lugar: el título no nombra un lugar ni una empresa conocida.", "No place: the headline names no place or known company.")) + "</p>";
+
+    h += '<a class="ir" href="' + esc(n.url) + '" target="_blank" rel="noopener">' + L("Leer en ", "Read on ") + esc(n.fuente) + " &nearr;</a> ";
+    if (cruce) h += '<a class="ir sec" href="#/c/' + cruce.id + '">' + L("Ver el cruce", "See the cross-check") + "</a>";
+    return h + "</article>";
+  }
+
+  function veredicto(n, cruce) {
+    var m = mediosDe(n), comunes = cruce && cruce.rastro ? cruce.rastro.comunes : [];
+    var oficialLink = n.oficial ? '<a href="https://' + esc(n.oficial) + '" target="_blank" rel="noopener">' + esc(n.oficial) + "</a>" : "";
+    var t = {
+      oficial: [L("Confirmado por la fuente oficial", "Confirmed by the official source"),
+        n.oficial && dominio(n.url) === n.oficial
+          ? L("Lo publica " + esc(n.fuente) + ", que es quien lo hizo.", "Published by " + esc(n.fuente) + ", who made it.")
+          : L("La nota cita a " + oficialLink + ", la fuente oficial.", "The story cites " + oficialLink + ", the official source.")],
+      varios_medios: [L("Lo publicaron " + m + " medios por separado", m + " outlets published it separately"),
+        L("Cada uno llegó por su lado: no citan todos el mismo origen.", "Each got there on its own: they do not all cite the same origin.")],
+      fuente_repetida: [L(m + " medios, pero una sola fuente", m + " outlets, but one source"),
+        L("Todos citan a " + esc(comunes.join(", ")) + ". No son " + m + " confirmaciones: es la misma fuente repetida.", "They all cite " + esc(comunes.join(", ")) + ". Not " + m + " confirmations: the same source, repeated.")],
+      una_fuente: [L("Una sola fuente", "A single source"),
+        L("Solo lo publicó " + esc(n.fuente) + " y no cita a la fuente oficial. Nadie más lo confirmó todavía.", "Only " + esc(n.fuente) + " published it and it does not cite the official source. Nobody else has confirmed it yet.")]
+    }[n.confirmacion];
+    var flojo = n.confirmacion === "una_fuente" || n.confirmacion === "fuente_repetida";
+    return '<div class="veredicto' + (flojo ? " flojo" : "") + '"><b>' + t[0] + "</b><span>" + t[1] + "</span></div>";
+  }
+
+  function chipsCitas(citas, leida, titulo, comunes) {
+    if (leida === false) return '<div class="citas">' + L("No se pudo leer: el sitio bloquea a los lectores automáticos.", "Could not be read: the site blocks automated readers.") + "</div>";
+    if (!citas) return '<div class="citas">' + L("No la abrimos (no llegó a portada).", "Not opened (not on the front page).") + "</div>";
+    if (!citas.length) return '<div class="citas">' + L("No cita ninguna fuente externa.", "Cites no outside source.") + "</div>";
+    return '<div class="citas">' + L("Cita a", "Cites") + " " + citas.slice(0, 8).map(function (c) {
+      var clase = esOficial(c.dominio, titulo) ? "oficial" : comunes.indexOf(c.dominio) >= 0 ? "comun" : "";
+      return '<a class="' + clase + '" href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.dominio) + "</a>";
+    }).join("") + "</div>";
+  }
+
+  function quienCorto(fuente) {
+    var d = R.duenos[fuente];
+    return d ? "<small>" + esc(d.dueno.split(/[.(]/)[0]) + "</small>" : "";
+  }
+
+  function paso(it, primero, citasHtml) {
+    return '<div class="paso"><time>' + hace(it.fecha) + '</time><div class="quien"><b>' + esc(it.fuente) + "</b>" +
+      (primero ? '<span class="uno">' + L("primero", "first") + "</span>" : "") + quienCorto(it.fuente) + "</div>" +
+      '<div class="que"><a class="t" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.titulo) + "</a>" + citasHtml + "</div></div>";
+  }
+
+  function rastroCruce(c) {
+    var items = c.rastro ? c.rastro.items : c.items, comunes = c.rastro ? c.rastro.comunes : [];
+    var ventaja = c.ventaja_min != null ? L(", " + duracion(c.ventaja_min) + " antes que el siguiente", ", " + duracion(c.ventaja_min) + " ahead of the next") : "";
+    return '<p class="nota-h">' + L("Lo publicó primero <b>", "First published by <b>") + esc(c.primero.fuente) + "</b>" + ventaja + ".</p>" +
+      '<div class="rastro">' + items.map(function (it, k) {
+        return paso(it, k === 0, it.citas ? chipsCitas(it.citas.dominios, it.citas.leida, it.titulo, comunes) : "");
+      }).join("") + "</div>";
+  }
+  function rastroSolo(n) {
+    return '<div class="rastro">' + paso(n, false, chipsCitas(n.citas, n.citas_leidas, n.titulo, [])) + "</div>";
+  }
+
+  function duenos(fuentes) {
+    return '<div class="duenos">' + fuentes.map(function (f) {
+      var d = R.duenos[f];
+      if (!d) return '<div class="dueno"><h3>' + esc(f) + "</h3><dd>" + L("Todavía no investigamos quién está detrás de esta fuente.", "We have not yet researched who is behind this source.") + "</dd></div>";
+      var fila = function (k, v, clase) { return v ? "<dt>" + k + '</dt><dd class="' + (clase || "") + '">' + esc(v) + "</dd>" : ""; };
+      return '<div class="dueno"><h3>' + esc(f) + "</h3><dl style=\"display:contents\">" +
+        fila(L("Dueño", "Owner"), d.dueno) + fila(L("Tipo", "Type"), d.tipo) + fila(L("Cómo se financia", "Funding"), d.financiamiento) +
+        fila(L("Interés a tener en cuenta", "Interest to keep in mind"), d.interes, "int") + fila(L("Sede", "Based in"), d.sede) + "</dl>" +
+        (d.fuentes && d.fuentes.length ? '<div class="src">' + L("Según ", "Source: ") + d.fuentes.slice(0, 3).map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(dominio(u)) + "</a>"; }).join(", ") + "</div>" : "") +
+        "</div>";
+    }).join("") + "</div>";
+  }
+
+  // ---------- Cruces ----------
+  function vistaCruces() {
+    if (!R) return esperando();
+    var h = '<section class="bloque"><h1 class="titular">' + L("Cruces", "Cross-checks") + '</h1><p class="bajada">' + L(
+      "Noticias que publicaron dos o más medios distintos. Abrimos cada nota para ver a quién cita: tres medios que citan lo mismo no son tres confirmaciones.",
+      "Stories that two or more different outlets published. We open each one to see whom it cites: three outlets citing the same thing are not three confirmations.") + "</p></section>";
+    if (!R.cruces.length) return h + '<div class="vacio">' + L("Ahora mismo ninguna noticia la publicaron dos medios distintos.", "Right now no story was published by two different outlets.") + "</div>";
+    h += '<div class="lista">' + R.cruces.map(function (c) {
+      var n = NOTA[idDeUrl(c.primero.url)] || { confirmacion: "varios_medios", cruce: c.id };
+      return '<a class="fila sin-img" href="#/c/' + c.id + '"><div><div class="meta"><span class="f">' + esc(c.fuentes.join(" · ")) + "</span><span>" + hace(c.primero.fecha) + "</span></div>" +
+        "<h3>" + esc(c.primero.titulo) + "</h3>" + etiquetaConf({ confirmacion: n.confirmacion, cruce: c.id }) +
+        ' <span class="conf">' + L("primero: ", "first: ") + esc(c.primero.fuente) + (c.ventaja_min != null ? ", " + duracion(c.ventaja_min) + L(" antes", " ahead") : "") + "</span></div></a>";
+    }).join("") + "</div>";
+    if (R.primeros.length) {
+      h += '<div class="seccion"><h2>' + L("Quién llega primero", "Who gets there first") + "</h2><p>" + L("Veces que cada fuente fue la primera en un cruce, últimas " + R.horas + " h.", "Times each source was first on a cross-check, last " + R.horas + " h.") + "</p></div>" +
+        '<div class="desborde"><table class="tabla"><tbody>' + R.primeros.slice(0, 10).map(function (p) {
+          return "<tr><td>" + esc(p.fuente) + '</td><td class="n">' + p.veces + "</td><td class=\"n\">" + (p.ventaja_media_min != null ? duracion(p.ventaja_media_min) + L(" de ventaja", " ahead") : "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    return h;
+  }
+
+  var ID_POR_URL = {};
+  function idDeUrl(u) { return ID_POR_URL[u]; }
+
+  function vistaCruce(r) {
+    if (!R) return esperando();
+    var c = CRUCE[r.id];
+    if (!c) return '<div class="vacio">' + L("Ese cruce ya no está en el radar. ", "That cross-check is no longer on the radar. ") + '<a href="#/cruces">' + L("Ver los cruces", "See cross-checks") + "</a></div>";
+    var n = NOTA[idDeUrl(c.primero.url)] || { confirmacion: "varios_medios", cruce: c.id, fuente: c.primero.fuente, url: c.primero.url };
+    var img = null;
+    c.items.forEach(function (it) { var x = NOTA[idDeUrl(it.url)]; if (!img && x && x.imagen) img = x.imagen; });
+    var h = '<article class="lectura">' + volver() + '<div class="meta"><span>' + c.fuentes.length + L(" medios", " outlets") + "</span><span>" + hace(c.primero.fecha) + "</span></div>" +
+      "<h1>" + esc(c.primero.titulo) + "</h1>" + imagen(img) + veredicto(n, c);
+    h += "<h2>" + L("El rastro", "The trail") + "</h2>" + rastroCruce(c);
+    h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" + duenos(c.fuentes);
+    return h + "</article>";
+  }
+
+  // ---------- Edición ----------
+  function vistaEdicion() {
+    var h = '<section class="bloque"><h1 class="titular">' + (ED.length ? L("Edición ", "Issue ") + tres(ED[0].edicion) : L("Edición", "Issue")) + '</h1><p class="bajada">' + L(
+      "Lo que eligió la redacción. Cada nota trae los hechos, qué fuente confirma cada uno, dónde no coinciden y, aparte, qué le sirve al estudio. Sale una por día, cuando el equipo la aprueba.",
+      "What the newsroom picked. Each story has the facts, which source confirms each one, where they disagree and, separately, what it means for the studio. One a day, once the team approves it.") + "</p></section>";
+    if (D.prueba) h += avisoPrueba();
+    if (!ED.length) return h + '<div class="vacio"><b>' + L("Todavía no hay una edición en este formato.", "No issue in this format yet.") + "</b> " + L("Mientras tanto, la portada muestra el radar curado.", "Meanwhile, the front page shows the curated radar.") + "</div>";
+    return h + '<div class="lista">' + ED.map(filaEdicion).join("") + "</div>";
+  }
+
+  function vistaNotaEdicion(r) {
+    var e = ED.filter(function (x) { return x.id === r.id; })[0];
+    if (!e) return '<div class="vacio">' + L("Esa nota no está en la edición. ", "That story is not in the issue. ") + '<a href="#/edicion">' + L("Ver la edición", "See the issue") + "</a></div>";
+    var h = '<article class="lectura">' + volver() + (D.prueba ? avisoPrueba().replace('class="prueba"', 'class="prueba" style="margin:0 0 20px"') : "") +
+      '<div class="meta"><span class="ed">' + esc(e.kicker) + "</span><span>" + L("Edición ", "Issue ") + tres(e.edicion) + "</span><span>" + esc(e.lugar.ciudad) + "</span></div>" +
+      "<h1>" + bi(e.titulo) + "</h1>" + imagen(imagenDeEdicion(e));
+    if (e.resumen) h += '<p class="resumen">' + biNeg(e.resumen) + "</p>";
+    h += "<h2>" + L("Los hechos", "The facts") + '</h2><p class="nota-h">' + L("A la derecha, qué fuentes confirman cada uno (los números de la lista de abajo).", "On the right, which sources confirm each one (numbers from the list below).") + '</p><ul class="hechos">' +
+      e.hechos.map(function (x) {
+        var n = x.confirman.length;
+        return "<li><span>" + negritas(x[lang()] || x.es) + '</span><span class="q' + (n > 1 ? " dos" : "") + '">' + n + (n > 1 ? L(" fuentes", " sources") : L(" fuente", " source")) + " · " + x.confirman.map(function (i) { return i + 1; }).join(", ") + "</span></li>";
+      }).join("") + "</ul>";
+    if (e.contraste && e.contraste.length) h += "<h2>" + L("Dónde no coinciden", "Where they disagree") + '</h2><ul class="hechos">' + e.contraste.map(function (x) { return "<li><span>" + biNeg(x) + "</span></li>"; }).join("") + "</ul>";
+    if (e.sin_verificar) h += "<h2>" + L("Sin verificar", "Not verified") + '</h2><p class="nota-h">' + biNeg(e.sin_verificar) + "</p>";
+    if (e.quien_primero) h += "<h2>" + L("Quién lo tuvo primero", "Who had it first") + '</h2><p class="nota-h">' + esc(e.quien_primero.fuente) + ", " + esc(e.quien_primero.cuando) + ".</p>";
+    h += "<h2>" + L("Fuentes", "Sources") + '</h2><ol class="fuentes-ed">' + e.fuentes.map(function (f) {
+      var tipo = { primaria: L("fuente primaria", "primary source"), medio: L("medio", "outlet"), redes: L("redes", "social"), comunidad: L("comunidad", "community") }[f.tipo] || f.tipo;
+      return '<li><div><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.titulo) + "</a><small>" + tipo + " · " + esc(dominio(f.url)) + (f.interes ? " · " + esc(f.interes) : "") + "</small></div></li>";
+    }).join("") + "</ol>";
+    if (e.para_mthd) h += '<div class="para-mthd"><div class="atrib">' + L("Para MTHD · lectura del estudio, no es parte de la noticia", "For MTHD · the studio's reading, not part of the story") + "</div>" +
+      (e.para_mthd[lang()] || e.para_mthd.es).map(function (p) { return "<p>" + negritas(p) + "</p>"; }).join("") + "</div>";
+    h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h"><b>' + esc(e.lugar.ciudad) + ", " + esc(e.lugar.pais) + "</b>: " + esc(e.lugar.motivo) + ".</p>";
+    return h + "</article>";
+  }
+
+  // ---------- Fuentes: qué leemos y qué tiramos ----------
+  function vistaFuentes() {
+    if (!R) return esperando();
+    var h = '<section class="bloque"><h1 class="titular">' + L("Criterio y fuentes", "Criteria and sources") + '</h1>' +
+      '<p class="bajada criterio">' + esc(D.criterio[lang()]) + '</p><p class="bajada">' + L(
+      "Todo lo que leemos, gratis y público: medios, blogs oficiales de empresas, releases de GitHub y Hacker News. Para cada fuente, cuánto trajo, cuánto pasó el filtro, cuánto llegó a portada y quién está detrás.",
+      "Everything we read, free and public: outlets, official company blogs, GitHub releases and Hacker News. For each source, how much it brought, how much passed the filter, how much made the front page and who is behind it.") + "</p></section>";
+    h += '<div class="desborde"><table class="tabla"><thead><tr><th>' + L("Fuente", "Source") + "</th><th>" + L("Tema", "Topic") + '</th><th style="text-align:right">' + L("Leídas", "Read") + '</th><th style="text-align:right">' + L("Pasaron", "Passed") + '</th><th style="text-align:right">' + L("Portada", "Front page") + "</th></tr></thead><tbody>" +
+      R.fuentes.map(function (f) {
+        var d = R.duenos[f.nombre];
+        return "<tr><td>" + esc(f.nombre) + (d ? "<small>" + esc(d.dueno.split(/[.(]/)[0]) + (d.interes ? " · " + L("ver interés", "see interest") : "") + "</small>" : "") + "</td><td>" + nombreTema(f.tema) +
+          '</td><td class="n">' + f.leidas + '</td><td class="n">' + f.pasaron + '</td><td class="n">' + f.en_portada + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    var motivos = Object.keys(R.descartados.porMotivo).sort(function (a, b) { return R.descartados.porMotivo[b] - R.descartados.porMotivo[a]; });
+    h += '<div class="seccion"><h2>' + L("Lo que tiró el filtro", "What the filter dropped") + "</h2><p>" + L("Reglas fijas, sin modelo. Cada descarte queda anotado con su motivo.", "Fixed rules, no model. Every drop is logged with its reason.") + "</p></div>" +
+      '<div class="desborde"><table class="tabla"><tbody>' + motivos.map(function (m) {
+        var ej = R.descartados.muestra.filter(function (x) { return x.motivo === m; }).slice(0, 2);
+        return "<tr><td>" + esc(m) + ej.map(function (x) { return '<small><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.titulo) + "</a> · " + esc(x.fuente) + "</small>"; }).join("") + '</td><td class="n">' + R.descartados.porMotivo[m] + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    if (R.errores.length) h += '<div class="vacio">' + L("No se pudieron leer ahora: ", "Could not be read right now: ") + esc(R.errores.map(function (e) { return e.fuente + " (" + e.error + ")"; }).join(", ")) + ".</div>";
+    return h;
+  }
+
+  // Clicks en los filtros de tema y resaltado de la ciudad al pasar por una nota.
+  $vista.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-tema]");
+    if (b) location.hash = b.dataset.tema ? "#/?tema=" + encodeURIComponent(b.dataset.tema) : "#/";
+  });
+  $vista.addEventListener("mouseover", function (ev) {
+    var a = ev.target.closest("[data-ciudad]");
+    globo.resaltar(a ? a.dataset.ciudad : null);
+  });
+
+  // ======================================================================
+  // 4. el globo (globo.ts dibuja; acá se decide qué mostrar según la ruta)
+  // ======================================================================
+  var globo = (function () {
+    var tip = document.getElementById("tip");
+    var aside = document.querySelector(".globo");
+    function aviso(es, en) { aside.insertAdjacentHTML("beforeend", '<div class="aviso">' + L(es, en) + "</div>"); }
+
+    var g = crearGlobo({
+      contenedor: document.getElementById("mapa"), quieto: quieto, movil: movil,
+      fuente: getComputedStyle(raiz).getPropertyValue("--mono"),
+      alElegirCiudad: function (c) { location.hash = "#/?ciudad=" + encodeURIComponent(c); },
+      alElegirEdicion: function (i) { location.hash = "#/e/" + encodeURIComponent(ED[i].id); },
+      alPasar: function (h, ev) {
+        if (!h) { tip.style.display = "none"; return; }
+        var d = h.d;
+        tip.innerHTML = h.tipo === "ciudad"
+          ? "<small>" + esc(d.pais) + "</small>" + esc(d.ciudad) + ": " + d.n + L(" noticias", " stories") + (d.p ? L(", " + d.p + " en portada", ", " + d.p + " on the front page") : "")
+          : "<small>" + L("edición ", "issue ") + tres(ED[h.i].edicion) + "</small>" + bi(ED[h.i].titulo);
+        var x = ev.clientX + 14;
+        if (x + 290 > innerWidth) x = ev.clientX - 290;
+        tip.style.left = x + "px"; tip.style.top = ev.clientY + 14 + "px"; tip.style.display = "block";
+      },
+      alFallar: function () { aviso("No se pudo cargar el mapa del mundo.", "The world map could not load."); }
+    });
+    document.querySelectorAll("[data-zoom]").forEach(function (b) {
+      b.addEventListener("click", function () { g.zoom(Number(b.dataset.zoom)); });
+    });
+
+    // Arco de círculo máximo entre dos lugares, como lista de [lon, lat].
+    function arco(a, b) {
+      var R0 = Math.PI / 180, la1 = a.lat * R0, lo1 = a.lon * R0, la2 = b.lat * R0, lo2 = b.lon * R0;
+      var d = 2 * Math.asin(Math.sqrt(Math.pow(Math.sin((la2 - la1) / 2), 2) + Math.cos(la1) * Math.cos(la2) * Math.pow(Math.sin((lo2 - lo1) / 2), 2)));
+      if (d < 1e-6) return [[a.lon, a.lat]];
+      var out = [];
+      for (var i = 0; i <= 64; i++) {
+        var f = i / 64, A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
+        var x = A * Math.cos(la1) * Math.cos(lo1) + B * Math.cos(la2) * Math.cos(lo2);
+        var y = A * Math.cos(la1) * Math.sin(lo1) + B * Math.cos(la2) * Math.sin(lo2);
+        var z = A * Math.sin(la1) + B * Math.sin(la2);
+        out.push([Math.atan2(y, x) / R0, Math.atan2(z, Math.sqrt(x * x + y * y)) / R0]);
+      }
+      return out;
+    }
+
+    // Agrupa las notas por ciudad: n = cuántas, p = cuántas en portada. De más a menos.
+    function porCiudad(notas) {
+      var m = {};
+      notas.forEach(function (n) {
+        if (!n.lugar) return;
+        var k = n.lugar.ciudad;
+        if (!m[k]) m[k] = { ciudad: k, pais: n.lugar.pais, lat: n.lugar.lat, lon: n.lugar.lon, n: 0, p: 0 };
+        m[k].n++;
+        if (n.portada) m[k].p++;
+      });
+      return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n; });
+    }
+
+    function lugaresDeCruce(c) {
+      var vistos = {}, out = [];
+      c.items.forEach(function (it) {
+        var n = NOTA[idDeUrl(it.url)];
+        if (n && n.lugar && !vistos[n.lugar.ciudad]) { vistos[n.lugar.ciudad] = 1; out.push(n.lugar); }
+      });
+      return out;
+    }
+
+    function mostrar(r) {
+      var notas = R ? R.notas : [];
+      if (r.vista === "hoy" && r.tema) notas = notas.filter(function (n) { return n.tema === r.tema; });
+      var ciudades = porCiudad(notas);
+      g.datos(ciudades, ED.map(function (e) { return e.lugar; }));
+
+      var sel = null, lugares = [];
+      if (r.vista === "n" && NOTA[r.id]) {
+        var n = NOTA[r.id];
+        sel = n.lugar;
+        if (n.cruce && CRUCE[n.cruce]) lugares = lugaresDeCruce(CRUCE[n.cruce]);
+      } else if (r.vista === "c" && CRUCE[r.id]) {
+        lugares = lugaresDeCruce(CRUCE[r.id]); sel = lugares[0];
+      } else if (r.vista === "e") {
+        var e = ED.filter(function (x) { return x.id === r.id; })[0];
+        if (e) { sel = e.lugar; lugares = [e.lugar].concat(e.otros || []); }
+      } else if (r.vista === "hoy" && r.ciudad) {
+        sel = porCiudad(R ? R.notas : []).filter(function (c) { return c.ciudad === r.ciudad; })[0] || null;
+      }
+      var lineas = [];
+      for (var i = 1; i < lugares.length; i++) lineas.push(arco(lugares[0], lugares[i]));
+      g.seleccionar(sel, lineas, r.vista === "hoy" ? 2.8 : 2.2);
+
+      document.getElementById("rotulo").innerHTML = sel && sel.ciudad
+        ? "<b>" + esc(sel.ciudad) + "</b>"
+        : L("Dónde pasa · ", "Where it happens · ") + "<b>" + ciudades.length + "</b>" + L(" ciudades", " cities");
+      document.getElementById("rotulo-der").textContent = r.tema ? nombreTema(r.tema) : "";
+      document.getElementById("ciudades").innerHTML = ciudades.slice(0, 12).map(function (c) {
+        return '<li><a href="#/?ciudad=' + encodeURIComponent(c.ciudad) + '" data-ciudad="' + esc(c.ciudad) + '"' +
+          (sel && sel.ciudad === c.ciudad ? ' aria-current="true"' : "") + "><span>" + esc(c.ciudad) + "</span><span>" + c.n + "</span></a></li>";
+      }).join("");
+    }
+
+    return { mostrar: mostrar, resaltar: g.resaltar, idioma: function () {} };
+  })();
+
+  // ======================================================================
+  // 5. arranque
+  // ======================================================================
+  document.getElementById("idioma").addEventListener("click", function () {
+    var n = lang() === "en" ? "es" : "en";
+    raiz.dataset.lang = n; raiz.lang = n;
+    try { localStorage.setItem("news405-lang", n); } catch (e) {}
+    globo.idioma();
+    husos();
+    pintar(false);
+  });
+
+  // Franja con la hora de las ciudades. Las que tienen noticias hoy dicen cuántas y llevan al filtro.
+  var HUSOS = [
+    ["San Francisco", "San Francisco", "America/Los_Angeles"], ["Ciudad de México", "Mexico City", "America/Mexico_City"],
+    ["Nueva York", "New York", "America/New_York"], ["Buenos Aires", "Buenos Aires", "America/Argentina/Buenos_Aires"],
+    ["São Paulo", "São Paulo", "America/Sao_Paulo"], ["Londres", "London", "Europe/London"], ["París", "Paris", "Europe/Paris"],
+    ["Berlín", "Berlin", "Europe/Berlin"], ["Lagos", "Lagos", "Africa/Lagos"], ["Doha", "Doha", "Asia/Qatar"],
+    ["Nueva Delhi", "New Delhi", "Asia/Kolkata"], ["Shanghái", "Shanghai", "Asia/Shanghai"], ["Seúl", "Seoul", "Asia/Seoul"],
+    ["Tokio", "Tokyo", "Asia/Tokyo"], ["Sídney", "Sydney", "Australia/Sydney"]
+  ];
+  function husos() {
+    var cuenta = {};
+    if (R) R.notas.forEach(function (n) { if (n.lugar) cuenta[n.lugar.ciudad] = (cuenta[n.lugar.ciudad] || 0) + 1; });
+    var ahora = new Date();
+    var h = HUSOS.map(function (c) {
+      var hora = ahora.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: c[2] });
+      var hh = Number(hora.slice(0, 2)), noche = hh < 7 || hh >= 20;
+      return '<a href="#/?ciudad=' + encodeURIComponent(c[0]) + '" class="' + (noche ? "noche" : "") + (c[0] === "Buenos Aires" ? " casa" : "") + '">' +
+        L(c[0], c[1]) + " <b>" + hora + "</b>" + (cuenta[c[0]] ? "<sup>" + cuenta[c[0]] + "</sup>" : "") + "</a>";
+    }).join("");
+    document.getElementById("husos").innerHTML = h + h;  // dos veces, para que la vuelta sea continua
+  }
+  husos(); setInterval(husos, 20000);
+
+  // La franja avanza sola; se frena con el mouse encima y se puede arrastrar o mover con la rueda.
+  (function () {
+    var caja = document.querySelector(".husos"), pista = document.getElementById("husos");
+    var x = 0, arrastre = null, encima = false, movio = 0, ultimo = 0;
+    function mover(dx) {
+      var mitad = pista.scrollWidth / 2 || 1;          // el contenido está dos veces: se da la vuelta en la mitad
+      x = ((x + dx) % mitad + mitad) % mitad;
+      pista.style.transform = "translateX(" + -x + "px)";
+    }
+    function paso(t) {
+      var dt = ultimo ? Math.min(t - ultimo, 64) : 16; ultimo = t;
+      if (!arrastre && !encima && !quieto && !document.hidden) mover(dt * 0.03);   // 30 px por segundo
+      requestAnimationFrame(paso);
+    }
+    caja.addEventListener("pointerenter", function () { encima = true; });
+    caja.addEventListener("pointerleave", function () { encima = false; });
+    caja.addEventListener("pointerdown", function (ev) {
+      arrastre = { x: ev.clientX }; movio = 0;
+      caja.setPointerCapture(ev.pointerId); caja.classList.add("arrastrando");
+    });
+    caja.addEventListener("pointermove", function (ev) {
+      if (!arrastre) return;
+      var dx = arrastre.x - ev.clientX; arrastre.x = ev.clientX; movio += Math.abs(dx);
+      mover(dx);
+    });
+    function soltar() { arrastre = null; caja.classList.remove("arrastrando"); }
+    caja.addEventListener("pointerup", soltar);
+    caja.addEventListener("pointercancel", soltar);
+    // Si fue un arrastre, no es un click en la ciudad.
+    caja.addEventListener("click", function (ev) { if (movio > 5) ev.preventDefault(); }, true);
+    caja.addEventListener("wheel", function (ev) {
+      var d = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.shiftKey ? ev.deltaY : 0;
+      if (d) { ev.preventDefault(); mover(d); }
+    }, { passive: false });
+    requestAnimationFrame(paso);
+  })();
+
+  function cargar() {
+    fetch(D.base + "/radar.json").then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) {
+      R = d;
+      R.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
+      R.cruces.forEach(function (c) { CRUCE[c.id] = c; });
+      document.getElementById("c-hoy").textContent = R.notas.filter(function (n) { return n.portada; }).length;
+      document.getElementById("c-cruces").textContent = R.cruces.length;
+      document.getElementById("c-edicion").textContent = ED.length || "";
+      document.getElementById("c-fuentes").textContent = R.fuentes.length;
+      husos();
+      pintar(false);
+    }).catch(function () {
+      $vista.innerHTML = '<div class="vacio"><b>' + L("No se pudieron leer las fuentes.", "The sources could not be read.") + "</b> " +
+        L("Puede ser un corte momentáneo. ", "It may be a brief outage. ") + '<button class="ir sec" id="reintentar">' + L("Probar de nuevo", "Try again") + "</button></div>";
+      document.getElementById("reintentar").onclick = function () { $vista.innerHTML = esperando(); cargar(); };
+    });
+  }
+
+  pintar(false);
+  cargar();
+})();
+`;

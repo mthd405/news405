@@ -106,6 +106,7 @@ export const CIUDADES: Record<string, Lugar> = {
 
 // Cómo aparecen las ciudades en títulos en inglés o en español.
 const NOMBRES_CIUDAD: Record<string, string> = {
+  Doha: "Doha", Qatar: "Doha", Catar: "Doha", Antwerp: "Antwerp", Amberes: "Antwerp",
   "San Francisco": "San Francisco", "Bay Area": "San Francisco", "Silicon Valley": "Palo Alto",
   "Los Angeles": "Los Ángeles", "Los Ángeles": "Los Ángeles", Seattle: "Seattle", Austin: "Austin",
   Chicago: "Chicago", "New York": "Nueva York", "Nueva York": "Nueva York", NYC: "Nueva York", Brooklyn: "Nueva York",
@@ -183,6 +184,9 @@ const EXTRA: Record<string, Lugar> = {
   Linz: { ciudad: "Linz", pais: "Austria", lat: 48.31, lon: 14.29 },
   Atenas: { ciudad: "Atenas", pais: "Grecia", lat: 37.98, lon: 23.73 },
   Bristol: { ciudad: "Bristol", pais: "Reino Unido", lat: 51.45, lon: -2.59 },
+  Doha: { ciudad: "Doha", pais: "Catar", lat: 25.29, lon: 51.53 },
+  "São Paulo": { ciudad: "São Paulo", pais: "Brasil", lat: -23.55, lon: -46.63 },
+  Antwerp: { ciudad: "Amberes", pais: "Bélgica", lat: 51.22, lon: 4.4 },
 };
 Object.assign(CIUDADES, EXTRA);
 

@@ -30,6 +30,24 @@ function terminos(texto: string): Set<string> {
   return out;
 }
 
+// Nombres propios del título: palabras en mayúscula que no abren la oración (Kennedy, Assad, Roblox).
+// Los títulos en "Title Case" ponen todo en mayúscula, así que solo cuentan si la palabra también
+// aparece en mayúscula en el otro título del par.
+// Palabras que van en mayúscula pero no identifican un tema.
+const PROPIOS_GENERICOS = new Set(
+  "london paris new awards award wins gallery museum center centre report american british canadian european".split(" "),
+);
+
+function propios(titulo: string): Set<string> {
+  const out = new Set<string>();
+  const palabras = titulo.split(/\s+/).slice(1);
+  for (const p of palabras) {
+    const w = p.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/['’]s$/, "");
+    if (/^\p{Lu}/u.test(w) && w.length >= 3 && !PROPIOS_GENERICOS.has(w.toLowerCase())) out.add(w.toLowerCase());
+  }
+  return out;
+}
+
 export interface Tema {
   id: string;
   etiqueta: string; // palabras compartidas, para nombrar el tema
@@ -55,7 +73,7 @@ function cercanos(a: Item, b: Item): boolean {
 
 export function cruzar(items: Item[]): Cruce {
   // Solo títulos: con la bajada aparecen cruces falsos ("wall street", "house stories").
-  const docs = items.map((it) => ({ it, t: terminos(it.titulo) }));
+  const docs = items.map((it) => ({ it, t: terminos(it.titulo), p: propios(it.titulo) }));
   const df = new Map<string, number>();
   for (const d of docs) for (const w of d.t) df.set(w, (df.get(w) ?? 0) + 1);
   const raro = (w: string) => {
@@ -63,34 +81,40 @@ export function cruzar(items: Item[]): Cruce {
     return n >= 2 && n <= 6;
   };
 
-  // union-find
-  const padre = docs.map((_, i) => i);
-  const raiz = (i: number): number => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
-  const compartidas = new Map<string, Set<string>>();
+  // Pares candidatos: fuentes distintas con al menos dos términos raros en común. Una sola empresa
+  // en común no alcanza ("Amazon" aparece en notas que no tienen nada que ver entre sí).
+  const comunesDe = (i: number, j: number) => [...docs[i].t].filter((w) => docs[j].t.has(w) && raro(w));
+  const enlazados = (i: number, j: number) => {
+    if (docs[i].it.fuente === docs[j].it.fuente) return false;
+    const c = comunesDe(i, j);
+    // al menos un nombre propio compartido: "report finds rise" o "social posts" no son un mismo tema
+    const nombre = c.some((w) => docs[i].p.has(w) && docs[j].p.has(w));
+    return c.length >= 2 && nombre && (c.some((w) => ENTIDADES.has(w)) || c.length >= 3 || cercanos(docs[i].it, docs[j].it));
+  };
+  const pares: Array<[number, number, number]> = [];
+  for (let i = 0; i < docs.length; i++)
+    for (let j = i + 1; j < docs.length; j++) if (enlazados(i, j)) pares.push([i, j, comunesDe(i, j).length]);
+  pares.sort((x, y) => y[2] - x[2]);
 
-  for (let i = 0; i < docs.length; i++) {
-    for (let j = i + 1; j < docs.length; j++) {
-      if (docs[i].it.fuente === docs[j].it.fuente) continue;
-      const comunes = [...docs[i].t].filter((w) => docs[j].t.has(w) && raro(w));
-      // Dos términos raros en común. Una sola empresa en común no alcanza: "Amazon" aparece en
-      // notas que no tienen nada que ver entre sí.
-      const fuerte = comunes.length >= 2 && (comunes.some((w) => ENTIDADES.has(w)) || comunes.length >= 3 || cercanos(docs[i].it, docs[j].it));
-      if (!fuerte) continue;
-      const a = raiz(i);
-      const b = raiz(j);
-      if (a !== b) padre[a] = b;
-      const k = `${Math.min(i, j)}`;
-      const s = compartidas.get(k) ?? new Set();
-      comunes.forEach((w) => s.add(w));
-      compartidas.set(k, s);
-    }
+  // Se agrupan de a pares, los más parecidos primero. Dos grupos se juntan solo si al menos la mitad
+  // de sus pares cruzados están enlazados: así no se encadenan temas distintos ("open source" con
+  // "firmware" con "NHS") por un eslabón suelto.
+  const grupoDe = docs.map((_, i) => i);
+  const miembros = new Map<number, number[]>(docs.map((_, i) => [i, [i]]));
+  for (const [i, j] of pares) {
+    const a = grupoDe[i];
+    const b = grupoDe[j];
+    if (a === b) continue;
+    const A = miembros.get(a)!;
+    const B = miembros.get(b)!;
+    let si = 0;
+    for (const x of A) for (const y of B) if (enlazados(x, y)) si++;
+    if (si * 2 < A.length * B.length) continue;
+    for (const y of B) grupoDe[y] = a;
+    A.push(...B);
+    miembros.delete(b);
   }
-
-  const grupos = new Map<number, number[]>();
-  docs.forEach((_, i) => {
-    const r = raiz(i);
-    grupos.set(r, [...(grupos.get(r) ?? []), i]);
-  });
+  const grupos = miembros;
 
   const temas: Tema[] = [];
   const temaDe = new Map<string, string>();

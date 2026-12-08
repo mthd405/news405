@@ -12,7 +12,7 @@ interface Regla {
 
 const REGLAS: Regla[] = [
   { motivo: "opinión o columna", re: /\b(opinion|op-ed|column|essay|editorial|i think|why i\b|my take|hot take|opinión|columna)\b/i },
-  { motivo: "lista o resumen del año", re: /(^|\s)(the\s)?\d+\s(best|top|things|ways|reasons|tips)\b|\bbest\b.*\bof\s20\d\d\b|\bin review\b|\broundup\b|\bgift guide\b|\bwhat to (watch|read|buy)\b|\blo mejor de/i },
+  { motivo: "lista o resumen del año", re: /(^|\s)(the\s)?\d+\s(best|top|things|ways|reasons|tips)\b|\bbest\b.*\bof\s20\d\d\b|\bin review\b|\broundup\b|\bgift guide\b|\bwhat to (watch|read|buy)\b|\blo mejor de|\bmorning links\b|\bthe week in\b|\bissue (features|is out)\b|\band more:/i },
   { motivo: "patrocinado o showroom", re: /\b(sponsored|partner content|promoted|presented by|in partnership with|dezeen showroom|advertorial)\b/i },
   { motivo: "oferta o descuento", re: /\d+% off|\b(best|today'?s|top) deals?\b|\b(discount code|coupon|black friday|cyber monday|price drop|on sale now)\b/i },
   { motivo: "memes o vibes", re: /\b(memes?|vibe check|vibes)\b/i },

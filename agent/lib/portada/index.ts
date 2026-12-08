@@ -1,0 +1,182 @@
+// La portada del diario: noticias curadas a la izquierda, el globo con dónde pasan a la derecha.
+// El HTML sale de acá con la edición ya incluida; el radar (radar.json) lo pide el navegador.
+//
+//   estilos.ts   CSS
+//   cliente.ts   el JS del navegador: rutas, vistas, franja de horarios y qué muestra el globo
+//   globo.ts     el globo con trama, dibujado a mano sobre un canvas (sin librerías de mapas)
+
+import { LOGO } from "../plantilla";
+import type { Edicion, Lugar } from "../schema";
+import { CRITERIO } from "../curaduria";
+import { CLIENTE } from "./cliente";
+import { ESTILOS } from "./estilos";
+import { GLOBO } from "./globo";
+
+const BASE = "/eve/v1/diario";
+
+// Redes y contacto del estudio (los mismos de mthd405.xyz).
+const ESTUDIO = {
+  web: "https://www.mthd405.xyz",
+  instagram: "https://instagram.com/mthd_405",
+  x: "https://x.com/mthd_405",
+  linkedin: "https://linkedin.com/company/mthd-405",
+  mail: "0800@mthd405.xyz",
+};
+
+// Una nota o breve de la edición, aplanada para el navegador.
+export interface NotaEdicion {
+  k: "nota" | "breve";
+  edicion: number;
+  fecha: string;
+  id: string;
+  kicker: string;
+  titulo: Edicion["principal"][number]["titulo"];
+  resumen?: Edicion["principal"][number]["resumen"];
+  hechos: Edicion["principal"][number]["hechos"];
+  contraste: Edicion["principal"][number]["contraste"];
+  fuentes: Edicion["principal"][number]["fuentes"];
+  para_mthd?: Edicion["principal"][number]["para_mthd"];
+  sin_verificar?: Edicion["principal"][number]["sin_verificar"];
+  quien_primero?: Edicion["principal"][number]["quien_primero"];
+  lugar: Lugar;
+  otros: Lugar[];
+}
+
+export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
+  return eds.flatMap((e) => [
+    ...e.principal.map(
+      (n): NotaEdicion => ({
+        k: "nota",
+        edicion: e.numero,
+        fecha: e.fecha,
+        id: n.id,
+        kicker: n.kicker,
+        titulo: n.titulo,
+        resumen: n.resumen,
+        hechos: n.hechos,
+        contraste: n.contraste,
+        fuentes: n.fuentes,
+        para_mthd: n.para_mthd,
+        sin_verificar: n.sin_verificar,
+        quien_primero: n.quien_primero,
+        lugar: n.lugar,
+        otros: n.otros_lugares,
+      }),
+    ),
+    ...e.breves.map(
+      (b): NotaEdicion => ({
+        k: "breve",
+        edicion: e.numero,
+        fecha: e.fecha,
+        id: b.id,
+        kicker: b.kicker,
+        titulo: b.titulo,
+        hechos: b.hechos,
+        contraste: [],
+        fuentes: b.fuentes,
+        lugar: b.lugar,
+        otros: [],
+      }),
+    ),
+  ]);
+}
+
+// Filtro de trama para las fotos de las listas: pasa la imagen a gris (con una curva que nunca llega a
+// blanco pleno, para que un fondo claro sea trama y no un bloque), la compara contra una matriz
+// de Bayer 4×4 (celdas de 1 px) y pinta las celdas prendidas en rojo sobre casi negro. Al abrir la
+// nota, la foto se ve completa.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const PATRON =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" shape-rendering="crispEdges">${BAYER.map((v, i) => {
+      const g = Math.round(((v + 0.5) / 16) * 255);
+      return `<rect x="${i % 4}" y="${Math.floor(i / 4)}" width="1" height="1" fill="rgb(${g},${g},${g})"/>`;
+    }).join("")}</svg>`,
+  );
+const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<filter id="trama" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 0 1"/>
+  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0.06 0.34 0.66 0.82"/><feFuncG type="table" tableValues="0 0.06 0.34 0.66 0.82"/><feFuncB type="table" tableValues="0 0.06 0.34 0.66 0.82"/></feComponentTransfer>
+  <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
+  <feTile in="celda" result="patron"/>
+  <feComposite in="gris" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
+  <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
+  <feColorMatrix type="matrix" values="0.93 0 0 0 0.07  0.22 0 0 0 0.016  0.08 0 0 0 0  0 0 0 0 1"/>
+</filter>
+</svg>`;
+
+const sol = (clase: string) => LOGO.replace(/<svg[^>]*>/, `<svg class="${clase}" viewBox="0 0 185.48 185.48" aria-hidden="true">`);
+
+export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boolean }): string {
+  // Los datos van como JSON dentro de la página; `<` escapado para que nada cierre el <script>.
+  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO }).replace(/</g, "\\u003c");
+  const sufijo = opciones.prueba ? "?prueba=1" : "";
+  return `<!doctype html>
+<html lang="es" data-lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>news_405 · noticias curadas</title>
+<meta name="description" content="Noticias curadas de tecnología, diseño, arte y cultura, ubicadas donde pasan. Cada una dice quién la confirma, a quién cita y quién está detrás del medio. Un proyecto de mthd_405.">
+<meta name="theme-color" content="#000000">
+${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<style>${ESTILOS}</style>
+<script>try{var l=localStorage.getItem("news405-lang");if(l==="en"||l==="es"){document.documentElement.dataset.lang=l;document.documentElement.lang=l}}catch(e){}</script>
+</head>
+<body>
+<header class="cabeza">
+  <div class="marca">
+    <a href="${ESTUDIO.web}" target="_blank" rel="noopener" aria-label="mthd_405, el estudio">${sol("sol")}</a>
+    <a class="nombre" href="${BASE}${sufijo}#/">news_405</a>
+  </div>
+  <nav class="nav" aria-label="Secciones" id="nav">
+    <a href="#/" data-ruta="hoy"><span class="l-es">Hoy</span><span class="l-en">Today</span><sup id="c-hoy"></sup></a>
+    <a href="#/cruces" data-ruta="cruces"><span class="l-es">Cruces</span><span class="l-en">Cross-checks</span><sup id="c-cruces"></sup></a>
+    <a href="#/edicion" data-ruta="edicion"><span class="l-es">Edición</span><span class="l-en">Issue</span><sup id="c-edicion"></sup></a>
+    <a href="#/fuentes" data-ruta="fuentes"><span class="l-es">Fuentes</span><span class="l-en">Sources</span><sup id="c-fuentes"></sup></a>
+    <a href="${BASE}/redaccion"><span class="l-es">Redacción</span><span class="l-en">Newsroom</span></a>
+  </nav>
+  <div class="der">
+    <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
+  </div>
+</header>
+<div class="husos" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
+
+<div class="app">
+  <main id="vista" aria-live="polite"><div class="cargando"><span class="l-es">Leyendo las fuentes…</span><span class="l-en">Reading the sources…</span></div></main>
+  <aside class="globo" aria-label="Globo: dónde pasa cada noticia">
+    <div class="rotulo"><span id="rotulo"></span><span id="rotulo-der"></span></div>
+    <div class="esfera">
+      <div id="mapa"></div>
+      <div class="zoom"><button type="button" data-zoom="1.5" aria-label="Acercar">+</button><button type="button" data-zoom="0.66" aria-label="Alejar">−</button></div>
+    </div>
+    <div class="ley">
+      <span><i></i><span class="l-es">noticias por ciudad</span><span class="l-en">stories by city</span></span>
+      <span><i class="r"></i><span class="l-es">edición</span><span class="l-en">issue</span></span>
+    </div>
+    <ol class="ciudades" id="ciudades"></ol>
+    <p class="credito">Natural Earth · world-atlas</p>
+  </aside>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+${TRAMA}
+
+<footer class="pie-sitio">
+  <p><span class="l-es"><b>news_405</b> es un proyecto de <b>mthd_405</b>, estudio de diseño y desarrollo en Buenos Aires. Lo arma una redacción de agentes; nada se publica sin que el equipo lo apruebe.</span><span class="l-en"><b>news_405</b> is a project by <b>mthd_405</b>, a design and development studio in Buenos Aires. A newsroom of agents puts it together; nothing is published without the team's approval.</span></p>
+  <nav class="redes" aria-label="mthd_405">
+    <a href="${ESTUDIO.web}" target="_blank" rel="noopener">mthd405.xyz</a>
+    <a href="${ESTUDIO.instagram}" target="_blank" rel="noopener">Instagram</a>
+    <a href="${ESTUDIO.x}" target="_blank" rel="noopener">X</a>
+    <a href="${ESTUDIO.linkedin}" target="_blank" rel="noopener">LinkedIn</a>
+    <a href="mailto:${ESTUDIO.mail}">${ESTUDIO.mail}</a>
+  </nav>
+</footer>
+
+<script id="datos" type="application/json">${datos}</script>
+<script>${GLOBO}</script>
+<script>${CLIENTE}</script>
+</body>
+</html>`;
+}

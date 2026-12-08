@@ -15,11 +15,11 @@ async function log(quien: Quien, que: string, detalle?: string) {
 export const leerFuentes = (quien: Quien) =>
   defineTool({
     description:
-      "Barre las fuentes fijas gratis del diario (releases de GitHub, changelogs y newsrooms por RSS, medios de diseño, arte, cultura, cripto y tecnología del mundo, Hacker News, Bluesky). Ya pasa el filtro anti slop (saca listas, patrocinado, opinión, merch, marketing, versiones alfa) y devuelve: los items que quedan, los temas calientes (lo que levantan dos o más fuentes distintas, con quién lo publicó primero) y el ranking de quién llega antes. Filtrá por tema para gastar menos.",
+      "Barre las fuentes fijas gratis del diario (releases de GitHub, changelogs y newsrooms por RSS, medios del mundo, tecnología (con IA, desarrollo y cripto), diseño, arte y cultura, Hacker News, Bluesky). Ya pasa el filtro anti slop (saca listas, patrocinado, opinión, merch, marketing, versiones alfa) y devuelve: los items que quedan, los temas calientes (lo que levantan dos o más fuentes distintas, con quién lo publicó primero) y el ranking de quién llega antes. Filtrá por tema para gastar menos.",
     inputSchema: z.object({
       horas: z.number().int().min(6).max(168).default(30).describe("Ventana hacia atrás, en horas"),
       temas: z
-        .array(z.enum(["ia", "dev", "diseño", "arte", "cripto", "cultura", "mundo", "local"]))
+        .array(z.enum(["mundo", "tech", "diseño", "arte", "cultura"]))
         .optional()
         .describe("Vacío = todos"),
     }),

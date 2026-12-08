@@ -3,6 +3,7 @@
 // Si citan orígenes distintos, se confirman entre sí. Eso es lo que se muestra al abrir un tema.
 
 import type { Tema } from "./cruces";
+import { urlDeAtributo } from "./lectores";
 
 const UA = "news_405/1.0 (diario del estudio mthd_405; https://mthd405.xyz)";
 
@@ -43,6 +44,7 @@ export function dominio(url: string): string {
 export interface Citas {
   dominios: Array<{ dominio: string; url: string; veces: number }>;
   leida: boolean; // false si la página no se pudo leer (muchos medios bloquean a los lectores automáticos)
+  imagen?: string; // og:image de la nota, de paso
 }
 
 async function leerHTML(url: string, ms = 8000): Promise<string | null> {
@@ -59,7 +61,27 @@ async function leerHTML(url: string, ms = 8000): Promise<string | null> {
   }
 }
 
-export async function citasDe(url: string): Promise<Citas> {
+// Cada nota se lee una sola vez por media hora, aunque la pidan el radar y el rastro.
+const MEMO = new Map<string, { t: number; p: Promise<Citas> }>();
+
+export function citasDe(url: string): Promise<Citas> {
+  const m = MEMO.get(url);
+  if (m && Date.now() - m.t < 30 * 60 * 1000) return m.p;
+  if (MEMO.size > 600) MEMO.clear();
+  const p = leerCitas(url);
+  MEMO.set(url, { t: Date.now(), p });
+  return p;
+}
+
+function ogImagen(html: string): string | undefined {
+  const m =
+    html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["'][^>]+content=["']([^"']+)["']/i) ??
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+  const u = m?.[1] && urlDeAtributo(m[1]);
+  return u && /^https:\/\//.test(u) ? u : undefined;
+}
+
+async function leerCitas(url: string): Promise<Citas> {
   const html = await leerHTML(url);
   if (!html) return { dominios: [], leida: false };
   const propio = dominio(url);
@@ -90,7 +112,17 @@ export async function citasDe(url: string): Promise<Citas> {
     .map(([d, c]) => ({ dominio: d, url: c.url, veces: c.veces }))
     .sort((a, b) => b.veces - a.veces)
     .slice(0, 10);
-  return { dominios, leida: true };
+  return { dominios, leida: true, imagen: ogImagen(html) };
+}
+
+// ¿La nota cita a la fuente oficial? Se considera oficial un dominio cuyo nombre aparece en el
+// título (cohere.com en "Cohere lanza…", commodore.net en "Commodore vuelve…").
+export function citaOficial(c: Citas, titulo: string): string | undefined {
+  const t = titulo.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return c.dominios.find((d) => {
+    const nombre = d.dominio.split(".")[0].replace(/[^a-z0-9]/g, "");
+    return nombre.length >= 4 && t.includes(nombre);
+  })?.dominio;
 }
 
 export interface ItemRastreado {

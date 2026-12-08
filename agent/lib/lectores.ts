@@ -5,13 +5,14 @@ import { BLUESKY, FEEDS, REPOS, type Tema } from "./fuentes";
 
 export interface Item {
   fuente: string;
-  tema: Tema | "varios";
+  tema: Tema;
   titulo: string;
   url: string;
   fecha?: string; // ISO
   resumen?: string;
   puntaje?: number; // votos, puntos o peso de la fuente
   primaria?: boolean;
+  imagen?: string; // la imagen que trae el feed (o la og:image de la nota, si se buscó)
 }
 
 export interface Lectura {
@@ -75,6 +76,51 @@ function linkAtom(link: unknown): string {
   return "";
 }
 
+// La imagen de un item de RSS/Atom: media:content, media:thumbnail, enclosure o la primera <img> del cuerpo.
+function urlsDe(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v : v ? [v] : [];
+  const out: string[] = [];
+  for (const x of arr) {
+    if (!x || typeof x !== "object") continue;
+    const o = x as Record<string, unknown>;
+    const tipo = String(o["@_type"] ?? o["@_medium"] ?? "image");
+    if (typeof o["@_url"] === "string" && /image|jpe?g|png|webp/i.test(tipo)) out.push(o["@_url"]);
+    if (o["media:thumbnail"]) out.push(...urlsDe(o["media:thumbnail"]));
+    if (o["media:content"]) out.push(...urlsDe(o["media:content"]));
+  }
+  return out;
+}
+
+// Una URL sacada de un atributo HTML: los CMS escapan el "&" de distintas formas (&amp;, &#038;, &#x26;).
+export function urlDeAtributo(u: string): string {
+  return u.replace(/&(amp|#0*38|#x0*26);/gi, "&");
+}
+
+export function imagenDe(e: Record<string, unknown>): string | undefined {
+  const candidatos = [
+    ...urlsDe(e["media:content"]),
+    ...urlsDe(e["media:group"]),
+    ...urlsDe(e["media:thumbnail"]),
+    ...urlsDe(e.enclosure),
+  ];
+  for (const campo of ["content:encoded", "content", "description", "summary"]) {
+    const m = texto(e[campo]).match(/<img[^>]+src=["']([^"']+)["']/i);
+    if (m) candidatos.push(m[1]);
+  }
+  return candidatos.map(urlDeAtributo).find((u) => /^https:\/\//.test(u) && !/(feedburner|pixel|tracking|gravatar|emoji|\.gif(\?|$))/i.test(u));
+}
+
+// Bajadas de RSS: se sacan las colas que agregan los CMS ("The post X appeared first on Y", "Read more").
+function bajada(e: Record<string, unknown>): string {
+  const crudo = texto(e.description) || texto(e.summary) || texto(e.content) || texto(e["content:encoded"]);
+  return limpiar(
+    crudo
+      .replace(/<p>\s*The post[\s\S]*?appeared first on[\s\S]*?<\/p>/i, " ")
+      .replace(/The post .{0,300}? appeared first on .{0,80}?\.?\s*$/i, " ")
+      .replace(/(Read more|Continue reading|Leer más)[\s\S]{0,40}$/i, " "),
+  );
+}
+
 // RSS 2.0 y Atom.
 export async function leerFeed(
   nombre: string,
@@ -103,9 +149,10 @@ export async function leerFeed(
       titulo: limpiar(texto(e.title), 200),
       url: link,
       fecha: fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString() : undefined,
-      resumen: limpiar(texto(e.description) || texto(e.summary) || texto(e.content) || texto(e["content:encoded"])),
+      resumen: bajada(e),
       puntaje: opciones.puntaje,
       primaria: opciones.primaria,
+      imagen: imagenDe(e),
     });
     if (items.length >= (opciones.max ?? 15)) break;
   }
@@ -122,7 +169,7 @@ async function hackerNews(desde: Date): Promise<Item[]> {
   };
   return data.hits.map((h) => ({
     fuente: "Hacker News",
-    tema: "varios" as const,
+    tema: "tech" as const,
     titulo: h.title,
     url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
     fecha: h.created_at,
@@ -166,7 +213,7 @@ async function blueskyAutor(handle: string, tema: Tema, desde: Date): Promise<It
 
 export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Promise<Lectura> {
   const desde = new Date(Date.now() - opciones.horas * 3600 * 1000);
-  const quiere = (t: Item["tema"]) => !opciones.temas?.length || t === "varios" || opciones.temas.includes(t as Tema);
+  const quiere = (t: Item["tema"]) => !opciones.temas?.length || opciones.temas.includes(t);
   const tareas: Array<{ fuente: string; correr: () => Promise<Item[]> }> = [];
 
   for (const r of REPOS) {
@@ -193,7 +240,7 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
     if (!quiere(b.tema)) continue;
     tareas.push({ fuente: `Bluesky @${b.handle}`, correr: () => blueskyAutor(b.handle, b.tema, desde) });
   }
-  tareas.push({ fuente: "Hacker News", correr: () => hackerNews(desde) });
+  if (quiere("tech")) tareas.push({ fuente: "Hacker News", correr: () => hackerNews(desde) });
 
   const resultados = await Promise.allSettled(tareas.map((t) => t.correr()));
   const items: Item[] = [];
@@ -220,7 +267,7 @@ export async function leerPagina(url: string, max = 9000): Promise<{ url: string
 }
 
 export async function blueskyFeed(handle: string, horas = 72) {
-  return blueskyAutor(handle.replace(/^@/, ""), "ia", new Date(Date.now() - horas * 3600 * 1000));
+  return blueskyAutor(handle.replace(/^@/, ""), "tech", new Date(Date.now() - horas * 3600 * 1000));
 }
 
 // X no deja leer posts sin login y su API es paga. Para los links de X que manda el equipo se usa
