@@ -19,7 +19,7 @@ const permitidos = () =>
 const URL_RE = /https?:\/\/\S+/i;
 
 export default telegramChannel({
-  botUsername: process.env.TELEGRAM_BOT_USERNAME ?? "news405_bot",
+  botUsername: process.env.TELEGRAM_BOT_USERNAME ?? "news_405_bot",
   onMessage(_ctx, message) {
     const chat = String(message.chat.id);
     const lista = permitidos();
@@ -27,7 +27,7 @@ export default telegramChannel({
     if (lista.size > 0 ? !lista.has(chat) : message.chat.type !== "private") return null;
 
     const texto = `${message.text ?? ""} ${message.caption ?? ""}`;
-    const bot = (process.env.TELEGRAM_BOT_USERNAME ?? "news405_bot").toLowerCase();
+    const bot = (process.env.TELEGRAM_BOT_USERNAME ?? "news_405_bot").toLowerCase();
     const mencion = texto.toLowerCase().includes(`@${bot}`);
     const comando = texto.trim().startsWith("/");
     const respuestaAlBot = Boolean(
