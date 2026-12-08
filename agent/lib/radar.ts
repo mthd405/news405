@@ -12,7 +12,7 @@
 import { filtrar } from "./antislop";
 import { citaOficial, citasDe, rastrear, type Citas, type Rastro } from "./citas";
 import { cruzar, type Tema as Cruce } from "./cruces";
-import { CUPO, curar, PORTADA_MAX, umbralDe } from "./curaduria";
+import { curar, recortar } from "./curaduria";
 import { duenoDe, type Dueno } from "./duenos";
 import { FEEDS, REPOS, type Tema } from "./fuentes";
 import { leerTodo, type Item } from "./lectores";
@@ -34,7 +34,9 @@ export interface Nota {
   puntaje: number;
   clase: "noticia" | "color";
   razones: string[];
-  portada: boolean;
+  portada: boolean; // está en el recorte
+  ampliada?: boolean; // está en la curaduría ampliada
+  under: boolean;
   cruce?: string; // id del cruce, si varias fuentes publicaron lo mismo
   confirmacion: Confirmacion;
   oficial?: string; // dominio oficial que la confirma (la fuente misma o el que cita)
@@ -146,36 +148,25 @@ async function armarRadar(horas: number): Promise<Radar> {
       puntaje: c.puntaje,
       clase: c.clase,
       razones: c.razones,
-      portada: c.puntaje >= umbralDe(it.tema),
+      portada: false,
+      under: c.under,
       cruce,
       confirmacion: it.primaria ? "oficial" : medios > 1 ? "varios_medios" : "una_fuente",
       oficial: it.primaria ? new URL(it.url).hostname.replace(/^www\./, "") : undefined,
     };
   });
   notas.sort((a, b) => b.puntaje - a.puntaje);
-  // En portada va una sola nota por cruce (la de más puntaje); las demás quedan dentro del cruce.
-  const cruceEnPortada = new Set<string>();
-  // Cada tema tiene un cupo, para que ninguno tape al resto, y la portada tiene un máximo.
-  const porTema = new Map<string, number>();
-  let enPortada = 0;
-  for (const n of notas) {
-    if (!n.portada) continue;
-    if (enPortada >= PORTADA_MAX) { n.portada = false; continue; }
-    if (n.cruce && cruceEnPortada.has(n.cruce)) { n.portada = false; continue; }
-    const usados = porTema.get(n.tema) ?? 0;
-    if (usados >= CUPO[n.tema]) { n.portada = false; n.razones.push("− se llenó el cupo del tema"); continue; }
-    porTema.set(n.tema, usados + 1);
-    enPortada++;
-    if (n.cruce) cruceEnPortada.add(n.cruce);
-  }
+  // El recorte (18) y la ampliada (40): una nota por cruce, cupo por tema, máximo por fuente y
+  // lugar para el under. Ver recortar() en curaduria.ts.
+  recortar(notas);
 
   // El rastro: se abren las notas de los cruces más calientes y las de portada. citasDe recuerda lo
   // leído, así que cada nota se pide una sola vez aunque esté en un cruce y en portada.
   const cruces = temas.slice(0, 12);
   const rastros = await deA(cruces, 4, (t) => rastrear(t).catch(() => undefined));
   const aLeer = notas
-    .filter((n) => n.portada && !n.fuente.startsWith("GitHub ") && n.fuente !== "Hacker News")
-    .slice(0, 40);
+    .filter((n) => (n.portada || n.ampliada) && !n.fuente.startsWith("GitHub ") && n.fuente !== "Hacker News")
+    .slice(0, 44);
   const leidas = await deA(aLeer, 8, (n) => citasDe(n.url).catch(() => undefined));
 
   aLeer.forEach((n, k) => {

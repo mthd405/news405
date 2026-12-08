@@ -100,9 +100,14 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 
 /* filtros por tema */
 .temas{display:flex;flex-wrap:wrap;gap:6px;padding:14px var(--pad);border-bottom:1px solid var(--linea);position:sticky;top:var(--cabeza);z-index:10;background:rgba(0,0,0,.9);backdrop-filter:blur(10px)}
-.temas button,.temas .chip{height:30px;padding:0 12px;border:1px solid var(--linea-2);border-radius:999px;font-size:13px;color:var(--dim);display:inline-flex;align-items:center;gap:5px}
-.temas button:hover{color:var(--texto);border-color:#4a4a4a}
-.temas button[aria-pressed="true"]{background:var(--texto);color:var(--bg);border-color:var(--texto)}
+.temas>a,.temas .chip{height:30px;padding:0 12px;border:1px solid var(--linea-2);border-radius:999px;font-size:13px;color:var(--dim);display:inline-flex;align-items:center;gap:5px}
+.temas>a:hover{color:var(--texto);border-color:#4a4a4a}
+.temas>a[aria-pressed="true"]{background:var(--texto);color:var(--bg);border-color:var(--texto)}
+.temas .nivel{display:inline-flex;height:30px;border:1px solid var(--rojo);border-radius:999px;overflow:hidden;margin-right:10px}
+.temas .nivel a{display:inline-flex;align-items:center;gap:5px;padding:0 12px;font-size:13px;color:var(--dim)}
+.temas .nivel a:hover{color:var(--texto)}
+.temas .nivel a[aria-pressed="true"]{background:var(--rojo);color:#000}
+.meta .under{color:var(--rojo)}
 .temas sup{font-family:var(--mono);font-size:10px;opacity:.7}
 .temas .chip{color:var(--texto);border-color:var(--rojo)}
 

@@ -2,16 +2,15 @@
 // diseño y desarrollo. Cada item recibe un puntaje con sus razones, en tres capas:
 //
 //   1. ¿pasó algo?          NOTICIA suma (murió, lanzó, compró, demandó, abrió, ganó) y COLOR resta
-//                           (perfiles, homenajes, nostalgia, "cómo X hizo Y").
-//   2. ¿nos importa?        AFINIDAD suma lo que toca al oficio: herramientas, IA, plataformas,
-//                           derechos, instituciones y mercado del arte y del diseño, industria cultural.
-//                           AFUERA resta lo que no es para este diario: campañas, peleas partidarias,
+//                           (perfiles, homenajes, nostalgia, preguntas, opinión, "cómo X hizo Y").
+//   2. ¿nos importa?        AFINIDAD suma lo que toca al oficio; lo de diseño suma más que el resto.
+//                           AFUERA resta lo que no es para este diario: política, campañas,
 //                           celebridades, crimen, deportes.
-//   3. ¿cuánto pesa?        varios medios que lo confirman, fuente oficial y, sobre todo, que sea de
-//                           ahora: un acontecimiento de las últimas horas, no un ensayo ni una guía.
+//   3. ¿es de ahora?        varios medios que lo confirman, fuente oficial y que sea de las últimas horas.
 //
-// En la portada entra lo que pasa el umbral de su tema, con un cupo por tema para que ninguno tape
-// al resto. Mundo tiene el umbral más alto: entra lo de escala histórica, no la agenda diaria.
+// Ningún medio pesa más que otro: lo que decide es la noticia. El recorte son las 18 mejores, con
+// un cupo por tema (diseño primero), máximo dos por fuente y lugar para el under: lo que lanza
+// alguien que nadie conoce y pega igual. La curaduría ampliada son las 40 que siguen.
 // Las listas se editan acá; el criterio en palabras está en CRITERIO y en agent/instructions.md.
 
 import type { Tema } from "./fuentes";
@@ -21,12 +20,13 @@ export interface Curado {
   puntaje: number;
   clase: "noticia" | "color";
   razones: string[]; // en castellano, para mostrar
+  under: boolean; // lo publica alguien chico o independiente, no una empresa ni un medio grande
 }
 
 // El criterio, para mostrarlo en la página.
 export const CRITERIO = {
-  es: "news_405 es el diario de un estudio de diseño y desarrollo. Entra lo que le cambia algo a quien diseña, programa, hace arte o trabaja en cultura: herramientas, IA y plataformas; derechos de autor, privacidad y regulación; instituciones, mercado y eventos del arte, la arquitectura y el diseño; la industria de la música, el cine y la moda. Del mundo, solo lo de escala histórica: guerras, catástrofes, cambios de gobierno. No entran campañas ni candidaturas, peleas partidarias, celebridades, crimen, deportes, curiosidades ni notas de color.",
-  en: "news_405 is the paper of a design and development studio. It runs what changes something for people who design, code, make art or work in culture: tools, AI and platforms; copyright, privacy and regulation; the institutions, market and events of art, architecture and design; the music, film and fashion industries. From the world, only what is historic in scale: wars, disasters, changes of government. No campaigns or candidacies, partisan fights, celebrities, crime, sports, oddities or human-interest pieces.",
+  es: "news_405 es el diario de un estudio de diseño y desarrollo. Cuenta en qué anda la gente que diseña, programa, hace arte o trabaja en cultura, con el diseño primero: herramientas y lanzamientos, IA y plataformas; instituciones, premios, bienales y mercado del arte, la arquitectura y el diseño; derechos de autor y regulación que les cambian algo. Mezcla lo grande con el under: una herramienta que lanzó alguien que nadie conoce y pegó también es noticia. Solo hechos de ahora: no entran opinión, preguntas, ensayos, política, campañas, guerras, celebridades, crimen, deportes ni notas de color.",
+  en: "news_405 is the paper of a design and development studio. It tracks what people who design, code, make art or work in culture are up to, design first: tools and launches, AI and platforms; the institutions, prizes, biennials and market of art, architecture and design; copyright and regulation that change something for them. It mixes the big players with the underground: a tool launched by someone nobody knows that took off is news too. Only facts from now: no opinion, questions, essays, politics, campaigns, wars, celebrities, crime, sports or human-interest pieces.",
 };
 
 type Senal = [RegExp, string];
@@ -61,8 +61,13 @@ const COLOR: Senal[] = [
   [/\b(tribute|homage|honou?rs|celebrat(es|ing)|ode to|pays respect)\b/i, "homenaje"],
   [/\b(stories behind|growing up|childhood|best-kept secret|feel(s)? like|made .{0,30} bloom|dispatches from)\b/i, "relato personal"],
   [/\b(designs?|completes?|creates?|transforms?|renovates?)\b.{0,60}\b(house|home|apartment|villa|cabin|residence|interiors?|showroom|office|store)\b/i, "proyecto de arquitectura o interior"],
-  [/^(show hn|thank you hn|ask hn)\b|^(i|my|we)\b/i, "post personal"],
+  [/^(thank you hn|ask hn|tell hn)\b|^(i|my|we)\b/i, "post personal"],
+  [/\?\s*$|^(could|can|should|will|would|is|are|does|do|did|has|have|was|were)\b/i, "pregunta u opinión: no es un hecho"],
+  [/\b(op-?ed|commentary|column|viewpoint|perspective|the case for|the case against|we need to|why we should)\b/i, "opinión"],
   [/^[“"«]/, "título que es una cita"],
+  [/\b(lowest price|best price|on sale|deals?|discount|% off|black friday|cyber monday|gift(s|ing)? (guide|ideas)|takeaway|recipe)\b/i, "oferta o consumo"],
+  [/^(unpacking|\d+ )|\b\d+ (ways|things|reasons|tips|ideas|archetypes|favourite|favorite|best)\b|\b(highlights|roundup|round-up|picks)\b/i, "lista o selección"],
+  [/\b(years? ago|i asked|my (story|journey)|lessons learned)\b/i, "relato personal"],
   [/\b(calls|says)\b.{0,60}[“"‘']/i, "declaración entre comillas"],
   [/\b(years? after|years? on|a year after|one year on|años después)\b/i, "aniversario o balance"],
   [/\b(the week|this week|weekly|newsletter|podcast|episode|morning links|gift guide|best of \d{4})\b/i, "resumen, lista o podcast"],
@@ -89,7 +94,8 @@ const AFINIDAD: Senal[] = [
 // 2. Lo que no es para este diario.
 const AFUERA: Senal[] = [
   [/\b(running for|runs for|run for|campaign(s|ing)?|candidate|candidacy|primar(y|ies)|polls?|polling|endorse(s|d|ment)?|rally|bid for|senate run|re-?election|midterms?|caucus)\b/i, "campaña o candidatura"],
-  [/\b(democrats?|republicans?|gop|maga|tories|tory|labour leader|partisan|speaker of the house|filibuster)\b/i, "pelea partidaria"],
+  [/\b(democrats?|republicans?|gop|maga|tories|tory|labour leader|partisan|speaker of the house|filibuster|trump|biden|putin|zelensky|netanyahu|kremlin|white house|parliament|congress)\b/i, "política"],
+  [/\b(war|invasion|ceasefire|missiles?|airstrikes?|troops|military|mercenar\w+|hamas|hezbollah|ukraine|russia|gaza|sudan)\b/i, "guerra o geopolítica"],
   [/\b(kardashian|royal family|prince|princess|king charles|duchess|red carpet|dating|divorce|engaged|wedding|pregnan\w+|outfit|spotted)\b/i, "celebridades"],
   [/\b(murder(ed)?|shooting|shot dead|stabb(ed|ing)|arrested|police|homicide|kidnap\w*|trial of|sentenced)\b/i, "crimen"],
   [/\b(nfl|nba|mlb|nhl|premier league|champions league|world cup|olympics?|super bowl|playoffs?|quarterback|striker|goalkeeper|tennis|golf|formula (one|1)|f1)\b/i, "deportes"],
@@ -97,24 +103,24 @@ const AFUERA: Senal[] = [
   [/\b(squirrels?|cats?|dogs?|puppies|kittens?|banksy|viral|goes viral|fans react|internet reacts|horoscope|recipe|diet)\b/i, "curiosidad o viral"],
 ];
 
-// 3. Del mundo entra lo de escala histórica.
-const ESCALA: Senal[] = [
-  [/\b(war|invasion|invades?|ceasefire|truce|missile|airstrikes?|bombing|offensive|troops|coup|genocide|famine|refugees?)\b/i, "guerra o crisis humanitaria"],
-  [/\b(earthquake|tsunami|hurricane|typhoon|cyclone|floods?|wildfires?|eruption|pandemic|outbreak)\b/i, "catástrofe"],
-  [/\b(takes power|seizes power|sworn in|wins (the )?(election|presidency|vote)|elected president|prime minister (resigns|ousted)|government collapses|falls|regime|referendum)\b/i, "cambio de gobierno"],
-  [/\b(climate|emissions|cop\d+|treaty|sanctions|tariffs?|trade war|recession|inflation|central bank|interest rates?)\b/i, "economía o clima global"],
-  [/\b(guerra|invasión|alto el fuego|terremoto|inundaci\w+|golpe de estado|asume la presidencia|aranceles|inflación)\b/i, "escala (castellano)"],
-];
+// Lo que toca al diseño suma más: es lo primero del diario.
+const DISENO = new Set(["diseño", "arquitectura y ciudad", "moda y diseño de producto"]);
 
-// Fuentes que publican sobre todo color: arrancan un poco más abajo.
-const FUENTE_COLOR = new Set(["It's Nice That", "designboom", "Dazed"]);
+// Fuentes chicas o independientes: lo que publican cuenta como under. No suman puntaje: se les
+// guarda lugar en el recorte para que no todo sea lo que dicen las empresas y los medios grandes.
+const UNDER = new Set(["Hacker News", "Sidebar", "Codrops", "Creative Boom", "Nada Respetable", "421", "Gràffica"]);
+const esUnder = (it: Item) =>
+  it.under ?? (UNDER.has(it.fuente) || it.fuente.startsWith("Bluesky"));
 
-// Umbral y cupo de portada por tema.
-export const UMBRAL = 4.4;
-const UMBRAL_TEMA: Partial<Record<Tema, number>> = { mundo: 6 };
-export const CUPO: Record<Tema, number> = { mundo: 3, tech: 7, diseño: 4, arte: 4, cultura: 3 };
-export const PORTADA_MAX = 21;
-export const umbralDe = (tema: Tema) => UMBRAL_TEMA[tema] ?? UMBRAL;
+// El recorte y la curaduría ampliada.
+export const RECORTE = 18;
+export const AMPLIADA = 40;
+export const CUPO: Record<Tema, number> = { diseño: 7, tech: 5, arte: 3, cultura: 3 };
+export const UNDER_MIN = 4; // lugares del recorte guardados para el under
+export const POR_FUENTE = 2; // en el recorte, máximo por fuente
+export const POR_FUENTE_AMPLIADA = 4;
+export const UMBRAL = 4; // para entrar al recorte
+export const UMBRAL_AMPLIADA = 2.8;
 
 function senales(lista: Senal[], texto: string, max: number): string[] {
   const out: string[] = [];
@@ -126,7 +132,8 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
   const t = it.titulo;
   const contexto = `${t} ${it.resumen ?? ""}`;
   const razones: string[] = [];
-  let p = it.puntaje && it.fuente !== "Hacker News" ? Math.min(it.puntaje, 3) : 1;
+  const under = esUnder(it);
+  let p = 1;
 
   // 1. ¿pasó algo?
   const noticia = senales(NOTICIA, t, 3);
@@ -135,29 +142,28 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
   razones.push(...noticia, ...color.map((r) => `− ${r}`));
 
   // 2. ¿nos importa? La afinidad se busca también en la bajada; lo que queda afuera, solo en el título.
-  const afinidad = it.tema === "mundo" ? [] : senales(AFINIDAD, contexto, 2);
+  const afinidad = senales(AFINIDAD, contexto, 2);
   const afuera = senales(AFUERA, t, 2);
-  p += afinidad.length * 1.2 - afuera.length * 3;
+  p += afinidad.reduce((s, r) => s + (DISENO.has(r) ? 1.8 : 1.2), 0) - afuera.length * 3;
   razones.push(...afinidad.map((r) => `toca al oficio: ${r}`), ...afuera.map((r) => `− fuera de línea: ${r}`));
-  if (it.tema === "mundo") {
-    const escala = senales(ESCALA, contexto, 2);
-    p += escala.length * 1.5;
-    razones.push(...escala.map((r) => `escala: ${r}`));
-  }
+  if (it.tema === "diseño") { p += 0.8; razones.push("diseño va primero"); }
 
-  // 3. ¿cuánto pesa?
+  // 3. ¿es de ahora y está confirmado?
   if (it.primaria) { p += 1; razones.push("fuente oficial"); }
   // Releases: cuentan las versiones del paquete principal, no los parches ni los paquetes secundarios.
   if (it.fuente.startsWith("GitHub ")) {
     if (/^@|\/.+@/.test(t)) { p -= 3; razones.push("− paquete secundario"); }
     if (/\bv?\d+\.\d+\.[1-9]\d*\b/.test(t)) { p -= 2; razones.push("− versión de parche"); }
   }
-  if (it.fuente === "Hacker News" && it.puntaje) {
-    const hn = Math.min(2, it.puntaje / 400);
-    p += hn;
-    if (hn >= 1) razones.push(`${it.puntaje} votos en Hacker News`);
+  // Under: un lanzamiento chico que la gente levanta (votos en Hacker News, likes en Bluesky o X).
+  if (/^show hn\b/i.test(t)) { p += 1.2; razones.push("lanzamiento independiente"); }
+  if (it.puntaje && (it.fuente === "Hacker News" || it.fuente.startsWith("Bluesky") || it.fuente.startsWith("X"))) {
+    const tope = it.fuente === "Hacker News" ? 400 : 2000;
+    const eco = Math.min(2, it.puntaje / tope);
+    p += eco;
+    if (eco >= 0.5) razones.push(it.fuente === "Hacker News" ? `${it.puntaje} votos en Hacker News` : `${it.puntaje} me gusta`);
   }
-  if (FUENTE_COLOR.has(it.fuente)) p -= 0.8;
+  if (under) razones.push("under");
 
   // Que varios medios lo publiquen suma mucho, salvo que sea color: un homenaje viral en tres medios
   // sigue siendo un homenaje viral.
@@ -173,5 +179,45 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
     if (h >= 0 && h < 30) p += 1.5 * (1 - h / 30);
     else if (h >= 30) { p -= 1; razones.push("− no es de hoy"); }
   }
-  return { puntaje: Math.round(p * 10) / 10, clase, razones };
+  return { puntaje: Math.round(p * 10) / 10, clase, razones, under };
+}
+
+// Arma el recorte y la ampliada sobre notas ya ordenadas por puntaje. Marca cada una y devuelve
+// por qué quedó afuera la que pasaba el umbral pero no entró.
+export function recortar<N extends { tema: Tema; fuente: string; puntaje: number; under: boolean; cruce?: string; razones: string[]; portada: boolean; ampliada?: boolean }>(notas: N[]): void {
+  const cruces = new Set<string>();
+  const porTema = new Map<Tema, number>();
+  const porFuente = new Map<string, number>();
+  let n = 0;
+  const entra = (x: N) => {
+    x.portada = true;
+    x.razones = x.razones.filter((r) => r !== "− se llenó el cupo del tema");
+    n++;
+    porTema.set(x.tema, (porTema.get(x.tema) ?? 0) + 1);
+    porFuente.set(x.fuente, (porFuente.get(x.fuente) ?? 0) + 1);
+    if (x.cruce) cruces.add(x.cruce);
+  };
+  const libre = (x: N, umbral: number, maxFuente: number) =>
+    !x.portada && x.puntaje >= umbral && !(x.cruce && cruces.has(x.cruce)) && (porFuente.get(x.fuente) ?? 0) < maxFuente;
+  for (const x of notas) x.portada = false;
+
+  // Primero el under, para que tenga su lugar; después por tema con cupo; después lo que sobre.
+  for (const x of notas) if (n < UNDER_MIN && x.under && libre(x, UMBRAL, POR_FUENTE) && (porTema.get(x.tema) ?? 0) < CUPO[x.tema]) entra(x);
+  for (const x of notas) {
+    if (n >= RECORTE || !libre(x, UMBRAL, POR_FUENTE)) continue;
+    if ((porTema.get(x.tema) ?? 0) >= CUPO[x.tema]) { x.razones.push("− se llenó el cupo del tema"); continue; }
+    entra(x);
+  }
+  for (const x of notas) if (n < RECORTE && libre(x, UMBRAL + 1, POR_FUENTE)) entra(x);
+
+  // La ampliada: las que siguen, con más lugar por fuente.
+  let a = 0;
+  for (const x of notas) {
+    if (a >= AMPLIADA - RECORTE) break;
+    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA)) continue;
+    x.ampliada = true;
+    a++;
+    porFuente.set(x.fuente, (porFuente.get(x.fuente) ?? 0) + 1);
+    if (x.cruce) cruces.add(x.cruce);
+  }
 }

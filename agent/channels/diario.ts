@@ -1,5 +1,5 @@
 // La web del diario. Rutas públicas de solo lectura:
-//   /eve/v1/diario              portada: noticias curadas y el globo con dónde pasan (?prueba=1 suma la edición de prueba)
+//   /eve/v1/diario              portada: noticias curadas y el globo con dónde pasan (sin ediciones publicadas, o con ?prueba=1, suma la de prueba)
 //   /eve/v1/diario/radar.json   el radar del globo: fuentes filtradas (anti slop), ubicadas y cruzadas
 //   /eve/v1/diario/hoy          la última edición publicada
 //   /eve/v1/diario/e/:n         una edición (005 en adelante las arma el agente; 000 a 004 son las originales)
@@ -53,8 +53,9 @@ export default defineChannel({
       const eds = await ultimasEdiciones(await publicadas(), 7);
       let privada = false;
 
-      // ?prueba=1: suma la edición de prueba, armada a mano y todavía sin aprobar, con un aviso.
-      const prueba = u.searchParams.get("prueba") === "1";
+      // Mientras no haya ediciones publicadas, la portada muestra la de prueba (armada a mano y
+      // todavía sin aprobar), con un aviso y sin indexar. ?prueba=1 la suma siempre.
+      const prueba = u.searchParams.get("prueba") === "1" || eds.length === 0;
       if (prueba) {
         const { EDICION_PRUEBA } = await import("../lib/edicion-prueba");
         eds.unshift(EDICION_PRUEBA);

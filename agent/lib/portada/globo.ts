@@ -37,7 +37,7 @@ function crearGlobo(o) {
   var mascara = null, MW = 0, MH = 0;
   var ciudades = [], edicion = [], sel = null, arcos = [], resaltada = null;
   var blancos = [];                    // puntos dibujados, para saber qué se toca
-  var tocado = false, vuelo = null, cuadroPedido = false, ultimo = 0;
+  var tocado = -1e9, vuelo = null, cuadroPedido = false, ultimo = 0;
 
   function normalizar(v) { var m = Math.hypot(v[0], v[1], v[2]); return [v[0] / m, v[1] / m, v[2] / m]; }
   function abgr(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
@@ -143,12 +143,15 @@ function crearGlobo(o) {
   function cuadro(t) {
     cuadroPedido = false;
     var dt = ultimo ? Math.min(t - ultimo, 64) : 16; ultimo = t;
+    // Gira siempre, despacio: 4° por segundo (2° con una ciudad elegida). Se frena mientras se lo
+    // arrastra y retoma a los 2,5 segundos de soltarlo.
+    var gira = !quieto && !arrastre && !document.hidden && t - tocado > 2500;
     if (vuelo) animarVuelo(t);
-    else if (!tocado && !quieto && !sel && !document.hidden) estado.lon += dt * 0.004;  // 4° por segundo
+    else if (gira) estado.lon += dt * (sel ? 0.002 : 0.004);
     if (!lado) return;
     pintarTrama();
     pintarEncima();
-    if (vuelo || (!tocado && !quieto && !sel)) pedir();
+    if (vuelo || !quieto) pedir();
   }
 
   // La geometría de cada píxel (qué latitud cae ahí, cuánta luz recibe, qué umbral de trama le toca)
@@ -301,7 +304,7 @@ function crearGlobo(o) {
       arrastre.movio += Math.abs(ev.clientX - p.x) + Math.abs(ev.clientY - p.y);
     }
     p.x = ev.clientX; p.y = ev.clientY;
-    tocado = true; vuelo = null; lienzo.style.cursor = "grabbing";
+    tocado = performance.now(); vuelo = null; lienzo.style.cursor = "grabbing";
     o.alPasar(null, ev);
     pedir();
   });
@@ -324,7 +327,7 @@ function crearGlobo(o) {
 
   function zoom(f) {
     estado.k = Math.max(1, Math.min(ZOOM_MAX, estado.k * f));
-    tocado = true; vuelo = null; pedir();
+    tocado = performance.now(); vuelo = null; pedir();
   }
 
   medir();

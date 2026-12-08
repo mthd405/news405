@@ -10,9 +10,10 @@ export interface Item {
   url: string;
   fecha?: string; // ISO
   resumen?: string;
-  puntaje?: number; // votos, puntos o peso de la fuente
+  puntaje?: number; // votos o puntos (Hacker News, Bluesky)
   primaria?: boolean;
   imagen?: string; // la imagen que trae el feed (o la og:image de la nota, si se buscó)
+  under?: boolean; // lo marca quien lo lee (X); si falta, decide la curaduría por la fuente
 }
 
 export interface Lectura {
@@ -224,7 +225,6 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
         leerFeed(`GitHub ${r.repo}`, `https://github.com/${r.repo}/releases.atom`, r.tema, {
           desde,
           max: 5,
-          puntaje: r.peso,
           primaria: true,
         }),
     });
@@ -233,7 +233,7 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
     if (!quiere(f.tema)) continue;
     tareas.push({
       fuente: f.nombre,
-      correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: 10, puntaje: f.peso, primaria: f.primaria }),
+      correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: 10, primaria: f.primaria }),
     });
   }
   for (const b of BLUESKY) {
@@ -241,6 +241,10 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
     tareas.push({ fuente: `Bluesky @${b.handle}`, correr: () => blueskyAutor(b.handle, b.tema, desde) });
   }
   if (quiere("tech")) tareas.push({ fuente: "Hacker News", correr: () => hackerNews(desde) });
+  tareas.push({
+    fuente: "X",
+    correr: async () => (await import("./x")).leerX(desde).then((xs) => xs.filter((x) => quiere(x.tema))),
+  });
 
   const resultados = await Promise.allSettled(tareas.map((t) => t.correr()));
   const items: Item[] = [];

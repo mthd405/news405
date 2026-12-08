@@ -19,7 +19,7 @@ export const leerFuentes = (quien: Quien) =>
     inputSchema: z.object({
       horas: z.number().int().min(6).max(168).default(30).describe("Ventana hacia atrás, en horas"),
       temas: z
-        .array(z.enum(["mundo", "tech", "diseño", "arte", "cultura"]))
+        .array(z.enum(["tech", "diseño", "arte", "cultura"]))
         .optional()
         .describe("Vacío = todos"),
     }),
