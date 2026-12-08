@@ -238,7 +238,7 @@ function crearGlobo(o) {
     edicion.forEach(function (e, i) {
       var q = proyectar(e.lon, e.lat); if (!q) return;
       cuadrado(q.x + 6, q.y - 6, 6, "#ff2400", "#000", 1);
-      blancos.push({ x: q.x + 6, y: q.y - 6, r: 7, tipo: "edicion", d: e, i: i });
+      blancos.push({ x: q.x + 6, y: q.y - 6, r: 9, tipo: "edicion", d: e, i: i });
     });
     if (sel) { var q = proyectar(sel.lon, sel.lat); if (q) cuadrado(q.x, q.y, 22, null, "#ff2400", 1.5); }
 
@@ -275,7 +275,11 @@ function crearGlobo(o) {
   // ---------- gestos ----------
   function quien(ev) {
     var b = lienzo.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top, mejor = null, dm = 1e9;
-    blancos.forEach(function (h) { var d = Math.hypot(h.x - x, h.y - y); if (d < h.r && d < dm) { dm = d; mejor = h; } });
+    // La marca de la edición está pegada a su ciudad: solo gana si se la toca justo encima; si no, la ciudad.
+    blancos.forEach(function (h) {
+      var d = Math.hypot(h.x - x, h.y - y) + (h.tipo === "edicion" ? 5 : 0);
+      if (d < h.r && d < dm) { dm = d; mejor = h; }
+    });
     return mejor;
   }
   var punteros = {}, arrastre = null;

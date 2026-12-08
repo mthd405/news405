@@ -161,6 +161,8 @@ export const CLIENTE = String.raw`
       imagen: imagenDeEdicion(e), lugar: e.lugar, kicker: e.kicker, fecha: e.fecha, hechos: e.hechos.length, nf: e.fuentes.length };
   }
   function enRecorte(n) { return n.portada; }
+  // Lo curado (recorte y ampliada): es lo que cuentan el globo y las ciudades. Lo demás se leyó pero no pasó.
+  function curadas() { return R ? R.notas.filter(enAmpliada) : []; }
   function enAmpliada(n) { return n.portada || n.ampliada; }
 
   function vistaHoy(r) {
@@ -182,7 +184,7 @@ export const CLIENTE = String.raw`
 
     // Sin filtro, arriba van las notas de la redacción: lo que ellas ya cuentan no se repite abajo.
     var lista = r.ciudad
-      ? R.notas.filter(function (n) { return n.lugar && n.lugar.ciudad === r.ciudad; })
+      ? curadas().filter(function (n) { return n.lugar && n.lugar.ciudad === r.ciudad; })
       : r.tema
         ? base.filter(function (n) { return n.tema === r.tema; })
         : eds.concat(base.filter(function (n) { return !(ED.length && enEdicion(n)); }));
@@ -577,7 +579,7 @@ export const CLIENTE = String.raw`
     }
 
     function mostrar(r) {
-      var notas = R ? R.notas : [];
+      var notas = curadas();
       if (r.vista === "hoy" && r.tema) notas = notas.filter(function (n) { return n.tema === r.tema; });
       var ciudades = porCiudad(notas);
       g.datos(ciudades, ED.map(function (e) { return e.lugar; }));
@@ -593,7 +595,7 @@ export const CLIENTE = String.raw`
         var e = ED.filter(function (x) { return x.id === r.id; })[0];
         if (e) { sel = e.lugar; lugares = [e.lugar].concat(e.otros || []); }
       } else if (r.vista === "hoy" && r.ciudad) {
-        sel = porCiudad(R ? R.notas : []).filter(function (c) { return c.ciudad === r.ciudad; })[0] || null;
+        sel = porCiudad(curadas()).filter(function (c) { return c.ciudad === r.ciudad; })[0] || null;
       }
       var lineas = [];
       for (var i = 1; i < lugares.length; i++) lineas.push(arco(lugares[0], lugares[i]));
@@ -635,7 +637,7 @@ export const CLIENTE = String.raw`
   ];
   function husos() {
     var cuenta = {};
-    if (R) R.notas.forEach(function (n) { if (n.lugar) cuenta[n.lugar.ciudad] = (cuenta[n.lugar.ciudad] || 0) + 1; });
+    curadas().forEach(function (n) { if (n.lugar) cuenta[n.lugar.ciudad] = (cuenta[n.lugar.ciudad] || 0) + 1; });
     var ahora = new Date();
     var h = HUSOS.map(function (c) {
       var hora = ahora.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: c[2] });

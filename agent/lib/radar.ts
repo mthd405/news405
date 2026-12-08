@@ -79,7 +79,9 @@ function idDe(url: string): string {
 
 function sedeDeFuente(it: Item): { lugar: Lugar; motivo: string } | null {
   const feed = FEEDS.find((f) => f.nombre === it.fuente);
-  if (feed?.sede && CIUDADES[feed.sede]) return { lugar: CIUDADES[feed.sede], motivo: `sede de ${feed.nombre}` };
+  // Solo la cuenta oficial pasa en su sede (Vercel anuncia en San Francisco). Un medio no: que ArchDaily
+  // sea de Santiago no quiere decir que sus notas pasen ahí.
+  if (feed?.primaria && feed.sede && CIUDADES[feed.sede]) return { lugar: CIUDADES[feed.sede], motivo: `sede de ${feed.nombre}` };
   const repo = REPOS.find((r) => `GitHub ${r.repo}` === it.fuente);
   const ciudad = repo && ORGS_GITHUB[repo.repo.split("/")[0]];
   if (repo && ciudad && CIUDADES[ciudad]) return { lugar: CIUDADES[ciudad], motivo: `release de ${repo.repo}` };

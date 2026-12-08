@@ -82,8 +82,8 @@ export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
 }
 
 // Filtro de trama para las fotos de las listas: pasa la imagen a gris, la compara contra una matriz
-// de Bayer 4×4 (celdas de 1 px) y la pinta en puntos rojos sobre negro. Las sombras van un poco
-// abiertas y la trama lleva un 15% del gris original, para que la foto no se queme y se lea.
+// de Bayer 4×4 (celdas de 1 px), mezcla esa trama con el gris original (62/38) y la tiñe de negro
+// a rojo y a un blanco cálido. Queda roja pero la foto se lee y no se quema.
 // Al abrir la nota, la foto se ve completa.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const PATRON =
@@ -97,13 +97,13 @@ const PATRON =
 const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <filter id="trama" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
   <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 0 1"/>
-  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0.07 0.36 0.68 0.86"/><feFuncG type="table" tableValues="0 0.07 0.36 0.68 0.86"/><feFuncB type="table" tableValues="0 0.07 0.36 0.68 0.86"/></feComponentTransfer>
+  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0.03 0.2 0.46 0.7 0.86"/><feFuncG type="table" tableValues="0.03 0.2 0.46 0.7 0.86"/><feFuncB type="table" tableValues="0.03 0.2 0.46 0.7 0.86"/></feComponentTransfer>
   <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
   <feTile in="celda" result="patron"/>
   <feComposite in="gris" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
   <feComponentTransfer result="puntos"><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
-  <feComposite in="gris" in2="puntos" operator="arithmetic" k2="0.1" k3="0.9"/>
-  <feComponentTransfer><feFuncR type="table" tableValues="0.07 1"/><feFuncG type="table" tableValues="0.016 0.236"/><feFuncB type="table" tableValues="0 0.08"/></feComponentTransfer>
+  <feComposite in="gris" in2="puntos" operator="arithmetic" k2="0.38" k3="0.62"/>
+  <feComponentTransfer><feFuncR type="table" tableValues="0.05 0.38 0.8 0.95 0.99"/><feFuncG type="table" tableValues="0.04 0.08 0.21 0.49 0.72"/><feFuncB type="table" tableValues="0.04 0.05 0.11 0.37 0.6"/></feComponentTransfer>
 </filter>
 </svg>`;
 

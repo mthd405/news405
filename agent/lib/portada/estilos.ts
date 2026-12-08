@@ -72,8 +72,13 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 
 /* ---------- franja con la hora de las ciudades ---------- */
 /* La hora de las ciudades va en la cabecera, al lado del idioma; las cotizaciones, en la franja de abajo, a lo ancho. */
-.reloj{width:min(440px,34vw);height:26px;border:1px solid var(--linea);border-radius:13px}
-.reloj a{border-right:0}
+/* La hora ocupa el ancho de la columna del globo: su borde izquierdo sigue la misma línea vertical. */
+@media (min-width:901px){
+  .cabeza .der{width:calc(var(--globo) - var(--pad) + 1px);align-self:stretch;gap:0}
+  .husos.reloj{flex:1;min-width:0;height:100%;border-left:1px solid var(--linea);
+    mask-image:linear-gradient(90deg,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent)}
+  .cabeza .der button{padding-left:16px}
+}
 @media (max-width:900px){.reloj{display:none}}
 .mercados{border-bottom:1px solid var(--linea)}
 .husos{height:var(--husos);overflow:hidden;font-family:var(--mono);font-size:11px;color:var(--mute);

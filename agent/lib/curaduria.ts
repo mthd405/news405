@@ -116,7 +116,10 @@ const AFUERA: Senal[] = [
 ];
 
 // Lo que toca al diseño suma más: es lo primero del diario.
-const DISENO = new Set(["diseño", "arquitectura y ciudad", "moda y diseño de producto"]);
+// La arquitectura es parte del diseño, pero pesa como cualquier otro tema: no suma extra.
+const DISENO = new Set(["diseño", "moda y diseño de producto"]);
+const ARQ = "toca al oficio: arquitectura y ciudad";
+export const MAX_ARQ = 2; // en el recorte, máximo de notas de arquitectura
 
 // Fuentes chicas o independientes: lo que publican cuenta como under. No suman puntaje: se les
 // guarda lugar en el recorte para que no todo sea lo que dicen las empresas y los medios grandes.
@@ -144,7 +147,8 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const t = it.titulo;
   const contexto = `${t} ${it.resumen ?? ""}`;
   const razones: string[] = [];
-  const under = esUnder(it);
+  // Lo publica alguien chico (una cuenta, un estudio, una fuente independiente): sirve para los me gusta.
+  const chico = esUnder(it);
   let p = 1;
 
   // 1. ¿pasó algo?
@@ -152,6 +156,14 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const color = senales(COLOR, t, 3);
   p += noticia.length * 1.4 - color.length * 1.8;
   razones.push(...noticia, ...color.map((r) => `− ${r}`));
+
+  // Un título que no dice qué pasó ("El infierno está vacío", "3 viajes de ida") no sirve en la
+  // portada: el que lee no sabe si es una película, un libro o una muestra.
+  if (!noticia.length) {
+    p -= 1.5;
+    razones.push("− el título no dice qué pasó");
+    if (t.split(/\s+/).length < 7) p -= 1;
+  }
 
   // 2. ¿nos importa? La afinidad se busca también en la bajada; lo que queda afuera, solo en el título.
   const afinidad = senales(AFINIDAD, contexto, 2);
@@ -165,6 +177,9 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   // Relevancia: lo que hace un actor grande del oficio le cambia algo a todo el mundo que trabaja en
   // esto. Un lanzamiento, una compra o un despido de Canva, Figma o Adobe pesa más que el de un estudio.
   const grande = GRANDES.exec(t);
+  // Under es un lanzamiento creativo o de una startup de alguien chico: una herramienta nueva, un
+  // proyecto, un producto. No es under una nota de un medio chico ni un post sobre una empresa grande.
+  const under = chico && !grande && (it.tema === "diseño" || it.tema === "tech") && noticia.includes("lanzamiento o anuncio") && !color.length;
   if (grande && noticia.length && !color.length) { p += 1.8; razones.push(`relevancia: lo hace ${grande[1]}`); }
   if (under && noticia.includes("lanzamiento o anuncio")) { p += 0.5; razones.push("lo lanza un estudio o alguien independiente"); }
   // Un obituario solo importa si es de alguien del oficio (diseño, arquitectura, moda).
@@ -191,7 +206,7 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   if (it.puntaje && (it.fuente === "Hacker News" || it.fuente.startsWith("Bluesky") || it.fuente.startsWith("X"))) {
     const tope = it.fuente === "Hacker News" ? 400 : 2000;
     // Los me gusta empujan al under; a una empresa grande con muchos seguidores le suman poco.
-    const eco = Math.min(under ? 1.2 : 0.6, it.puntaje / tope);
+    const eco = Math.min(chico ? 1.2 : 0.6, it.puntaje / tope);
     p += eco;
     if (eco >= 0.5) razones.push(it.fuente === "Hacker News" ? `${it.puntaje} votos en Hacker News` : `${it.puntaje} me gusta`);
   }
@@ -236,9 +251,12 @@ export function recortar<N extends { tema: Tema; fuente: string; puntaje: number
     porTema.set(x.tema, (porTema.get(x.tema) ?? 0) + 1);
     porFuente.set(x.fuente, (porFuente.get(x.fuente) ?? 0) + 1);
     if (x.cruce) cruces.add(x.cruce);
+    if (x.razones.includes(ARQ)) arq++;
   };
-  const libre = (x: N, umbral: number, maxFuente: number) =>
-    !x.portada && x.puntaje >= umbral && !(x.cruce && cruces.has(x.cruce)) && (porFuente.get(x.fuente) ?? 0) < maxFuente;
+  let arq = 0;
+  const libre = (x: N, umbral: number, maxFuente: number, maxArq = MAX_ARQ) =>
+    !x.portada && x.puntaje >= umbral && !(x.cruce && cruces.has(x.cruce)) && (porFuente.get(x.fuente) ?? 0) < maxFuente &&
+    !(x.razones.includes(ARQ) && arq >= maxArq);
   for (const x of notas) x.portada = false;
 
   // Primero el under, para que tenga su lugar; después por tema con cupo; después lo que sobre.
@@ -254,9 +272,10 @@ export function recortar<N extends { tema: Tema; fuente: string; puntaje: number
   let a = 0;
   for (const x of notas) {
     if (a >= AMPLIADA - RECORTE) break;
-    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA)) continue;
+    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA, MAX_ARQ + 3)) continue;
     x.ampliada = true;
     a++;
+    if (x.razones.includes(ARQ)) arq++;
     porFuente.set(x.fuente, (porFuente.get(x.fuente) ?? 0) + 1);
     if (x.cruce) cruces.add(x.cruce);
   }
