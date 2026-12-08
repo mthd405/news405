@@ -38,7 +38,7 @@ const NOTICIA: Senal[] = [
   [/\b(sells?|sold|auction(s|ed)?|record price|hammer price|sotheby'?s|christie'?s|phillips)\b/i, "venta o subasta"],
   [/\b(acquir(es|ed|ing)|buys|bought|merger|merges|takeover|deal to|agrees to buy)\b/i, "compra o fusión"],
   [/\b(raises?|funding|valuation|series [a-e]\b|ipo|seed round)\b/i, "inversión o valuación"],
-  [/\b(launch(es|ed)?|releas(es|ed)|unveil(s|ed)?|announc(es|ed)|introduc(es|ed)|ships|rolls? out|open-?sourc(es|ed)|now available|generally available)\b/i, "lanzamiento o anuncio"],
+  [/\b(launch(es|ed)?|releas(es|ed)|unveil(s|ed)?|announc(es|ed)|introduc(es|ed)|ships|rolls? out|open-?sourc(es|ed)|now available|generally available|redesign(s|ed)?|rebrand(s|ed)?)\b/i, "lanzamiento o anuncio"],
   [/\b(opens|opened|reopens?|reopened|closes|closed|closing|shut(s|ting)? down|cancel(s|led)?|postpone(s|d)?|scrap(s|ped))\b/i, "abre, cierra o se cancela"],
   [/\b(sues?|sued|lawsuit|court|judge|ruling|verdict|settle(s|ment)?|fine[sd]?|antitrust|investigat(es|ion))\b/i, "justicia o investigación"],
   [/\b(bans|banned|ban on|regulat(es|ion|ors?)|new law|bill|european commission|policy)\b/i, "regulación"],
@@ -66,7 +66,7 @@ const COLOR: Senal[] = [
   [/\b(op-?ed|commentary|column|viewpoint|perspective|the case for|the case against|we need to|why we should)\b/i, "opinión"],
   [/^[“"«]/, "título que es una cita"],
   [/\b(lowest price|best price|on sale|deals?|discount|% off|black friday|cyber monday|gift(s|ing)? (guide|ideas)|takeaway|recipe)\b/i, "oferta o consumo"],
-  [/^(unpacking|\d+ )|\b\d+ (ways|things|reasons|tips|ideas|archetypes|favourite|favorite|best)\b|\b(highlights|roundup|round-up|picks)\b/i, "lista o selección"],
+  [/\b(selects|picks|chooses|rounds up)\b|^(unpacking|\d+ )|\b\d+ (ways|things|reasons|tips|ideas|archetypes|favourite|favorite|best)\b|\b(highlights|roundup|round-up|picks)\b/i, "lista o selección"],
   [/\b(years? ago|i asked|my (story|journey)|lessons learned)\b/i, "relato personal"],
   [/\b(calls|says)\b.{0,60}[“"‘']/i, "declaración entre comillas"],
   [/\b(years? after|years? on|a year after|one year on|años después)\b/i, "aniversario o balance"],
@@ -167,11 +167,14 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
 
   // Que varios medios lo publiquen suma mucho, salvo que sea color: un homenaje viral en tres medios
   // sigue siendo un homenaje viral.
-  const medios = extra.medios ?? 1;
+  // Las cuentas de la red del estudio que lo levantaron cuentan como medios que lo confirman.
+  const ecos = it.ecos?.length ?? 0;
+  if (ecos) razones.push(`lo levantaron ${ecos} cuenta${ecos > 1 ? "s" : ""} de la red`);
+  const medios = Math.max(extra.medios ?? 1, 1 + ecos);
   const clase = noticia.length > color.length || (noticia.length === color.length && color.length === 0 && medios > 1) ? "noticia" : "color";
   if (medios > 1) {
     p += (clase === "noticia" ? 2 : 0.8) * Math.min(medios - 1, 3);
-    razones.push(`lo publicaron ${medios} medios`);
+    if (medios > ecos + 1 || !ecos) razones.push(`lo publicaron ${medios} medios`);
   }
   // Actualidad: lo de las últimas horas suma; lo de ayer o antes resta.
   if (it.fecha) {

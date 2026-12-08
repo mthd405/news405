@@ -292,7 +292,11 @@ export const CLIENTE = String.raw`
     h += cruce ? rastroCruce(cruce) : rastroSolo(n);
 
     var fuentes = cruce ? cruce.fuentes : [n.fuente];
-    h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" + duenos(fuentes);
+    h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" +
+      (n.quien ? '<p class="nota-h"><b>' + esc(n.fuente.replace(/^X /, "")) + "</b>: " + esc(n.quien) + "</p>" : "") +
+      (n.ecos && n.ecos.length ? '<p class="nota-h">' + L("Lo levantaron en la red del estudio: ", "Picked up in the studio's network: ") +
+        n.ecos.map(function (h) { return '<a href="https://x.com/' + esc(h) + '" target="_blank" rel="noopener">@' + esc(h) + "</a>"; }).join(", ") + ".</p>" : "") +
+      (function () { var resto = fuentes.filter(function (f) { return !(n.quien && f === n.fuente); }); return resto.length ? duenos(resto) : ""; })();
 
     h += "<h2>" + (n.portada ? L("Por qué está en el recorte", "Why it is in the cut") : n.ampliada ? L("Por qué está en la curaduría ampliada", "Why it is in the extended selection") : L("Por qué quedó afuera", "Why it was left out")) + "</h2>" +
       '<p class="nota-h">' + L("Puntaje " + n.puntaje.toFixed(1) + " (entra desde 4,4). Sale de reglas fijas, sin modelo:", "Score " + n.puntaje.toFixed(1) + " (cut-off 4.4). From fixed rules, no model:") + "</p>" +

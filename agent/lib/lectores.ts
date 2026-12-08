@@ -14,6 +14,8 @@ export interface Item {
   primaria?: boolean;
   imagen?: string; // la imagen que trae el feed (o la og:image de la nota, si se buscó)
   under?: boolean; // lo marca quien lo lee (X); si falta, decide la curaduría por la fuente
+  quien?: string; // quién lo publica, cuando la fuente es una persona o una cuenta (X)
+  ecos?: string[]; // cuentas de la red del estudio que lo levantaron
 }
 
 export interface Lectura {

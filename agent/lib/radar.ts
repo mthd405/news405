@@ -37,6 +37,8 @@ export interface Nota {
   portada: boolean; // está en el recorte
   ampliada?: boolean; // está en la curaduría ampliada
   under: boolean;
+  quien?: string; // quién lo publica (cuentas de X)
+  ecos?: string[]; // cuentas de la red del estudio que lo levantaron
   cruce?: string; // id del cruce, si varias fuentes publicaron lo mismo
   confirmacion: Confirmacion;
   oficial?: string; // dominio oficial que la confirma (la fuente misma o el que cita)
@@ -87,7 +89,9 @@ function sedeDeFuente(it: Item): { lugar: Lugar; motivo: string } | null {
 // Dónde va en el mapa: el lugar que nombra el título; si no, la sede de la fuente; si no, lo que
 // nombra la bajada (sirve para los agregadores, que no tienen casa).
 export function ubicarItem(it: Item): { lugar: Lugar; motivo: string } | null {
-  return ubicarTexto(it.titulo) ?? sedeDeFuente(it) ?? (it.resumen ? ubicarTexto(it.resumen) : null);
+  // En X la bajada nombra herramientas (Blender, Figma) que no dicen dónde pasó: ahí solo vale el título.
+  const bajada = it.resumen && !it.fuente.startsWith("X ") ? ubicarTexto(it.resumen) : null;
+  return ubicarTexto(it.titulo) ?? sedeDeFuente(it) ?? bajada;
 }
 
 // Corre `fn` sobre la lista con a lo sumo `n` tareas a la vez.
@@ -150,6 +154,8 @@ async function armarRadar(horas: number): Promise<Radar> {
       razones: c.razones,
       portada: false,
       under: c.under,
+      quien: it.quien,
+      ecos: it.ecos,
       cruce,
       confirmacion: it.primaria ? "oficial" : medios > 1 ? "varios_medios" : "una_fuente",
       oficial: it.primaria ? new URL(it.url).hostname.replace(/^www\./, "") : undefined,

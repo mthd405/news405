@@ -23,10 +23,32 @@ export interface PostX {
   tema: Tema;
   oficial?: boolean; // la cuenta es de quien hace el anuncio
   under?: boolean; // alguien chico o independiente
+  quien?: string; // quién es el que lo publica: de dónde sale la noticia
+  ecos?: string[]; // cuentas de la red del estudio que lo levantaron
 }
+
+// La red del estudio: a quién siguen @s4nt1_405, @cifu_405 y @mthd_405, filtrado a diseño,
+// desarrollo, arte y cultura (sin trading ni cuentas personales). Es la mejor señal del under:
+// cuando varias de estas cuentas levantan lo mismo, pasó algo.
+export const RED_X = (
+  "LuceroIsTaken opencode WebGPU matiNotFound notpasiamor eve javpixel_art joyboyisfunny alevizio YevhenNL callmejohnnie " +
+  "sethihq DannPetty goncy KoiGeorgi threejs mrdoob oliverhamrin JCKHLRY benjitaylor ryolu_ emilkowalski shadcn mechibaz " +
+  "matiasperz_ uisdk ayushsoni_io helloHEX justkahdri Leo4Suarez LosCirculos nays1_ paisanos_io gonzamartinese ambriganti " +
+  "elyxdesign emalorenzo basementstudio raunofreiberg ComfyUI ElevenCreative sumelabs Varcyyyy hotelroomhell narelen_ " +
+  "svfonx martinrss3 paiput_ AndreusCafe madetoscroll joacodealava premiostech_la heyrabbitapp fx_hash_ objktcom ClownVamp " +
+  "burkabayramart Ferdoropeza LeoTorcello TIITAAAAN 5tr4n0 sutu_eats_flies WideawakeBeets floramarquezz tornado_ilus " +
+  "mentalnoise_e 0x3y3 Xer0x_XYZ puromay gendem4 craftian_keskin realjuanruocco oconalf slatv_ enigmacuration notsashapak " +
+  "SAIA_AR facundozurdo EDGLRD sharjeeldotmp4 joyco_studio bsblcorp s4nt1_405 cifu_405 mthd_405"
+).split(" ");
 
 // Búsquedas de X. Las mismas para la toma a mano y para la API.
 export const BUSQUEDAS_X: Array<{ q: string; tema: Tema; min: number }> = [
+  // La red del estudio, de a 16 cuentas por búsqueda (el límite de largo de la consulta).
+  ...Array.from({ length: Math.ceil(RED_X.length / 16) }, (_, i) => ({
+    q: `(${RED_X.slice(i * 16, i * 16 + 16).map((h) => `from:${h}`).join(" OR ")}) -is:reply`,
+    tema: "diseño" as Tema,
+    min: 20,
+  })),
   { q: '(typeface OR typography OR "type foundry" OR rebrand OR "brand identity" OR "visual identity" OR "design system" OR logo) -is:reply', tema: "diseño", min: 150 },
   { q: '("I built" OR "we built" OR "just shipped" OR "just launched" OR introducing OR "open source") (design OR designers OR figma OR framer OR font OR 3D OR creative) -is:reply', tema: "diseño", min: 300 },
   { q: "(exhibition OR biennale OR museum OR \"art basel\" OR gallery OR architecture OR pavilion OR artist) -is:reply lang:en", tema: "arte", min: 800 },
@@ -36,8 +58,136 @@ export const BUSQUEDAS_X: Array<{ q: string; tema: Tema; min: number }> = [
 
 const img = (p: string) => `https://pbs.twimg.com/${p}${/^(media|card_img)\//.test(p) ? "?format=jpg&name=medium" : ".jpg"}`;
 
-// Toma del 8 de diciembre de 2026, 16:50 UTC.
+// Toma del 8 de diciembre de 2026: búsquedas por tema (16:50 UTC) y la red del estudio (17:10 UTC).
 export const TOMA_X: PostX[] = [
+  // ---- la red del estudio ----
+  {
+    url: "https://x.com/joyco_studio/status/2129983026688143486",
+    autor: "JOYCO",
+    titulo: "JOYCO launches PortalGL with a cinematic launch film",
+    resumen: "El estudio JOYCO lanzó PortalGL (portalgl.com) con un trailer cinematográfico. Su equipo de 3D mostró el detrás de escena, hecho en Blender con luces volumétricas; la música y el diseño sonoro son de Dorian Dray. Hoy publicaron los cuadros fijos del trailer.",
+    fecha: "2026-12-07T18:10:00Z",
+    me_gusta: 300,
+    imagen: img("media/HZCE5tmbQAA78T2"),
+    tema: "diseño",
+    oficial: true,
+    under: true,
+    quien: "JOYCO es un estudio de diseño y desarrollo web. Lo levantaron su propio equipo (Lucero, dirección de arte; Matías Pérez; Joaco Kahdri; joyboy) y gente de afuera: mrdoob, el creador de Three.js, y Matías de Vercel.",
+    ecos: ["joyboyisfunny", "LuceroIsTaken", "justkahdri", "matiasperz_", "mrdoob", "matiNotFound", "DorianDray_"],
+  },
+  {
+    url: "https://x.com/maxifirtman/status/2129960104778727561",
+    autor: "Maximiliano Firtman",
+    titulo: "Meta officially lets third-party AI agents connect to WhatsApp",
+    resumen: "Por primera vez, agentes de IA que no son de Meta pueden conectarse de forma oficial a WhatsApp. Por ahora está en algunos países y para algunos usuarios. Goncy, de Vercel, lo leyó como un paso enorme para los agentes personales, aunque tarde.",
+    fecha: "2026-12-07T15:00:00Z",
+    me_gusta: 185,
+    imagen: img("media/HY8iacwXQAA9Ohy"),
+    tema: "tech",
+    quien: "Maximiliano Firtman es desarrollador y docente argentino, especialista en web y mobile. No es una fuente oficial de Meta: falta el anuncio de la empresa.",
+    ecos: ["goncy"],
+  },
+  {
+    url: "https://x.com/v0/status/2130276389123428529",
+    autor: "v0",
+    titulo: "v0 launches a CMS in beta that edits site content next to the preview and saves it as Markdown in the repo",
+    resumen: "v0 CMS está en beta: los posts, productos y artículos de un sitio se editan en una pestaña al lado de la vista previa, sin código. El contenido se guarda como Markdown en el repositorio y se commitea en cada guardado.",
+    fecha: "2026-12-08T13:10:00Z",
+    me_gusta: 0,
+    imagen: img("amplify_video_thumb/2130276371503120384/img/0XOBoYpI87NpP8Hk"),
+    tema: "tech",
+    oficial: true,
+    quien: "v0 es la herramienta de Vercel para armar sitios y apps con IA. San Francisco.",
+    ecos: ["goncy"],
+  },
+  {
+    url: "https://x.com/benjitaylor/status/2130307329820397650",
+    autor: "Benji Taylor",
+    titulo: "X redesigns how articles appear on the timeline, with a gradient from the cover's dominant colour",
+    resumen: "X les dio más lugar a los artículos: en el timeline aparecen con un degradé hecho con el color dominante de la imagen de portada detrás del título.",
+    fecha: "2026-12-08T15:10:00Z",
+    me_gusta: 605,
+    imagen: img("media/HYuZBn4XkAAOZKM"),
+    tema: "diseño",
+    oficial: true,
+    quien: "Benji Taylor es el jefe de diseño de X y de SpaceX SI; antes hizo Agentation, una herramienta para darles indicaciones visuales a los agentes.",
+  },
+  {
+    url: "https://x.com/ryolu_/status/2129983077518922230",
+    autor: "Ryo Lu",
+    titulo: "Ryo Lu releases ryOS, a high-density interface, on the App Store",
+    resumen: "ryOS, el proyecto personal de Ryo Lu que lleva una interfaz de alta densidad al teléfono, ya está en la App Store.",
+    fecha: "2026-12-07T17:00:00Z",
+    me_gusta: 335,
+    imagen: img("amplify_video_thumb/2129983000322748416/img/4DznPxoRHCSgF2It"),
+    tema: "diseño",
+    oficial: true,
+    under: true,
+    quien: "Ryo Lu diseñó Cursor; antes trabajó en Notion y Stripe.",
+  },
+  {
+    url: "https://x.com/ComfyUI/status/2130108060194808021",
+    autor: "ComfyUI",
+    titulo: "ComfyUI launches Comfy Agent, running locally in ComfyUI Desktop",
+    resumen: "Comfy Agent escribe nodos, los instala y los conecta al grafo; lee la GPU, la memoria y los modelos instalados para que el flujo entre en la máquina, y avisa qué modelo falta.",
+    fecha: "2026-12-08T01:10:00Z",
+    me_gusta: 629,
+    imagen: img("amplify_video_thumb/2130108040565420032/img/-aqU8sTF8914CHsH"),
+    tema: "tech",
+    oficial: true,
+    quien: "ComfyUI es el motor open source de flujos para generar imagen y video con IA más usado por estudios y artistas.",
+  },
+  {
+    url: "https://x.com/opencode/status/2130348583807594983",
+    autor: "OpenCode",
+    titulo: "OpenCode adds Meta's Muse Ember 1.1, a lightweight model for agentic coding",
+    resumen: "Muse Ember 1.1, el modelo liviano de Meta para tareas de programación con agentes, ya se puede usar en OpenCode. El mismo día llegó gratis al AI Gateway de Vercel.",
+    fecha: "2026-12-08T17:00:00Z",
+    me_gusta: 205,
+    tema: "tech",
+    oficial: true,
+    quien: "OpenCode es un agente de programación open source.",
+  },
+  {
+    url: "https://x.com/objktcom/status/2130346967679258798",
+    autor: "objkt",
+    titulo: "objkt opens Digital Reliquaries, an online show with Kenny Schachter and Manta Timing curated by Hegel",
+    resumen: "La primera entrega de la muestra en línea pregunta qué guarda como sagrado la cultura de internet; reúne obras de Kenny Schachter y Manta Timing.",
+    fecha: "2026-12-08T16:55:00Z",
+    me_gusta: 5,
+    imagen: img("media/HZCDRWzakAAQL9t"),
+    tema: "arte",
+    oficial: true,
+    under: true,
+    quien: "objkt es el mayor mercado de arte digital sobre Tezos.",
+  },
+  {
+    url: "https://x.com/Ovrnundr/status/2129961391167803438",
+    autor: "Ovrnundr",
+    titulo: "First images of a Louis Vuitton collaboration with the Keith Haring estate leak",
+    resumen: "Primeras imágenes de la colaboración de Louis Vuitton con el legado de Keith Haring.",
+    fecha: "2026-12-07T15:00:00Z",
+    me_gusta: 0,
+    imagen: img("media/HY8klbTW8AE4kV4"),
+    tema: "cultura",
+    quien: "Ovrnundr sigue lanzamientos de moda y zapatillas. Es una filtración: Louis Vuitton todavía no lo anunció.",
+    ecos: ["enigmacuration"],
+  },
+  {
+    url: "https://x.com/JuanCereigido/status/2130088395691192459",
+    autor: "Juan Cereigido",
+    titulo: "Ato, an Argentine device startup for older adults, ships thousands of units from f.inc's space in San Francisco",
+    resumen: "Hace poco más de un año f.inc invirtió en Ato y le dio lugar en su garage de San Francisco; desde ahí ya despacharon miles de dispositivos.",
+    fecha: "2026-12-08T00:10:00Z",
+    me_gusta: 0,
+    imagen: img("media/HY-UwIpbMAEN67U"),
+    tema: "tech",
+    oficial: true,
+    under: true,
+    quien: "Juan Cereigido es de Ato. Nahue Alberti, CTIO de Paisanos, lo destacó.",
+    ecos: ["nays1_"],
+  },
+  // ---- búsquedas por tema ----
   {
     url: "https://x.com/bosuntijani/status/2130003742132994431",
     autor: "Bosun Tijani",
@@ -209,6 +359,8 @@ const aItem = (p: PostX): Item => ({
   primaria: p.oficial,
   imagen: p.imagen,
   under: p.under ?? false,
+  quien: p.quien,
+  ecos: p.ecos,
 });
 
 // Lo de X que entra al radar: la toma del día y, si hay clave, la API.
