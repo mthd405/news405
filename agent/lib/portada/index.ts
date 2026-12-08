@@ -102,8 +102,8 @@ const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="
   <feTile in="celda" result="patron"/>
   <feComposite in="gris" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
   <feComponentTransfer result="puntos"><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
-  <feComposite in="gris" in2="puntos" operator="arithmetic" k2="0.62" k3="0.38"/>
-  <feComponentTransfer><feFuncR type="table" tableValues="0.07 0.3 0.68 0.86 0.92"/><feFuncG type="table" tableValues="0.06 0.11 0.29 0.6 0.78"/><feFuncB type="table" tableValues="0.06 0.09 0.21 0.5 0.7"/></feComponentTransfer>
+  <feComposite in="gris" in2="puntos" operator="arithmetic" k2="0.42" k3="0.58"/>
+  <feComponentTransfer><feFuncR type="table" tableValues="0.05 0.4 0.82 0.97 1"/><feFuncG type="table" tableValues="0.04 0.08 0.2 0.5 0.74"/><feFuncB type="table" tableValues="0.04 0.05 0.1 0.38 0.62"/></feComponentTransfer>
 </filter>
 </svg>`;
 
@@ -143,7 +143,10 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
     <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
   </div>
 </header>
-<div class="husos" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
+<div class="franjas">
+  <div class="husos" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
+  <div class="husos mercados" aria-label="Cotizaciones: índices, acciones y criptos"><div class="pista" id="mercados"></div></div>
+</div>
 
 <div class="app">
   <main id="vista" aria-live="polite"><div class="cargando"><span class="l-es">Leyendo las fuentes…</span><span class="l-en">Reading the sources…</span></div></main>

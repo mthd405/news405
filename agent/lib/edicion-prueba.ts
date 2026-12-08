@@ -9,128 +9,71 @@ export const EDICION_PRUEBA: Edicion = {
   numero: 5,
   fecha: "2026-12-08",
   principal: [
-    // a) JOYCO lanza PortalGL
+    // a) Canva lanza Cora
     {
-      id: "joyco-portalgl",
-      kicker: "joyco · portalgl · three.js",
+      id: "canva-cora",
+      kicker: "canva · cora · ia",
       titulo: {
-        es: "JOYCO, estudio de Buenos Aires, lanzó PortalGL, una biblioteca abierta que mete escenas de Three.js en el layout HTML de una página",
-        en: "JOYCO, a Buenos Aires studio, launched PortalGL, an open-source library that puts Three.js scenes inside a page's HTML layout",
+        es: "Canva lanzó Cora, un agente de IA que diseña en toda la plataforma, después de despedir al 22% de su personal",
+        en: "Canva launched Cora, an AI agent that designs across its whole platform, after laying off 22% of its staff",
       },
       resumen: {
-        es: "El estudio JOYCO publicó el 7 de diciembre PortalGL, una biblioteca de código abierto que mantiene las escenas de Three.js alineadas con el HTML cuando la página se scrollea o cambia de tamaño. La lanzó con un film hecho en Blender y música original, y la levantó la red de desarrolladores 3D de la web.",
-        en: "On December 7 the studio JOYCO released PortalGL, an open-source library that keeps Three.js scenes aligned with the HTML as the page scrolls or resizes. It launched it with a film made in Blender and original music, and the web 3D developer community picked it up.",
+        es: "Canva presentó el 8 de diciembre Cora, un agente que arma presentaciones, documentos, planillas, sitios, posteos y videos dentro de Canva, y deja todo editable. Reemplaza al asistente que lanzó en abril y tuvo que frenar por costos. Llega después de que la empresa despidiera al 22% de su personal y bajara su proyección de crecimiento.",
+        en: "On December 8 Canva introduced Cora, an agent that builds presentations, docs, sheets, websites, social posts and videos inside Canva and leaves everything editable. It replaces the assistant launched in April, which Canva had to pause over costs. It comes after the company laid off 22% of its staff and lowered its growth projection.",
       },
       hechos: [
         {
-          es: "PortalGL le asigna una escena de Three.js a cualquier elemento del DOM y se ocupa de la posición, el cambio de tamaño y el scroll; el desarrollador conserva su renderer y su loop. Se instala con npm i portalgl y es gratis.",
-          en: "PortalGL assigns a Three.js scene to any DOM element and handles position, resizing and scrolling; developers keep their own renderer and loop. It installs with npm i portalgl and is free.",
+          es: "Cora genera presentaciones, documentos, planillas, sitios, posteos y videos con las herramientas de Canva, y el resultado se ajusta con un pedido o a mano en el editor.",
+          en: "Cora generates presentations, docs, sheets, websites, social posts and videos with Canva's tools, and the result can be adjusted with a prompt or by hand in the editor.",
+          confirman: [0, 1, 2],
+        },
+        {
+          es: "Reemplaza al asistente de IA que Canva lanzó en abril con Canva AI 2.0. Ese despliegue disparó el uso y los costos, y la empresa lo frenó por costo y carga de servidores.",
+          en: "It replaces the AI assistant Canva launched in April with Canva AI 2.0. That rollout drove up usage and costs, and the company paused it over cost and server load.",
           confirman: [1, 2],
         },
         {
-          es: "Resuelve dos problemas comunes de poner 3D en una página: tener demasiados contextos de WebGL cuando hay varios canvas, y el desfase entre el scroll y la escena.",
-          en: "It addresses two common problems of putting 3D on a page: too many WebGL contexts when there are several canvases, and lag between the scroll and the scene.",
+          es: "Funciona como un solo agente en lugar de varios subagentes, sobre modelos propios de Canva para generar imágenes y editar diseños. Canva dice que operarlo cuesta un 90% menos.",
+          en: "It works as a single agent instead of several sub-agents, on Canva's own models for image generation and design editing. Canva says it is 90% cheaper to run.",
+          confirman: [1, 2],
+        },
+        {
+          es: "El lanzamiento llega después de que Canva despidiera al 22% de su personal y recortara su proyección de crecimiento del año.",
+          en: "The launch follows Canva laying off 22% of its staff and cutting its growth projection for the year.",
           confirman: [1],
         },
         {
-          es: "JOYCO lo anunció en X con un film de lanzamiento. Lucero, directora de arte del estudio, mostró el detrás de escena: el film se hizo entero en Blender, con luces volumétricas, junto a Emanuel Anton y J. Morolla.",
-          en: "JOYCO announced it on X with a launch film. Lucero, the studio's art director, shared the behind the scenes: the film was made entirely in Blender, with volumetric lighting, alongside Emanuel Anton and J. Morolla.",
-          confirman: [0, 3],
-        },
-        {
-          es: "La música y el diseño sonoro son de Dorian Dray, productor de Buenos Aires.",
-          en: "The music and sound design are by Dorian Dray, a Buenos Aires producer.",
-          confirman: [4],
-        },
-        {
-          es: "JOYCO se presenta como un estudio creativo de 12 personas, de Argentina, que hace marcas, productos digitales, web y 3D. PortalGL es su primer proyecto en la lista de trabajos; el segundo es Lettra, una biblioteca para dibujar tipografía en la GPU.",
-          en: "JOYCO describes itself as a 12-person creative studio from Argentina working on brands, digital products, web and 3D. PortalGL is first on its work list; second is Lettra, a library for rendering type on the GPU.",
-          confirman: [2],
+          es: "Según Canva, más de 80 millones de personas usaron sus funciones de IA, entre ellas dos de cada tres usuarios pagos.",
+          en: "According to Canva, more than 80 million people have used its AI features, including two in three paid users.",
+          confirman: [1],
         },
       ],
       contraste: [],
       para_mthd: {
         es: [
-          "Es una herramienta directa para el estudio: **3D que sigue al layout** sin pelearse con varios canvas ni con el scroll. Vale probarla en el próximo sitio con escenas en Three.js antes de armar una solución propia.",
-          "También es un caso de cómo lanzar una herramienta abierta: un film con producción propia, el equipo contando el detrás de escena y la red levantándolo el mismo día. JOYCO es un estudio argentino del mismo tamaño y oficio que el nuestro.",
+          "Es la herramienta de diseño más usada del mundo apostando a que **el agente arme la pieza entera y la persona la retoque**. Eso cambia lo que un cliente espera pagar por presentaciones, piezas de redes y sitios simples.",
+          "El dato del costo importa: Canva frenó su IA anterior porque le salía cara y ahora corre sobre modelos propios. Es una pista de hacia dónde van las herramientas de diseño grandes.",
         ],
         en: [
-          "It is a direct tool for the studio: **3D that follows the layout** without fighting several canvases or the scroll. Worth trying on the next site with Three.js scenes before building our own solution.",
-          "It is also a case study in launching an open tool: a self-produced film, the team sharing the behind the scenes and the network picking it up the same day. JOYCO is an Argentine studio of the same size and craft as ours.",
+          "It is the world's most used design tool betting that **the agent builds the whole piece and the person retouches it**. That changes what a client expects to pay for presentations, social assets and simple sites.",
+          "The cost detail matters: Canva paused its previous AI because it was expensive and now runs on its own models. It hints at where the big design tools are heading.",
         ],
       },
       fuentes: [
-        { titulo: "JOYCO en X: A product launch as Nolan intended", url: "https://x.com/joyco_studio/status/2129983026688143486", primaria: true, tipo: "redes", interes: "Es el estudio que hizo y lanza la biblioteca." },
-        { titulo: "PortalGL: Three.js that follows your layout", url: "https://portalgl.com", primaria: true, tipo: "primaria", interes: "Sitio del proyecto, hecho por JOYCO." },
-        { titulo: "JOYCO: sitio del estudio", url: "https://joyco.studio", primaria: true, tipo: "primaria" },
-        { titulo: "Lucero en X: BTS of the PortalGL cinematic", url: "https://x.com/LuceroIsTaken/status/2130312520648835215", primaria: true, tipo: "redes", interes: "Es directora de arte de JOYCO." },
-        { titulo: "Dorian Dray en X: Music & Sound Design for PortalGL", url: "https://x.com/DorianDray_/status/2130306143536771394", primaria: true, tipo: "redes", interes: "Hizo la música del film." },
+        { titulo: "Canva en X: Meet Cora", url: "https://x.com/canva/status/2130361856879624651", primaria: true, tipo: "redes", interes: "Es la empresa que lo lanza." },
+        { titulo: "TechCrunch: Canva launches Cora, a new AI assistant, after layoffs and slowing growth", url: "https://techcrunch.com/2026/12/08/canva-launches-cora-a-new-ai-assistant-after-layoffs-and-slowing-growth/", primaria: false, tipo: "medio" },
+        { titulo: "The Verge: Canva's new AI agent can design across its entire platform", url: "https://www.theverge.com/tech/1052003/canva-cora-ai-agent-launch", primaria: false, tipo: "medio" },
       ],
       sin_verificar: {
-        es: "Cuántas estrellas tiene el repositorio y qué licencia usa: el sitio dice que es abierto y gratis, pero no leímos el repositorio.",
-        en: "How many stars the repository has and which license it uses: the site says it is open and free, but we did not read the repository.",
+        es: "Cuándo llega a todos los usuarios gratis y pagos, y en qué idiomas: no lo leímos completo.",
+        en: "When it reaches all free and paid users, and in which languages: we did not read it in full.",
       },
-      origen: "La red del estudio en X: lo levantaron el equipo de JOYCO, cuentas de la red y los propios Santi y Sifu",
+      origen: "TechCrunch, The Verge y Fast Company el mismo día, y la cuenta de Canva",
       cruce: false,
-      lugar: { ciudad: "Buenos Aires", pais: "Argentina", lat: -34.6, lon: -58.38, motivo: "sede de JOYCO" },
+      lugar: { ciudad: "Sídney", pais: "Australia", lat: -33.87, lon: 151.21, motivo: "sede de Canva" },
       otros_lugares: [],
     },
-
-    // b) Ato, de Buenos Aires a San Francisco
-    {
-      id: "ato-mayores",
-      kicker: "ato · hardware · mayores",
-      titulo: {
-        es: "Ato, el compañero de IA sin pantalla para mayores diseñado en Buenos Aires, agotó su primera tanda y ya despachó miles de equipos desde San Francisco",
-        en: "Ato, the screenless AI companion for older adults designed in Buenos Aires, sold out its first batch and has shipped thousands of devices from San Francisco",
-      },
-      resumen: {
-        es: "Juan Cereigido, fundador de Ato, contó el 7 de diciembre que la empresa ya despachó miles de dispositivos desde el espacio que le dio Founders, Inc. en San Francisco, que además invirtió en ella. Ato es un aparato sin pantalla para que los mayores hablen con una IA y con su familia.",
-        en: "Juan Cereigido, Ato's founder, said on December 7 that the company has shipped thousands of devices from the space Founders, Inc. gave it in San Francisco, which also invested in it. Ato is a screenless device that lets older adults talk to an AI and to their family.",
-      },
-      hechos: [
-        {
-          es: "Ato se diseña en Buenos Aires y se ensambla en San Francisco. Su fundador y CEO es el argentino Juan Cereigido.",
-          en: "Ato is designed in Buenos Aires and assembled in San Francisco. Its founder and CEO is Argentine Juan Cereigido.",
-          confirman: [0, 1],
-        },
-        {
-          es: "Hace poco más de un año Founders, Inc. (f.inc) invirtió en Ato y le dio lugar en su garage de San Francisco, desde donde ya despacharon miles de equipos, según Cereigido.",
-          en: "A little over a year ago Founders, Inc. (f.inc) invested in Ato and gave it space in its San Francisco garage, from which it has shipped thousands of devices, according to Cereigido.",
-          confirman: [0],
-        },
-        {
-          es: "La primera tanda del nuevo Ato se agotó. La próxima sale en febrero de 2027: se reserva con 19 dólares, a cuenta de un precio de 179.",
-          en: "The first batch of the new Ato sold out. The next one ships in February 2027: it can be reserved for $19, credited toward a $179 price.",
-          confirman: [1],
-        },
-        {
-          es: "Según la empresa, 2.500 usuarios lo probaron en una beta cerrada de seis meses, envía a 24 países y tiene más de 20 funciones: recordatorios, mensajes y llamadas con la familia, juegos de memoria y conversación.",
-          en: "According to the company, 2,500 users tried it in a six-month closed beta, it ships to 24 countries and has more than 20 features: reminders, messages and calls with family, memory games and conversation.",
-          confirman: [1],
-        },
-      ],
-      contraste: [],
-      para_mthd: {
-        es: [
-          "Es un producto argentino de hardware con IA donde el diseño es el producto: **sin pantalla, pensado para mayores**. Sirve como referencia cuando un cliente quiera llevar un agente fuera del celular.",
-          "Founders, Inc. recibe fundadores en su campus de San Francisco: Cereigido recomienda postularse.",
-        ],
-        en: [
-          "It is an Argentine AI hardware product where design is the product: **screenless, made for older adults**. A useful reference when a client wants to take an agent beyond the phone.",
-          "Founders, Inc. takes founders into its San Francisco campus: Cereigido recommends applying.",
-        ],
-      },
-      fuentes: [
-        { titulo: "Juan Cereigido en X: A little over a year ago @fdotinc opened the door for us", url: "https://x.com/JuanCereigido/status/2130088395691192459", primaria: true, tipo: "redes", interes: "Es el fundador de Ato y habla de su inversor." },
-        { titulo: "Ato: Conocé al nuevo Ato", url: "https://heyato.ai", primaria: true, tipo: "primaria", interes: "Es la empresa que vende el producto; las cifras son propias." },
-      ],
-      origen: "La red del estudio en X: lo destacó Nahue Alberti, de Paisanos",
-      cruce: false,
-      lugar: { ciudad: "Buenos Aires", pais: "Argentina", lat: -34.6, lon: -58.38, motivo: "donde se diseña Ato" },
-      otros_lugares: [{ ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42, motivo: "donde se ensambla y despacha" }],
-    },
-    // c) Bienal de Seúl 2027: "Open Seoul"
+    // b) Bienal de Seúl 2027: "Open Seoul"
     {
       id: "seul-open-seoul",
       kicker: "bienal de seúl · arquitectura e ia",
@@ -367,9 +310,89 @@ export const EDICION_PRUEBA: Edicion = {
       ],
     },
 
+    // d) ComfyUI: Comfy Agent local
+    {
+      id: "comfy-agent",
+      kicker: "comfyui · comfy agent",
+      titulo: {
+        es: "ComfyUI puso su agente Comfy Agent a correr en la compu: escribe nodos, los instala y arma los flujos según la placa de video",
+        en: "ComfyUI made Comfy Agent run on your own computer: it writes nodes, installs them and builds workflows to fit the graphics card",
+      },
+      resumen: {
+        es: "ComfyUI, la herramienta abierta de nodos más usada para generar imagen y video con IA, anunció el 7 de diciembre que Comfy Agent ya corre local en ComfyUI Desktop. El agente escribe nodos propios, los conecta al grafo y adapta los flujos a la placa de video y los modelos instalados.",
+        en: "ComfyUI, the most used open node tool for AI image and video generation, announced on December 7 that Comfy Agent now runs locally in ComfyUI Desktop. The agent writes custom nodes, wires them into the graph and fits workflows to the graphics card and installed models.",
+      },
+      hechos: [
+        {
+          es: "Comfy Agent escribe nodos personalizados, los instala y los conecta al grafo; lee la placa de video, la memoria, los modelos y los nodos instalados para que el flujo entre en la máquina, y avisa qué modelo falta.",
+          en: "Comfy Agent writes custom nodes, installs them and wires them into the graph; it reads the graphics card, memory, installed models and nodes so the workflow fits the machine, and flags any missing model.",
+          confirman: [0],
+        },
+        {
+          es: "Corre hasta cinco flujos a la vez, cada uno con su chat; manda los errores al agente con un clic y aprende de skills que escribe el usuario.",
+          en: "It runs up to five workflows at once, each with its own chat; sends errors to the agent in one click and learns from skills the user writes.",
+          confirman: [0, 1],
+        },
+        {
+          es: "Se activa actualizando y reiniciando ComfyUI Desktop.",
+          en: "It is enabled by updating and restarting ComfyUI Desktop.",
+          confirman: [0],
+        },
+      ],
+      contraste: [],
+      para_mthd: {
+        es: [
+          "Para quien arma imagen y video con IA, **el agente ahora construye el flujo de nodos**, que era la parte más técnica de ComfyUI. Baja la barrera para probar modelos nuevos en la máquina del estudio.",
+        ],
+        en: [
+          "For anyone making AI images and video, **the agent now builds the node workflow**, which was the most technical part of ComfyUI. It lowers the bar for trying new models on the studio's machines.",
+        ],
+      },
+      fuentes: [
+        { titulo: "ComfyUI en X: Comfy Agent is now running locally in ComfyUI Desktop", url: "https://x.com/ComfyUI/status/2130108060194808021", primaria: true, tipo: "redes", interes: "Es la cuenta oficial del proyecto." },
+        { titulo: "Christopher Byrne en X: Big update for Comfy Agent", url: "https://x.com/c__byrne/status/2129709321659555850", primaria: true, tipo: "redes", interes: "Trabaja en ComfyUI y adelantó la actualización." },
+      ],
+      sin_verificar: {
+        es: "Qué modelo de lenguaje usa por defecto y si el modo local funciona sin conexión: el anuncio no lo dice.",
+        en: "Which language model it uses by default and whether local mode works offline: the announcement does not say.",
+      },
+      origen: "La red del estudio en X",
+      cruce: false,
+      lugar: { ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42, motivo: "sede de Comfy Org" },
+      otros_lugares: [],
+    },
   ],
 
   breves: [
+    // JOYCO lanza PortalGL
+    {
+      id: "joyco-portalgl",
+      kicker: "joyco · portalgl · three.js",
+      titulo: {
+        es: "El estudio argentino JOYCO lanzó PortalGL, una biblioteca abierta que mete escenas de Three.js en el layout HTML",
+        en: "Argentine studio JOYCO launched PortalGL, an open-source library that puts Three.js scenes inside the HTML layout",
+      },
+      hechos: [
+        {
+          es: "PortalGL le asigna una escena de Three.js a cualquier elemento del DOM y la mantiene alineada al scroll y al tamaño de la página, sin varios contextos de WebGL. Se instala con npm i portalgl y es gratis.",
+          en: "PortalGL assigns a Three.js scene to any DOM element and keeps it aligned with scroll and page size, without several WebGL contexts. It installs with npm i portalgl and is free.",
+          confirman: [0, 1],
+        },
+        {
+          es: "JOYCO, un estudio de 12 personas de Buenos Aires, lo lanzó el 7 de diciembre con un film hecho en Blender; la música es de Dorian Dray.",
+          en: "JOYCO, a 12-person Buenos Aires studio, launched it on December 7 with a film made in Blender; the music is by Dorian Dray.",
+          confirman: [0, 2, 3],
+        },
+      ],
+      fuentes: [
+        { titulo: "JOYCO en X: A product launch as Nolan intended", url: "https://x.com/joyco_studio/status/2129983026688143486", primaria: true, tipo: "redes", interes: "Es el estudio que hizo y lanza la biblioteca." },
+        { titulo: "PortalGL: Three.js that follows your layout", url: "https://portalgl.com", primaria: true, tipo: "primaria" },
+        { titulo: "JOYCO: sitio del estudio", url: "https://joyco.studio", primaria: true, tipo: "primaria" },
+        { titulo: "Lucero en X: BTS of the PortalGL cinematic", url: "https://x.com/LuceroIsTaken/status/2130312520648835215", primaria: true, tipo: "redes", interes: "Es directora de arte de JOYCO." },
+      ],
+      origen: "La red del estudio en X",
+      lugar: { ciudad: "Buenos Aires", pais: "Argentina", lat: -34.6, lon: -58.38, motivo: "sede de JOYCO" },
+    },
     // e) Walzer
     {
       id: "walzer",
@@ -404,6 +427,33 @@ export const EDICION_PRUEBA: Edicion = {
       lugar: { ciudad: "Viena", pais: "Austria", lat: 48.21, lon: 16.37, motivo: "donde trabaja el autor" },
     },
 
+    // Ato
+    {
+      id: "ato-mayores",
+      kicker: "ato · hardware",
+      titulo: {
+        es: "Ato, el aparato de IA sin pantalla para mayores, agotó su primera tanda y ya despachó miles de equipos",
+        en: "Ato, the screenless AI device for older adults, sold out its first batch and has shipped thousands of units",
+      },
+      hechos: [
+        {
+          es: "Ato se diseña en Buenos Aires y se ensambla en San Francisco, en el espacio de Founders, Inc., que invirtió en la empresa; su fundador, Juan Cereigido, dice que ya despacharon miles de equipos.",
+          en: "Ato is designed in Buenos Aires and assembled in San Francisco, in the space of Founders, Inc., which invested in the company; founder Juan Cereigido says thousands of units have shipped.",
+          confirman: [0, 1],
+        },
+        {
+          es: "La primera tanda se agotó. La próxima sale en febrero de 2027: se reserva con 19 dólares, a cuenta de un precio de 179.",
+          en: "The first batch sold out. The next ships in February 2027: it can be reserved for $19, credited toward a $179 price.",
+          confirman: [1],
+        },
+      ],
+      fuentes: [
+        { titulo: "Juan Cereigido en X: A little over a year ago @fdotinc opened the door for us", url: "https://x.com/JuanCereigido/status/2130088395691192459", primaria: true, tipo: "redes", interes: "Es el fundador de Ato." },
+        { titulo: "Ato: Conocé al nuevo Ato", url: "https://heyato.ai", primaria: true, tipo: "primaria", interes: "Es la empresa; las cifras son propias." },
+      ],
+      origen: "La red del estudio en X",
+      lugar: { ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42, motivo: "donde se ensambla y despacha" },
+    },
     // f) Sistema de diseño de Nigeria
     {
       id: "nigeria-design-system",
@@ -450,6 +500,7 @@ export const EDICION_PRUEBA: Edicion = {
 
   pendientes: [
     "Licencia y repositorio de PortalGL.",
+    "Cuándo llega Cora a todos los usuarios de Canva y en qué idiomas.",
     "Confirmar con una fuente independiente las cifras de Ato (usuarios, países, equipos despachados).",
     "Leer la demanda del NYT contra SpaceX Super Intelligence: monto pedido y versiones de Grok citadas.",
     "Respuesta de SpaceX a la demanda del NYT.",

@@ -115,14 +115,16 @@ const DESDE_VEREDICTO: Record<Rastro["veredicto"], Confirmacion> = {
   fuente_unica: "fuente_repetida",
 };
 
-let cache: { t: number; horas: number; datos: Promise<Radar> } | null = null;
+const cache = new Map<number, { t: number; datos: Promise<Radar> }>();
 
-// Se arma a lo sumo cada 10 minutos; los pedidos que llegan mientras se arma esperan al mismo.
+// Se arma a lo sumo cada 10 minutos por ventana (hoy: 48 h; semana: 168 h); los pedidos que llegan
+// mientras se arma esperan al mismo.
 export function radar(horas = 48): Promise<Radar> {
-  if (cache && cache.horas === horas && Date.now() - cache.t < 10 * 60 * 1000) return cache.datos;
+  const c = cache.get(horas);
+  if (c && Date.now() - c.t < 10 * 60 * 1000) return c.datos;
   const datos = armarRadar(horas);
-  cache = { t: Date.now(), horas, datos };
-  datos.catch(() => (cache = null));
+  cache.set(horas, { t: Date.now(), datos });
+  datos.catch(() => cache.delete(horas));
   return datos;
 }
 
@@ -136,7 +138,7 @@ async function armarRadar(horas: number): Promise<Radar> {
   const notas: Nota[] = filtrado.pasan.map((it) => {
     const cruce = temaDe.get(it.url);
     const medios = cruce ? mediosDe.get(cruce) ?? 1 : 1;
-    const c = curar(it, { medios });
+    const c = curar(it, { medios, horas });
     const u = ubicarItem(it);
     return {
       id: idDe(it.url),

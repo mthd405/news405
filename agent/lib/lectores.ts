@@ -235,7 +235,7 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
     if (!quiere(f.tema)) continue;
     tareas.push({
       fuente: f.nombre,
-      correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: 10, primaria: f.primaria }),
+      correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: opciones.horas > 48 ? 30 : 10, primaria: f.primaria }),
     });
   }
   for (const b of BLUESKY) {

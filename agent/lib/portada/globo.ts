@@ -144,8 +144,8 @@ function crearGlobo(o) {
     cuadroPedido = false;
     var dt = ultimo ? Math.min(t - ultimo, 64) : 16; ultimo = t;
     // Gira siempre, despacio: 4° por segundo (2° con una ciudad elegida). Se frena mientras se lo
-    // arrastra y retoma a los 2,5 segundos de soltarlo.
-    var gira = !quieto && !arrastre && !document.hidden && t - tocado > 2500;
+    // arrastra y retoma apenas se lo suelta.
+    var gira = !quieto && !arrastre && !document.hidden;
     if (vuelo) animarVuelo(t);
     else if (gira) estado.lon += dt * (sel ? 0.002 : 0.004);
     if (!lado) return;

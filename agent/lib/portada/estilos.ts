@@ -71,17 +71,25 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .globo .aviso{font-family:var(--mono);font-size:12px;color:var(--mute);text-align:center}
 
 /* ---------- franja con la hora de las ciudades ---------- */
-.husos{height:var(--husos);overflow:hidden;border-bottom:1px solid var(--linea);font-family:var(--mono);font-size:12px;color:var(--mute);
+/* Dos mitades: la hora de las ciudades y las cotizaciones. En el celular, una arriba de la otra. */
+.franjas{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--linea)}
+.franjas .mercados{border-left:1px solid var(--linea)}
+@media (max-width:760px){.franjas{grid-template-columns:1fr}.franjas .mercados{border-left:0;border-top:1px solid var(--linea)}}
+.husos{height:var(--husos);overflow:hidden;font-family:var(--mono);font-size:11px;color:var(--mute);
   mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .husos{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .husos.arrastrando{cursor:grabbing}
 .husos .pista{display:flex;width:max-content;height:100%;align-items:center;will-change:transform}
-.husos a{-webkit-user-drag:none;display:inline-flex;align-items:center;gap:8px;padding:0 18px;white-space:nowrap;border-right:1px solid var(--linea);height:100%}
+.husos a{-webkit-user-drag:none;display:inline-flex;align-items:center;gap:6px;padding:0 12px;white-space:nowrap;border-right:1px solid var(--linea);height:100%}
 .husos a:hover{color:var(--texto)}
 .husos b{color:var(--texto);font-weight:500;font-variant-numeric:tabular-nums}
 .husos .noche b{color:var(--dim)}
 .husos .casa{color:var(--texto)}
 .husos sup{font-size:9.5px;color:var(--rojo)}
+.mercados{font-size:12px}
+.mercados .sube{color:var(--texto)}
+.mercados .baja{color:var(--rojo)}
+.mercados .cargando-m{padding:0 12px;white-space:nowrap}
 .tip{position:fixed;z-index:40;pointer-events:none;max-width:280px;background:var(--texto);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.3;display:none}
 .tip small{display:block;font-family:var(--mono);font-size:11px;color:#555;margin-bottom:2px}
 

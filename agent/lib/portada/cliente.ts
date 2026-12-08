@@ -18,6 +18,7 @@ export const CLIENTE = String.raw`
   var D = JSON.parse(document.getElementById("datos").textContent);
   var ED = D.edicion || [];
   var R = null; // el radar, cuando llega
+  var PERIODO = "hoy", RS = {}; // hoy (48 h) o semana (168 h); cada radar se pide una vez
   var NOTA = {}, CRUCE = {}; // índices por id
   var raiz = document.documentElement;
   var $vista = document.getElementById("vista");
@@ -86,7 +87,7 @@ export const CLIENTE = String.raw`
     var partes = h.split("?");
     var p = partes[0].split("/").filter(Boolean);
     var q = new URLSearchParams(partes[1] || "");
-    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), ver: q.get("ver") };
+    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), ver: q.get("ver"), p: q.get("p") === "semana" ? "semana" : "hoy" };
   }
 
   var VISTAS = {
@@ -97,6 +98,12 @@ export const CLIENTE = String.raw`
 
   function pintar(subir) {
     var r = rutaActual();
+    // Cambiar entre hoy y la semana cambia el radar; si todavía no llegó, se pide.
+    if (r.vista === "hoy" && r.p !== PERIODO) {
+      PERIODO = r.p;
+      R = RS[PERIODO] || null;
+      if (!R) cargar(PERIODO);
+    }
     var vista = VISTAS[r.vista] || vistaHoy;
     if (["hoy", "cruces", "edicion", "fuentes"].indexOf(r.vista) >= 0) ultimaLista = location.hash || "#/";
     document.querySelectorAll("#nav a[data-ruta]").forEach(function (a) {
@@ -113,7 +120,9 @@ export const CLIENTE = String.raw`
     return '<a class="volver" href="' + esc(ultimaLista) + '">&larr; ' + L("Volver", "Back") + "</a>";
   }
   function esperando() {
-    return '<div class="cargando">' + L("Leyendo las fuentes del día. La primera lectura tarda unos segundos…", "Reading today's sources. The first read takes a few seconds…") + "</div>";
+    return '<div class="cargando">' + (PERIODO === "semana"
+      ? L("Leyendo las fuentes de los últimos siete días. Tarda unos segundos más que hoy…", "Reading the last seven days of sources. It takes a few seconds longer than today…")
+      : L("Leyendo las fuentes del día. La primera lectura tarda unos segundos…", "Reading today's sources. The first read takes a few seconds…")) + "</div>";
   }
 
   // ======================================================================
@@ -122,7 +131,9 @@ export const CLIENTE = String.raw`
 
   // ---------- Hoy: la portada ----------
   // El titular de la portada. Provisorio: hay una lista de alternativas para que elija el equipo.
-  function titular() { return L("Lo que vale la pena saber hoy.", "What's worth knowing today."); }
+  function titular(semana) {
+    return semana ? L("Lo que vale la pena saber de esta semana.", "What's worth knowing this week.") : L("Lo que vale la pena saber hoy.", "What's worth knowing today.");
+  }
 
   // ¿La edición ya cuenta esta nota? Sí, si cita su link o el de alguna nota de su mismo cruce.
   var URLS_EDICION = {};
@@ -153,13 +164,14 @@ export const CLIENTE = String.raw`
   function enAmpliada(n) { return n.portada || n.ampliada; }
 
   function vistaHoy(r) {
-    var amp = r.ver === "ampliada";
-    var eds = !r.tema && !r.ciudad ? ED.map(deEdicion) : [];
-    var intro = L("Noticias curadas para quien diseña, programa, hace arte o trabaja en cultura, con el diseño primero. Lo grande y el under, solo hechos de ahora.",
-      "News curated for people who design, code, make art or work in culture, design first. The big players and the underground, only facts from now.");
+    var amp = r.ver === "ampliada", semana = r.p === "semana";
+    // La edición es del día: en la semana va solo el radar de los siete días.
+    var eds = !r.tema && !r.ciudad && !semana ? ED.map(deEdicion) : [];
+    var intro = L("Noticias curadas de diseño, startups, arte y cultura, ordenadas por relevancia: primero lo que mueve a todo el oficio, después lo que lanzan estudios e independientes. Solo hechos.",
+      "Curated news on design, startups, art and culture, ranked by relevance: first what moves the whole craft, then what studios and independent makers launch. Facts only.");
     // La edición viene en la página; el radar tarda unos segundos. Mientras tanto se lee la edición.
     if (!R) {
-      var h0 = '<section class="bloque"><h1 class="titular">' + titular() + '</h1><p class="bajada">' + intro + "</p></section>";
+      var h0 = '<section class="bloque"><h1 class="titular">' + titular(semana) + '</h1><p class="bajada">' + intro + "</p></section>";
       if (D.prueba && ED.length) h0 += avisoPrueba();
       return h0 + (eds.length ? listaNotas(eds) : "") + esperando();
     }
@@ -175,19 +187,23 @@ export const CLIENTE = String.raw`
         ? base.filter(function (n) { return n.tema === r.tema; })
         : eds.concat(base.filter(function (n) { return !(ED.length && enEdicion(n)); }));
 
-    var h = '<section class="bloque"><h1 class="titular">' + titular() + "</h1>" +
+    var h = '<section class="bloque"><h1 class="titular">' + titular(semana) + "</h1>" +
       '<p class="bajada">' + intro + " " + L(
-        "Hoy leímos " + R.fuentes.length + " fuentes, entre medios, cuentas oficiales y X: de <span class=\"n\">" + R.notas.length + "</span> noticias, el recorte se queda con <span class=\"n\">" + recorte.length + "</span> y la curaduría ampliada con <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">Ver el criterio</a>.",
-        "Today we read " + R.fuentes.length + " sources, outlets, official accounts and X: out of <span class=\"n\">" + R.notas.length + "</span> stories, the cut keeps <span class=\"n\">" + recorte.length + "</span> and the extended selection <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">See the criteria</a>."
+        (semana ? "En los últimos siete días leímos " : "Hoy leímos ") + R.fuentes.length + " fuentes, entre medios, cuentas oficiales y X: de <span class=\"n\">" + R.notas.length + "</span> noticias, el recorte se queda con <span class=\"n\">" + recorte.length + "</span> y la curaduría ampliada con <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">Ver el criterio</a>.",
+        (semana ? "Over the last seven days we read " : "Today we read ") + R.fuentes.length + " sources, outlets, official accounts and X: out of <span class=\"n\">" + R.notas.length + "</span> stories, the cut keeps <span class=\"n\">" + recorte.length + "</span> and the extended selection <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">See the criteria</a>."
       ) + " " + L("Actualizado ", "Updated ") + hace(R.generado) + ".</p></section>";
 
-    var q = function (tema, ver) {
+    var q = function (tema, ver, per) {
       var p = [];
+      if ((per === undefined ? r.p : per) === "semana") p.push("p=semana");
       if (tema) p.push("tema=" + encodeURIComponent(tema));
       if (ver) p.push("ver=" + ver);
       return "#/" + (p.length ? "?" + p.join("&") : "");
     };
     h += '<div class="temas" role="toolbar" aria-label="' + L("Recorte y temas", "Cut and topics") + '">' +
+      '<span class="nivel">' +
+      '<a href="' + q(r.tema, amp ? "ampliada" : "", "hoy") + '" aria-pressed="' + !semana + '">' + L("Hoy", "Today") + "</a>" +
+      '<a href="' + q(r.tema, amp ? "ampliada" : "", "semana") + '" aria-pressed="' + semana + '">' + L("Semana", "Week") + "</a></span>" +
       '<span class="nivel">' +
       '<a href="' + q(r.tema, "") + '" aria-pressed="' + !amp + '">' + L("Recorte", "The cut") + "<sup>" + recorte.length + "</sup></a>" +
       '<a href="' + q(r.tema, "ampliada") + '" aria-pressed="' + amp + '">' + L("Ampliada", "Extended") + "<sup>" + ampliada.length + "</sup></a></span>" +
@@ -631,9 +647,8 @@ export const CLIENTE = String.raw`
   }
   husos(); setInterval(husos, 20000);
 
-  // La franja avanza sola; se frena con el mouse encima y se puede arrastrar o mover con la rueda.
-  (function () {
-    var caja = document.querySelector(".husos"), pista = document.getElementById("husos");
+  // Las franjas avanzan solas; se frenan con el mouse encima y se pueden arrastrar o mover con la rueda.
+  function franja(caja, pista, velocidad) {
     var x = 0, arrastre = null, encima = false, movio = 0, ultimo = 0;
     function mover(dx) {
       var mitad = pista.scrollWidth / 2 || 1;          // el contenido está dos veces: se da la vuelta en la mitad
@@ -642,7 +657,7 @@ export const CLIENTE = String.raw`
     }
     function paso(t) {
       var dt = ultimo ? Math.min(t - ultimo, 64) : 16; ultimo = t;
-      if (!arrastre && !encima && !quieto && !document.hidden) mover(dt * 0.03);   // 30 px por segundo
+      if (!arrastre && !encima && !quieto && !document.hidden) mover(dt * velocidad);
       requestAnimationFrame(paso);
     }
     caja.addEventListener("pointerenter", function () { encima = true; });
@@ -659,20 +674,47 @@ export const CLIENTE = String.raw`
     function soltar() { arrastre = null; caja.classList.remove("arrastrando"); }
     caja.addEventListener("pointerup", soltar);
     caja.addEventListener("pointercancel", soltar);
-    // Si fue un arrastre, no es un click en la ciudad.
+    // Si fue un arrastre, no es un click.
     caja.addEventListener("click", function (ev) { if (movio > 5) ev.preventDefault(); }, true);
     caja.addEventListener("wheel", function (ev) {
       var d = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.shiftKey ? ev.deltaY : 0;
       if (d) { ev.preventDefault(); mover(d); }
     }, { passive: false });
     requestAnimationFrame(paso);
-  })();
+  }
+  franja(document.querySelector(".husos"), document.getElementById("husos"), 0.03);   // 30 px por segundo
+  franja(document.querySelector(".mercados"), document.getElementById("mercados"), 0.04);
 
-  function cargar() {
-    fetch(D.base + "/radar.json").then(function (r) {
+  // Cotizaciones: índices, criptos y acciones que le importan al estudio. Se renuevan cada 5 minutos.
+  function cifra(v) {
+    var d = v >= 1000 ? 0 : v >= 10 ? 2 : 3;
+    return v.toLocaleString(lang() === "en" ? "en-US" : "es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function mercados() {
+    var $m = document.getElementById("mercados");
+    fetch(D.base + "/mercados.json").then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.cotizaciones || !d.cotizaciones.length) throw new Error("vacío");
+      var h = d.cotizaciones.map(function (c) {
+        var cambio = c.cambio == null ? "" : '<span class="' + (c.cambio >= 0 ? "sube" : "baja") + '">' +
+          (c.cambio >= 0 ? "▲" : "▼") + " " + Math.abs(c.cambio).toFixed(2).replace(".", lang() === "en" ? "." : ",") + "%</span>";
+        return '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.nombre) + " <b>" +
+          (c.tipo === "indice" ? "" : "$") + cifra(c.precio) + "</b> " + cambio + "</a>";
+      }).join("");
+      $m.innerHTML = h + h;
+    }).catch(function () {
+      if (!$m.innerHTML) $m.innerHTML = '<span class="cargando-m">' + L("Cotizaciones no disponibles por ahora.", "Quotes unavailable right now.") + "</span>";
+    });
+  }
+  mercados(); setInterval(mercados, 5 * 60 * 1000);
+
+  function cargar(per) {
+    per = per || PERIODO;
+    fetch(D.base + "/radar.json" + (per === "semana" ? "?horas=168" : "")).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
     }).then(function (d) {
+      RS[per] = d;
+      if (per !== PERIODO) return;
       R = d;
       R.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
       R.cruces.forEach(function (c) { CRUCE[c.id] = c; });
@@ -685,11 +727,12 @@ export const CLIENTE = String.raw`
     }).catch(function () {
       $vista.innerHTML = '<div class="vacio"><b>' + L("No se pudieron leer las fuentes.", "The sources could not be read.") + "</b> " +
         L("Puede ser un corte momentáneo. ", "It may be a brief outage. ") + '<button class="ir sec" id="reintentar">' + L("Probar de nuevo", "Try again") + "</button></div>";
-      document.getElementById("reintentar").onclick = function () { $vista.innerHTML = esperando(); cargar(); };
+      document.getElementById("reintentar").onclick = function () { $vista.innerHTML = esperando(); cargar(per); };
     });
   }
 
   pintar(false);
-  cargar();
+  PERIODO = rutaActual().p;
+  cargar(PERIODO);
 })();
 `;

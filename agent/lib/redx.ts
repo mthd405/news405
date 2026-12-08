@@ -41,7 +41,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Lee una parte de la red (o toda) y la guarda. La llaman las tareas programadas.
 export async function leerRed(cuentas: string[] = RED_X, pausa = 1500): Promise<{ ok: number; mal: string[] }> {
   const g = (await leerJSON<Guardado>(CLAVE)) ?? { actualizado: "", cuentas: {} };
-  const limite = Date.now() - 72 * 3.6e6;
+  const limite = Date.now() - 8 * 24 * 3.6e6; // una semana y un día, para la vista de la semana
   const mal: string[] = [];
   let ok = 0;
   for (const h of cuentas) {

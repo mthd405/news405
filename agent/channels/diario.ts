@@ -85,11 +85,19 @@ export default defineChannel({
       return servirEdicion(nums.at(-1) ?? 4);
     }),
 
-    GET("/eve/v1/diario/radar.json", async () => {
+    GET("/eve/v1/diario/radar.json", async (req) => {
       const { radar } = await import("../lib/radar");
-      const d = await radar(48);
+      // Dos ventanas: hoy (48 h, por defecto) y la semana (?horas=168).
+      const d = await radar(new URL(req.url).searchParams.get("horas") === "168" ? 168 : 48);
       return Response.json(d, {
         headers: { "cache-control": "public, max-age=120, s-maxage=600, stale-while-revalidate=1800" },
+      });
+    }),
+
+    GET("/eve/v1/diario/mercados.json", async () => {
+      const { mercados } = await import("../lib/mercados");
+      return Response.json(await mercados(), {
+        headers: { "cache-control": "public, max-age=120, s-maxage=300, stale-while-revalidate=900" },
       });
     }),
 
