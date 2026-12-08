@@ -1,5 +1,7 @@
 // La web del diario. Rutas públicas de solo lectura:
-//   /eve/v1/diario              portada: la última edición publicada
+//   /eve/v1/diario              portada: el globo con las noticias ubicadas donde pasan
+//   /eve/v1/diario/radar.json   el radar del globo: fuentes filtradas (anti slop), ubicadas y cruzadas
+//   /eve/v1/diario/hoy          la última edición publicada
 //   /eve/v1/diario/e/:n         una edición (005 en adelante las arma el agente; 000 a 004 son las originales)
 //   /eve/v1/diario/archivo      todas las ediciones
 //   /eve/v1/diario/redaccion    los agentes trabajando, en vivo
@@ -35,9 +37,45 @@ async function servirEdicion(n: number): Promise<Response> {
 
 export default defineChannel({
   routes: [
-    GET("/eve/v1/diario", async () => {
+    GET("/eve/v1/diario", async (req) => {
+      const { leerEdicion } = await import("../lib/redaccion");
+      const { renderMapa, puntosDeEdiciones } = await import("../lib/mapa");
+      const nums = await publicadas();
+      const eds = [];
+      for (const n of [...nums].reverse().slice(0, 7)) {
+        const g = await leerEdicion(n);
+        if (g?.estado === "publicada") eds.push(g.edicion);
+      }
+      // Vista previa de un borrador sobre el globo: /eve/v1/diario?b=5&k=PREVIEW_TOKEN
+      const u = new URL(req.url);
+      const b = u.searchParams.get("b");
+      let preview = false;
+      if (b && process.env.PREVIEW_TOKEN && u.searchParams.get("k") === process.env.PREVIEW_TOKEN) {
+        const g = await leerEdicion(Number(b));
+        if (g) {
+          eds.unshift(g.edicion);
+          preview = true;
+        }
+      }
+      const r = html(renderMapa({ puntos: puntosDeEdiciones(eds), ultima: nums.at(-1) }));
+      if (preview) {
+        r.headers.set("cache-control", "no-store");
+        r.headers.set("x-robots-tag", "noindex");
+      }
+      return r;
+    }),
+
+    GET("/eve/v1/diario/hoy", async () => {
       const nums = await publicadas();
       return servirEdicion(nums.at(-1) ?? 4);
+    }),
+
+    GET("/eve/v1/diario/radar.json", async () => {
+      const { radar } = await import("../lib/radar");
+      const d = await radar(48);
+      return Response.json(d, {
+        headers: { "cache-control": "public, max-age=120, s-maxage=600, stale-while-revalidate=1800" },
+      });
     }),
 
     GET("/eve/v1/diario/e/:n", async (_req, { params }) => servirEdicion(Number(params.n))),

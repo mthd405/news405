@@ -1,0 +1,150 @@
+// Cruce de fuentes sin modelo: agrupa los items que hablan de lo mismo, aunque vengan de medios
+// distintos, y marca quién lo tuvo primero. Un tema es "caliente" cuando lo levantan dos o más
+// fuentes independientes. Con eso se ve qué se está moviendo y quién llega antes.
+
+import type { Item } from "./lectores";
+import { SEDES_CLAVES } from "./lugares";
+
+const VACIAS = new Set(
+  `the a an and or of to in on for with from by at as is are was were be been its it this that these those
+  into over after before about new how why what who when where your our their his her they you we not but
+  has have had will can could would should may might just more most than then out off up down all any some
+  says said say year years day days week weeks first last best top now still also only very much many
+  make makes made using use uses used get gets got show shows shown launch launches launched adds add added
+  2025 2026 2027 here there each every other another back like into onto via per between
+  el la los las un una unos unas y o de del al en con por para sin sobre como que se su sus es son fue
+  ya más menos muy este esta estos estas ese esa eso lo le les nos`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+const ENTIDADES = new Set(SEDES_CLAVES.map((k) => k.toLowerCase()));
+
+function terminos(texto: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of texto.toLowerCase().matchAll(/[\p{L}\p{N}][\p{L}\p{N}.+-]*[\p{L}\p{N}]|[\p{L}\p{N}]/gu)) {
+    const w = m[0];
+    if (w.length < 3 || VACIAS.has(w) || /^\d+$/.test(w)) continue;
+    out.add(w.replace(/'s$/, ""));
+  }
+  return out;
+}
+
+export interface Tema {
+  id: string;
+  etiqueta: string; // palabras compartidas, para nombrar el tema
+  fuentes: string[]; // fuentes distintas que lo levantaron, en orden de llegada
+  primero: { fuente: string; fecha?: string; titulo: string; url: string };
+  ventaja_min?: number; // minutos entre el primero y el segundo medio distinto
+  items: Array<{ fuente: string; fecha?: string; titulo: string; url: string }>;
+  calor: number; // fuentes distintas, con un plus por votos en Hacker News
+}
+
+export interface Cruce {
+  temas: Tema[];
+  // Quién llega primero: cuántas veces cada fuente fue la primera en un tema caliente.
+  primeros: Array<{ fuente: string; veces: number; ventaja_media_min?: number }>;
+  temaDe: Map<string, string>; // url → id de tema
+}
+
+// Dos items están cerca en el tiempo si salieron con menos de 36 horas de diferencia.
+function cercanos(a: Item, b: Item): boolean {
+  if (!a.fecha || !b.fecha) return true;
+  return Math.abs(Date.parse(a.fecha) - Date.parse(b.fecha)) < 36 * 3600 * 1000;
+}
+
+export function cruzar(items: Item[]): Cruce {
+  const docs = items.map((it) => ({ it, t: terminos(`${it.titulo}`) }));
+  const df = new Map<string, number>();
+  for (const d of docs) for (const w of d.t) df.set(w, (df.get(w) ?? 0) + 1);
+  const raro = (w: string) => {
+    const n = df.get(w) ?? 0;
+    return n >= 2 && n <= 6;
+  };
+
+  // union-find
+  const padre = docs.map((_, i) => i);
+  const raiz = (i: number): number => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
+  const compartidas = new Map<string, Set<string>>();
+
+  for (let i = 0; i < docs.length; i++) {
+    for (let j = i + 1; j < docs.length; j++) {
+      if (docs[i].it.fuente === docs[j].it.fuente) continue;
+      const comunes = [...docs[i].t].filter((w) => docs[j].t.has(w) && raro(w));
+      // Dos términos raros en común. Una sola empresa en común no alcanza: "Amazon" aparece en
+      // notas que no tienen nada que ver entre sí.
+      const fuerte = comunes.length >= 2 && (comunes.some((w) => ENTIDADES.has(w)) || comunes.length >= 3 || cercanos(docs[i].it, docs[j].it));
+      if (!fuerte) continue;
+      const a = raiz(i);
+      const b = raiz(j);
+      if (a !== b) padre[a] = b;
+      const k = `${Math.min(i, j)}`;
+      const s = compartidas.get(k) ?? new Set();
+      comunes.forEach((w) => s.add(w));
+      compartidas.set(k, s);
+    }
+  }
+
+  const grupos = new Map<number, number[]>();
+  docs.forEach((_, i) => {
+    const r = raiz(i);
+    grupos.set(r, [...(grupos.get(r) ?? []), i]);
+  });
+
+  const temas: Tema[] = [];
+  const temaDe = new Map<string, string>();
+  for (const idx of grupos.values()) {
+    const fuentesDistintas = new Set(idx.map((i) => docs[i].it.fuente));
+    if (fuentesDistintas.size < 2) continue;
+    const its = idx
+      .map((i) => docs[i].it)
+      .sort((a, b) => (a.fecha ?? "9").localeCompare(b.fecha ?? "9"));
+    // etiqueta: términos raros que aparecen en más de un item del grupo
+    const cuenta = new Map<string, number>();
+    for (const i of idx) for (const w of docs[i].t) if (raro(w)) cuenta.set(w, (cuenta.get(w) ?? 0) + 1);
+    const etiqueta = [...cuenta]
+      .filter(([, n]) => n >= 2)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([w]) => w)
+      .join(" · ");
+    const orden: string[] = [];
+    for (const it of its) if (!orden.includes(it.fuente)) orden.push(it.fuente);
+    const primero = its[0];
+    const segundo = its.find((x) => x.fuente !== primero.fuente);
+    const ventaja =
+      primero.fecha && segundo?.fecha
+        ? Math.round((Date.parse(segundo.fecha) - Date.parse(primero.fecha)) / 60000)
+        : undefined;
+    const hn = its.find((x) => x.fuente === "Hacker News")?.puntaje ?? 0;
+    const id = `t${temas.length + 1}`;
+    its.forEach((x) => temaDe.set(x.url, id));
+    temas.push({
+      id,
+      etiqueta: etiqueta || primero.titulo.slice(0, 40),
+      fuentes: orden,
+      primero: { fuente: primero.fuente, fecha: primero.fecha, titulo: primero.titulo, url: primero.url },
+      ventaja_min: ventaja,
+      items: its.map((x) => ({ fuente: x.fuente, fecha: x.fecha, titulo: x.titulo, url: x.url })),
+      calor: orden.length + Math.min(2, hn / 300),
+    });
+  }
+  temas.sort((a, b) => b.calor - a.calor);
+
+  const prim = new Map<string, { veces: number; ventajas: number[] }>();
+  for (const t of temas) {
+    const p = prim.get(t.primero.fuente) ?? { veces: 0, ventajas: [] };
+    p.veces++;
+    if (t.ventaja_min != null) p.ventajas.push(t.ventaja_min);
+    prim.set(t.primero.fuente, p);
+  }
+  const primeros = [...prim]
+    .map(([fuente, p]) => ({
+      fuente,
+      veces: p.veces,
+      ventaja_media_min: p.ventajas.length ? Math.round(p.ventajas.reduce((a, b) => a + b, 0) / p.ventajas.length) : undefined,
+    }))
+    .sort((a, b) => b.veces - a.veces);
+
+  return { temas, primeros, temaDe };
+}

@@ -1,9 +1,14 @@
-// Genera una edición de muestra con contenido real de la 004 y la renderiza a HTML,
-// para revisar el diseño sin gastar en el modelo. Uso: npm run vista-previa
-// Deja el archivo en .data/vista-previa.html
-import { mkdir, writeFile } from "node:fs/promises";
+// Vista previa local, sin gastar en el modelo: levanta un servidor en http://localhost:4050 con
+//   /                    el globo (portada), con una edición de muestra y el radar real de hoy
+//   /eve/v1/diario/e/4   la edición de muestra, en el formato de hechos
+// La muestra usa contenido de la edición 004, reescrito en el formato nuevo. Uso: npm run vista-previa
+import { createServer } from "node:http";
+import { puntosDeEdiciones, renderMapa } from "../agent/lib/mapa";
+import { radar } from "../agent/lib/radar";
 import { renderEdicion } from "../agent/lib/render";
 import { Edicion } from "../agent/lib/schema";
+
+const SF = { ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42 };
 
 const muestra = Edicion.parse({
   numero: 4,
@@ -13,78 +18,69 @@ const muestra = Edicion.parse({
       id: "skills",
       kicker: "Claude Code, Vercel y Figma · skills",
       titulo: {
-        es: "En ocho días, tres empresas distintas convirtieron la skill en la unidad que se publica y se instala. Ninguna lo contó junto",
-        en: "In eight days, three different companies turned the skill into the unit you publish and install. None of them told it together",
+        es: "En ocho días, Claude Code, Figma y Vercel habilitaron publicar e instalar skills",
+        en: "In eight days, Claude Code, Figma and Vercel enabled publishing and installing skills",
       },
+      resumen: {
+        es: "Entre el 25 de noviembre y el 2 de diciembre, tres empresas distintas sumaron formas de distribuir skills entre herramientas y equipos.",
+        en: "Between November 25 and December 2, three different companies added ways to distribute skills across tools and teams.",
+      },
+      hechos: [
+        { es: "**25 de noviembre**: Claude Code **2.1.332** acepta skills servidas por servidores MCP.", en: "**November 25**: Claude Code **2.1.332** accepts skills served by MCP servers.", confirman: [0] },
+        { es: "**30 de noviembre**: Figma habilita publicar plantillas y skills a un espacio de trabajo.", en: "**November 30**: Figma enables publishing templates and skills to a workspace.", confirman: [1] },
+        { es: "Ninguno de los tres anuncios menciona a los otros dos.", en: "None of the three announcements mentions the other two.", confirman: [0, 1] },
+      ],
+      contraste: [],
       cruce: true,
       origen: "Changelogs y un repost de shadcn",
       figura: { tipo: "nodos", epigrafe: { es: "Lo mismo viajando entre herramientas distintas.", en: "The same thing travelling between different tools." } },
-      cuerpo: {
-        es: [
-          "Por separado, los tres anuncios se leen como mejoras menores de producto. Puestos en fila dicen otra cosa.",
-          "**El 25 de noviembre**, Claude Code **2.1.332** empezó a aceptar **skills servidas por los servidores MCP**.",
-          "**El 30**, Figma habilitó **publicar plantillas y skills a un espacio de trabajo**.",
-        ],
-        en: [
-          "Taken one by one, the three announcements read like minor product updates. Lined up, they say something else.",
-          "**On November 25**, Claude Code **2.1.332** started accepting **skills served by MCP servers**.",
-          "**On the 30th**, Figma enabled **publishing templates and skills to a workspace**.",
-        ],
-      },
       para_mthd: {
         es: ["Las skills del estudio dejan de ser archivos sueltos en cada repo y pasan a ser algo que se publica una vez."],
         en: ["The studio's skills stop being loose files in every repo and become something you publish once."],
       },
       fuentes: [
-        { titulo: "changelog de Claude Code", url: "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md", primaria: true },
-        { titulo: "Figma, release notes", url: "https://www.figma.com/release-notes/", primaria: true },
+        { titulo: "changelog de Claude Code", url: "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md", primaria: true, tipo: "primaria" },
+        { titulo: "Figma, release notes", url: "https://www.figma.com/release-notes/", primaria: true, tipo: "primaria" },
       ],
-    },
-    {
-      id: "review",
-      kicker: "Claude Code · 2.1.334",
-      titulo: {
-        es: "Las reglas de revisión ahora bajan por carpeta",
-        en: "Review rules now cascade per folder",
-      },
-      figura: { tipo: "salto", epigrafe: { es: "Un cambio de versión.", en: "A version change." } },
-      cuerpo: {
-        es: ["**/code-review ahora lee archivos REVIEW.md por carpeta**."],
-        en: ["**/code-review now reads REVIEW.md files per folder**."],
-      },
-      para_mthd: {
-        es: ["Un **REVIEW.md** por proyecto evita repetir las mismas correcciones."],
-        en: ["One **REVIEW.md** per project saves repeating the same corrections."],
-      },
-      fuentes: [{ titulo: "changelog de Claude Code", url: "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md", primaria: true }],
+      lugar: { ...SF, motivo: "sede de Anthropic, Figma y Vercel" },
+      otros_lugares: [],
     },
   ],
   breves: [
     {
       id: "mschf",
       kicker: "MSCHF · drop",
-      titulo: { es: "Faltan siete días", en: "Seven days to go" },
-      texto: { es: ["**The Zeta Set** vuelve el **9 de diciembre** por 24 horas."], en: ["**The Zeta Set** returns on **December 9** for 24 hours."] },
-      fuentes: [{ titulo: "Wizards, Chaos Vault", url: "https://magic.wizards.com/en/news", primaria: true }],
+      titulo: { es: "The Zeta Set vuelve el 9 de diciembre por 24 horas", en: "The Zeta Set returns on December 9 for 24 hours" },
+      hechos: [{ es: "**The Zeta Set** vuelve el **9 de diciembre** por 24 horas.", en: "**The Zeta Set** returns on **December 9** for 24 hours.", confirman: [0] }],
+      fuentes: [{ titulo: "Wizards, Chaos Vault", url: "https://magic.wizards.com/en/news", primaria: true, tipo: "primaria" }],
       origen: "Lo mandó Santi al grupo",
+      lugar: { ciudad: "Nueva York", pais: "EE.UU.", lat: 40.71, lon: -74.01, motivo: "sede de MSCHF" },
     },
   ],
-  inspiracion: [
-    {
-      id: "r1",
-      titulo: "Referencia de muestra",
-      autor: "Are.na",
-      url: "https://www.are.na/mthd-405",
-      por_que: { es: "Lugar donde va la sección de inspiración.", en: "Where the inspiration section goes." },
-      canal: "mthd-405",
-    },
-  ],
+  inspiracion: [],
   correcciones: {
-    es: ["Esta es una vista previa local con contenido de la edición 004."],
-    en: ["This is a local preview with content from issue 004."],
+    es: ["Vista previa local con contenido de la edición 004 en el formato nuevo. No es una edición real."],
+    en: ["Local preview with content from issue 004 in the new format. Not a real issue."],
   },
 });
 
-await mkdir(".data", { recursive: true });
-await writeFile(".data/vista-previa.html", renderEdicion(muestra, [0, 1, 2, 3, 4], true));
-console.log("Listo: .data/vista-previa.html");
+const PUERTO = Number(process.env.PORT ?? 4050);
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", `http://localhost:${PUERTO}`);
+  try {
+    if (url.pathname === "/" || url.pathname === "/eve/v1/diario") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(renderMapa({ puntos: puntosDeEdiciones([muestra]), ultima: 4 }));
+    } else if (url.pathname === "/eve/v1/diario/radar.json") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(await radar(48)));
+    } else if (url.pathname.startsWith("/eve/v1/diario/e/")) {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(renderEdicion(muestra, [0, 1, 2, 3, 4], true));
+    } else {
+      res.writeHead(404).end("no");
+    }
+  } catch (e) {
+    res.writeHead(500).end(String(e));
+  }
+}).listen(PUERTO, () => console.log(`Vista previa en http://localhost:${PUERTO}`));

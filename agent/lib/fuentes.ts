@@ -2,10 +2,12 @@
 // Se editan acá: agregar, sacar o cambiar el peso de una fuente no requiere tocar nada más.
 // `npm run probar-fuentes` las prueba una por una y avisa cuáles fallan.
 //
-// tema: ia | dev | diseño | cripto | cultura | local
+// tema: ia | dev | diseño | arte | cripto | cultura | mundo | local
+// sede: ciudad de la fuente (ver lib/lugares.ts). El radar del globo la usa cuando el título
+// no nombra ningún lugar ni empresa conocida.
 // peso: 1 (ruido de fondo) a 3 (casi siempre importa)
 
-export type Tema = "ia" | "dev" | "diseño" | "cripto" | "cultura" | "local";
+export type Tema = "ia" | "dev" | "diseño" | "arte" | "cripto" | "cultura" | "mundo" | "local";
 
 export interface FuenteFeed {
   nombre: string;
@@ -13,6 +15,7 @@ export interface FuenteFeed {
   tema: Tema;
   peso: 1 | 2 | 3;
   primaria?: boolean; // es la fuente original (changelog, newsroom, repo)
+  sede?: string; // ciudad de lib/lugares.ts; sin sede, el radar solo ubica lo que el título nombra
 }
 
 // Releases de GitHub: la fuente primaria más confiable para herramientas.
@@ -32,21 +35,30 @@ export const REPOS: Array<{ repo: string; tema: Tema; peso: 1 | 2 | 3 }> = [
 
 export const FEEDS: FuenteFeed[] = [
   // IA y herramientas
-  { nombre: "Vercel", url: "https://vercel.com/atom", tema: "dev", peso: 3, primaria: true },
-  { nombre: "OpenAI", url: "https://openai.com/news/rss.xml", tema: "ia", peso: 2, primaria: true },
-  { nombre: "Supabase", url: "https://supabase.com/rss.xml", tema: "dev", peso: 2, primaria: true },
-  { nombre: "Hugging Face", url: "https://huggingface.co/blog/feed.xml", tema: "ia", peso: 1, primaria: true },
+  { nombre: "Vercel", url: "https://vercel.com/atom", tema: "dev", peso: 3, primaria: true, sede: "San Francisco" },
+  { nombre: "OpenAI", url: "https://openai.com/news/rss.xml", tema: "ia", peso: 2, primaria: true, sede: "San Francisco" },
+  { nombre: "Supabase", url: "https://supabase.com/rss.xml", tema: "dev", peso: 2, primaria: true, sede: "Singapur" },
+  { nombre: "Hugging Face", url: "https://huggingface.co/blog/feed.xml", tema: "ia", peso: 1, primaria: true, sede: "Nueva York" },
   { nombre: "Simon Willison", url: "https://simonwillison.net/atom/everything/", tema: "ia", peso: 3 },
+  // Tecnología en el mundo (no solo Silicon Valley)
+  { nombre: "Rest of World", url: "https://restofworld.org/feed/latest", tema: "mundo", peso: 2 },
+  { nombre: "The Verge", url: "https://www.theverge.com/rss/index.xml", tema: "ia", peso: 1 },
   // Diseño y desarrollo web
   { nombre: "Codrops", url: "https://tympanus.net/codrops/feed/", tema: "diseño", peso: 2 },
   { nombre: "Sidebar", url: "https://sidebar.io/feed.xml", tema: "diseño", peso: 2 },
-  { nombre: "It's Nice That", url: "https://feeds.feedburner.com/itsnicethat/SlXC", tema: "diseño", peso: 1 },
+  { nombre: "It's Nice That", url: "https://feeds.feedburner.com/itsnicethat/SlXC", tema: "diseño", peso: 1, sede: "Londres" },
+  { nombre: "Dezeen", url: "https://www.dezeen.com/feed/", tema: "diseño", peso: 1, sede: "Londres" },
+  { nombre: "designboom", url: "https://www.designboom.com/feed/", tema: "diseño", peso: 1, sede: "Milán" },
+  // Arte
+  { nombre: "Colossal", url: "https://www.thisiscolossal.com/feed/", tema: "arte", peso: 1, sede: "Chicago" },
+  { nombre: "ARTnews", url: "https://www.artnews.com/feed/", tema: "arte", peso: 1, sede: "Nueva York" },
+  { nombre: "Hyperallergic", url: "https://hyperallergic.com/rss/", tema: "arte", peso: 1, sede: "Nueva York" },
   // Cripto
   { nombre: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/", tema: "cripto", peso: 1 },
   { nombre: "The Defiant", url: "https://thedefiant.io/api/feed", tema: "cripto", peso: 1 },
   // Cultura y moda
-  { nombre: "Highsnobiety", url: "https://www.highsnobiety.com/feed/", tema: "cultura", peso: 1 },
-  { nombre: "Hypebeast", url: "https://hypebeast.com/feed", tema: "cultura", peso: 1 },
+  { nombre: "Highsnobiety", url: "https://www.highsnobiety.com/feed/", tema: "cultura", peso: 1, sede: "Berlín" },
+  { nombre: "Hypebeast", url: "https://hypebeast.com/feed", tema: "cultura", peso: 1, sede: "Hong Kong" },
 ];
 
 // Cuentas de Bluesky para mirar (handle, sin @). Se leen con la API pública, sin login.

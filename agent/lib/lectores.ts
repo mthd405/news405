@@ -46,6 +46,8 @@ export function limpiar(texto: unknown, max = 280): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/\s+/g, " ")
     .trim();
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
@@ -206,6 +208,8 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
 
 // Lee una página y devuelve texto plano recortado, con título y fecha si aparecen.
 export async function leerPagina(url: string, max = 9000): Promise<{ url: string; titulo: string; texto: string; status: number }> {
+  const x = await leerPostDeX(url, max);
+  if (x) return x;
   const res = await traer(url, 15000);
   const tipo = res.headers.get("content-type") ?? "";
   const crudo = await res.text();
@@ -217,4 +221,44 @@ export async function leerPagina(url: string, max = 9000): Promise<{ url: string
 
 export async function blueskyFeed(handle: string, horas = 72) {
   return blueskyAutor(handle.replace(/^@/, ""), "ia", new Date(Date.now() - horas * 3600 * 1000));
+}
+
+// X no deja leer posts sin login y su API es paga. Para los links de X que manda el equipo se usa
+// FxTwitter (api.fxtwitter.com), un servicio público y gratis que devuelve el post como JSON.
+// Trae también seguidores y fecha: sirve para ver quién lo dijo primero y con cuánto alcance.
+async function leerPostDeX(url: string, max = 9000): Promise<{ url: string; titulo: string; texto: string; status: number } | null> {
+  const m = url.match(/^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([^/]+)\/status\/(\d+)/i);
+  if (!m) return null;
+  try {
+    const res = await traer(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`, 12000);
+    const d = (await res.json()) as {
+      code: number;
+      tweet?: {
+        url: string;
+        text: string;
+        created_at?: string;
+        likes?: number;
+        retweets?: number;
+        replies?: number;
+        views?: number;
+        author?: { screen_name: string; name: string; followers?: number; description?: string };
+        quote?: { text: string; author?: { screen_name: string } };
+        media?: { all?: Array<{ type: string; url: string }> };
+      };
+    };
+    if (d.code !== 200 || !d.tweet) return { url, titulo: "Post de X", texto: "No se pudo leer el post (borrado, privado o no existe).", status: d.code };
+    const t = d.tweet;
+    const a = t.author;
+    const lineas = [
+      `Autor: ${a?.name ?? ""} (@${a?.screen_name ?? m[1]}), ${a?.followers ?? "?"} seguidores. Bio: ${limpiar(a?.description ?? "", 160)}`,
+      `Publicado: ${t.created_at ?? "?"}. ${t.likes ?? 0} me gusta, ${t.retweets ?? 0} reposts, ${t.replies ?? 0} respuestas${t.views ? `, ${t.views} vistas` : ""}.`,
+      `Texto: ${t.text}`,
+      t.quote ? `Cita a @${t.quote.author?.screen_name ?? "?"}: ${t.quote.text}` : "",
+      t.media?.all?.length ? `Adjuntos: ${t.media.all.map((x) => `${x.type} ${x.url}`).join(" · ")}` : "",
+      "Es un post en redes: lo que afirma es de quien lo escribe hasta que se confirme en una fuente primaria.",
+    ].filter(Boolean);
+    return { url: t.url, titulo: `Post de @${a?.screen_name ?? m[1]} en X`, texto: lineas.join("\n").slice(0, max), status: 200 };
+  } catch {
+    return null;
+  }
 }

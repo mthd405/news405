@@ -15,11 +15,11 @@ async function log(quien: Quien, que: string, detalle?: string) {
 export const leerFuentes = (quien: Quien) =>
   defineTool({
     description:
-      "Barre las fuentes fijas gratis del diario (releases de GitHub, changelogs y newsrooms por RSS, blogs de diseño, cripto y cultura, Hacker News, Bluesky) y devuelve los items de las últimas horas. Filtrá por tema para gastar menos.",
+      "Barre las fuentes fijas gratis del diario (releases de GitHub, changelogs y newsrooms por RSS, medios de diseño, arte, cultura, cripto y tecnología del mundo, Hacker News, Bluesky). Ya pasa el filtro anti slop (saca listas, patrocinado, opinión, merch, marketing, versiones alfa) y devuelve: los items que quedan, los temas calientes (lo que levantan dos o más fuentes distintas, con quién lo publicó primero) y el ranking de quién llega antes. Filtrá por tema para gastar menos.",
     inputSchema: z.object({
       horas: z.number().int().min(6).max(168).default(30).describe("Ventana hacia atrás, en horas"),
       temas: z
-        .array(z.enum(["ia", "dev", "diseño", "cripto", "cultura", "local"]))
+        .array(z.enum(["ia", "dev", "diseño", "arte", "cripto", "cultura", "mundo", "local"]))
         .optional()
         .describe("Vacío = todos"),
     }),
@@ -27,9 +27,29 @@ export const leerFuentes = (quien: Quien) =>
     async execute({ horas, temas }) {
       const { leerTodo } = await import("./lectores");
       await log(quien, "Barriendo las fuentes fijas", temas?.length ? `temas: ${temas.join(", ")}` : "todos los temas");
+      const { filtrar } = await import("./antislop");
+      const { cruzar } = await import("./cruces");
       const r = await leerTodo({ horas, temas });
-      await log(quien, `Leí ${r.items.length} items`, r.errores.length ? `fallaron: ${r.errores.map((e) => e.fuente).join(", ")}` : undefined);
-      return { total: r.items.length, items: r.items.slice(0, 160), fuentes_que_fallaron: r.errores };
+      const f = filtrar(r.items);
+      const c = cruzar(f.pasan);
+      await log(
+        quien,
+        `Leí ${r.items.length} items, el filtro anti slop sacó ${f.descartes.length}`,
+        [
+          c.temas.length ? `temas calientes: ${c.temas.slice(0, 4).map((t) => t.etiqueta).join(" / ")}` : "",
+          r.errores.length ? `fallaron: ${r.errores.map((e) => e.fuente).join(", ")}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+      );
+      return {
+        total: r.items.length,
+        temas_calientes: c.temas.slice(0, 15).map(({ items, ...t }) => ({ ...t, items: items.slice(0, 6) })),
+        quien_llega_primero: c.primeros,
+        items: f.pasan.slice(0, 140),
+        descartados_por_el_filtro: f.porMotivo,
+        fuentes_que_fallaron: r.errores,
+      };
     },
   });
 

@@ -4,6 +4,8 @@
 import { CSS, FUENTES_CSS, JS, LOGO } from "./plantilla";
 import type { Edicion, Nota } from "./schema";
 
+type Hecho = Nota["hechos"][number];
+
 const BASE = "/eve/v1/diario";
 
 export function esc(s: string): string {
@@ -26,9 +28,16 @@ function parrafos(p: { es: string[]; en: string[] }, clase = ""): string {
   return `<div class="l-es">${bloque(p.es)}</div><div class="l-en">${bloque(p.en)}</div>`;
 }
 
+const TIPO: Record<string, string> = { primaria: "primaria", medio: "medio", redes: "redes", comunidad: "comunidad" };
+
 function fuentes(f: Nota["fuentes"], sinVerificar?: { es: string; en: string }): string {
   const links = f
-    .map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>`)
+    .map(
+      (x, i) =>
+        `<span class="fte"><sup>${i + 1}</sup><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titulo)}</a> <i class="tp">${TIPO[x.tipo] ?? "medio"}</i>${
+          x.interes ? ` <i class="int">${esc(x.interes)}</i>` : ""
+        }</span>`,
+    )
     .join(" · ");
   const sv = sinVerificar
     ? `<br><i><span class="l-es">Sin verificar en primaria:</span><span class="l-en">Not verified at the source:</span></i> ${bi(sinVerificar)}`
@@ -42,6 +51,58 @@ function origen(o?: string, cruce?: boolean): string {
   return `<div class="origen">${o ? esc(o) : ""}${c}</div>`;
 }
 
+// Hechos en viñetas. Cada uno muestra cuántas fuentes distintas lo confirman y cuáles.
+function hechos(hs: Hecho[]): string {
+  const li = (h: Hecho, lang: "es" | "en") => {
+    const n = new Set(h.confirman).size;
+    const marca = n >= 2 ? "ok" : "uno";
+    const lbl = lang === "es" ? (n >= 2 ? `${n} fuentes` : "1 fuente") : n >= 2 ? `${n} sources` : "1 source";
+    return `<li><span>${inline(h[lang])}</span><span class="conf ${marca}" title="${h.confirman.map((i) => i + 1).join(", ")}">${lbl} · ${h.confirman
+      .map((i) => i + 1)
+      .join(",")}</span></li>`;
+  };
+  return `<ul class="hechos l-es">${hs.map((h) => li(h, "es")).join("")}</ul><ul class="hechos l-en">${hs.map((h) => li(h, "en")).join("")}</ul>`;
+}
+
+function contraste(c: Array<{ es: string; en: string }>): string {
+  if (!c.length) return "";
+  return `<div class="contraste"><div class="m-h"><span class="l-es">Dónde no coinciden</span><span class="l-en">Where sources disagree</span></div><ul>${c
+    .map((x) => `<li>${bi(x)}</li>`)
+    .join("")}</ul></div>`;
+}
+
+function primero(q?: Nota["quien_primero"]): string {
+  if (!q) return "";
+  const f = q.url ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.fuente)}</a>` : esc(q.fuente);
+  return `<span class="prim"><span class="l-es">Lo tuvo primero:</span><span class="l-en">First to report:</span> ${f} · ${esc(q.cuando)}</span>`;
+}
+
+function donde(l?: Nota["lugar"]): string {
+  if (!l) return "";
+  return `<span class="donde">${esc(l.ciudad)}, ${esc(l.pais)}</span>`;
+}
+
+export const CSS_HECHOS = `
+.fig-n figure{margin:0 0 .9rem}
+.resumen{font-size:1rem;line-height:1.5;color:var(--ink);margin:.4rem 0 .8rem}
+ul.hechos{list-style:none;padding:0;margin:0 0 .8rem;display:grid;gap:.45rem}
+ul.hechos li{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:baseline;border-top:1px solid var(--rule-soft);padding-top:.45rem;font-size:.86rem;line-height:1.45;color:var(--ink-soft)}
+ul.hechos li::before{content:none}
+.conf{font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;padding:.1rem .35rem;border:1px solid var(--rule)}
+.conf.ok{color:var(--celeste);border-color:var(--celeste)}
+.conf.uno{color:var(--ink-mute)}
+.contraste{border-left:2px solid var(--rojo);padding:.2rem 0 .2rem .8rem;margin:.6rem 0}
+.contraste ul{margin:.3rem 0 0;padding-left:1rem;font-size:.82rem;color:var(--ink-soft)}
+.meta-n{display:flex;flex-wrap:wrap;gap:.4rem 1rem;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-mute);margin:.2rem 0 .6rem}
+.meta-n .donde::before{content:"◉ ";color:var(--rojo)}
+.meta-n a{color:var(--ink-dim)}
+.src .fte sup{color:var(--ink-mute);margin-right:.15rem}
+.src .tp{font-style:normal;font-size:.55rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-mute)}
+.src .int{color:var(--rojo);font-size:.7rem}
+.mthd .m-h::after{content:" · lectura del estudio, no es parte de la noticia";text-transform:none;letter-spacing:0;color:var(--ink-mute);font-size:.7rem}
+html[data-lang="en"] .mthd .m-h::after{content:" · the studio's reading, not part of the news"}
+`;
+
 let figN = 0;
 function nota(n: Nota, i: number): string {
   const fig = n.figura
@@ -52,10 +113,11 @@ function nota(n: Nota, i: number): string {
   <div class="kicker">${esc(n.kicker)}</div>
   <h2>${bi(n.titulo)}</h2>
   ${origen(n.origen, n.cruce)}
-  <div class="body">
-    ${fig}
-    ${parrafos(n.cuerpo)}
-  </div>
+  <div class="meta-n">${donde(n.lugar)}${primero(n.quien_primero)}</div>
+  ${fig ? `<div class="fig-n">${fig}</div>` : ""}
+  <p class="resumen">${bi(n.resumen)}</p>
+  ${hechos(n.hechos)}
+  ${contraste(n.contraste)}
   <div class="mthd">
     <div class="m-h">Para MTHD</div>
     ${parrafos(n.para_mthd)}
@@ -81,7 +143,7 @@ export function pagina(opciones: {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(opciones.titulo)}</title>
 ${FUENTES_CSS}
-<style>${CSS}</style>
+<style>${CSS}${CSS_HECHOS}</style>
 <script>
 (function(){try{var g=localStorage.getItem('news405-tema');if(g==='light'||g==='dark')document.documentElement.setAttribute('data-theme',g);
 var l=localStorage.getItem('news405-lang');if(l==='en'||l==='es'){document.documentElement.setAttribute('data-lang',l);document.documentElement.lang=l;}}catch(e){}})();
@@ -103,7 +165,7 @@ var l=localStorage.getItem('news405-lang');if(l==='en'||l==='es'){document.docum
   ${opciones.cuerpo}
   <footer class="pie">
     <span><span class="l-es">Lo arma una redacción de agentes para el estudio</span><span class="l-en">Put together by a newsroom of agents for the studio</span> <a href="https://mthd405.xyz" target="_blank" rel="noopener">mthd_405</a>.</span>
-    <span><a href="${BASE}/redaccion"><span class="l-es">Redacción en vivo</span><span class="l-en">Live newsroom</span></a> · <a href="${BASE}/archivo"><span class="l-es">Archivo</span><span class="l-en">Archive</span></a></span>
+    <span><a href="${BASE}"><span class="l-es">Globo</span><span class="l-en">Globe</span></a> · <a href="${BASE}/redaccion"><span class="l-es">Redacción en vivo</span><span class="l-en">Live newsroom</span></a> · <a href="${BASE}/archivo"><span class="l-es">Archivo</span><span class="l-en">Archive</span></a></span>
   </footer>
 </div>
 <script>
@@ -149,7 +211,8 @@ export function renderEdicion(e: Edicion, numeros: number[], borrador = false): 
   <div class="brief">
     <h3>${bi(b.titulo)}</h3>
     ${origen(b.origen)}
-    ${parrafos(b.texto, "small")}
+    <div class="meta-n">${donde(b.lugar)}</div>
+    ${hechos(b.hechos)}
   </div>
   ${fuentes(b.fuentes)}
 </section>`,
