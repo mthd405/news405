@@ -82,9 +82,9 @@ export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
 }
 
 // Filtro de trama para las fotos de las listas: pasa la imagen a gris, la compara contra una matriz
-// de Bayer 4×4 (celdas de 1 px) y mezcla esa trama con el gris original, así la foto conserva sus
-// medios tonos y se lee. Después la tiñe con un degradé suave de casi negro a rojo apagado y a un
-// blanco cálido, en vez de rojo pleno sobre negro. Al abrir la nota, la foto se ve completa.
+// de Bayer 4×4 (celdas de 1 px) y la pinta en puntos rojos sobre negro. Las sombras van un poco
+// abiertas y la trama lleva un 15% del gris original, para que la foto no se queme y se lea.
+// Al abrir la nota, la foto se ve completa.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const PATRON =
   "data:image/svg+xml," +
@@ -97,13 +97,13 @@ const PATRON =
 const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <filter id="trama" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
   <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 0 1"/>
-  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0.03 0.2 0.46 0.7 0.86"/><feFuncG type="table" tableValues="0.03 0.2 0.46 0.7 0.86"/><feFuncB type="table" tableValues="0.03 0.2 0.46 0.7 0.86"/></feComponentTransfer>
+  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0.07 0.36 0.68 0.86"/><feFuncG type="table" tableValues="0 0.07 0.36 0.68 0.86"/><feFuncB type="table" tableValues="0 0.07 0.36 0.68 0.86"/></feComponentTransfer>
   <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
   <feTile in="celda" result="patron"/>
   <feComposite in="gris" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
   <feComponentTransfer result="puntos"><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
-  <feComposite in="gris" in2="puntos" operator="arithmetic" k2="0.42" k3="0.58"/>
-  <feComponentTransfer><feFuncR type="table" tableValues="0.05 0.4 0.82 0.97 1"/><feFuncG type="table" tableValues="0.04 0.08 0.2 0.5 0.74"/><feFuncB type="table" tableValues="0.04 0.05 0.1 0.38 0.62"/></feComponentTransfer>
+  <feComposite in="gris" in2="puntos" operator="arithmetic" k2="0.1" k3="0.9"/>
+  <feComponentTransfer><feFuncR type="table" tableValues="0.07 1"/><feFuncG type="table" tableValues="0.016 0.236"/><feFuncB type="table" tableValues="0 0.08"/></feComponentTransfer>
 </filter>
 </svg>`;
 
@@ -140,13 +140,11 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
     <a href="${BASE}/redaccion"><span class="l-es">Redacción</span><span class="l-en">Newsroom</span></a>
   </nav>
   <div class="der">
+    <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
     <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
   </div>
 </header>
-<div class="franjas">
-  <div class="husos" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
-  <div class="husos mercados" aria-label="Cotizaciones: índices, acciones y criptos"><div class="pista" id="mercados"></div></div>
-</div>
+<div class="husos mercados" aria-label="Cotizaciones: índices, acciones y criptos"><div class="pista" id="mercados"></div></div>
 
 <div class="app">
   <main id="vista" aria-live="polite"><div class="cargando"><span class="l-es">Leyendo las fuentes…</span><span class="l-en">Reading the sources…</span></div></main>

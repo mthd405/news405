@@ -34,7 +34,7 @@ type Senal = [RegExp, string];
 // 1. Señales de que pasó algo concreto.
 const NOTICIA: Senal[] = [
   [/\b(dies|died|dead at|obituary)\b/i, "murió alguien"],
-  [/\b(appoint(s|ed)?|names? .{0,40}(director|ceo|curator|head|editor)|hires|steps? down|resigns?|fired|ousted|new (director|ceo|curator))\b/i, "cambio de cargo"],
+  [/\b(appoint(s|ed)?|nam(e|es|ed) .{0,40}(director|ceo|curator|head|editor)s?|co-directors?|directorship|takes the helm|to (lead|head|run) the|hires|steps? down|resigns?|fired|ousted|new (director|ceo|curator))\b/i, "cambio de cargo"],
   [/\b(sells?|sold|auction(s|ed)?|record price|hammer price|sotheby'?s|christie'?s|phillips)\b/i, "venta o subasta"],
   [/\b(acquir(es|ed|ing)|buys|bought|merger|merges|takeover|deal to|agrees to buy)\b/i, "compra o fusión"],
   [/\b(raises?|funding|valuation|series [a-e]\b|ipo|seed round)\b/i, "inversión o valuación"],
@@ -90,6 +90,12 @@ const AFINIDAD: Senal[] = [
   [/\b(inteligencia artificial|diseño|arquitectura|museo|bienal|muestra|exposición|artista|galería|editorial|música|cine|moda|tecnolog\w+)\b/i, "afinidad (castellano)"],
 ];
 
+// Lo que se puede ir a ver: muestras, bienales, ferias, pabellones.
+const MUESTRA = /\b(exhibition|exhibit|retrospective|survey show|biennale|biennial|triennial|documenta|art basel|frieze|manifesta|art fair|pavilions?|on view|show opens|muestra|bienal|exposición|retrospectiva|feria)\b/i;
+
+// Artistas y temas que el equipo no quiere en el diario, aunque los cubran todos los medios.
+const VETADOS = /\bbanksy\b/i;
+
 // Los actores grandes del oficio: lo que hacen mueve a toda la industria del diseño, el arte y la tecnología.
 const GRANDES = /\b(Canva|Figma|Adobe|Apple|Google|OpenAI|Anthropic|Microsoft|Meta|Nvidia|Autodesk|Blender|ComfyUI|Midjourney|Runway|Framer|Webflow|Vercel|GitHub|Pantone|Spotify|Netflix|Samsung|Sony|Nintendo|Amazon|TikTok|YouTube|Instagram|Shopify|Unity|Epic Games|Christie'?s|Sotheby'?s|Art Basel|Pritzker|LVMH|Prada|IKEA|Pentagram|Wolff Olins|Landor)\b/;
 
@@ -125,7 +131,7 @@ export const CUPO: Record<Tema, number> = { diseño: 7, tech: 5, arte: 3, cultur
 export const UNDER_MIN = 4; // lugares del recorte guardados para el under
 export const POR_FUENTE = 2; // en el recorte, máximo por fuente
 export const POR_FUENTE_AMPLIADA = 4;
-export const UMBRAL = 4; // para entrar al recorte
+export const UMBRAL = 5.5; // para entrar al recorte: mejor menos notas que relleno
 export const UMBRAL_AMPLIADA = 2.8;
 
 function senales(lista: Senal[], texto: string, max: number): string[] {
@@ -163,6 +169,15 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   if (under && noticia.includes("lanzamiento o anuncio")) { p += 0.5; razones.push("lo lanza un estudio o alguien independiente"); }
   // Un obituario solo importa si es de alguien del oficio (diseño, arquitectura, moda).
   if (noticia.includes("murió alguien") && !afinidad.some((r) => DISENO.has(r))) { p -= 6; razones.push("− obituario fuera del diseño"); }
+  // Arte: importa lo que se puede ir a ver (una muestra, una bienal, una feria, un pabellón), no quién
+  // dirige qué museo. Los nombramientos restan salvo que sean de una empresa grande del oficio.
+  if (MUESTRA.test(t)) { p += 1.6; razones.push("muestra, bienal o feria"); }
+  if ((noticia.includes("cambio de cargo") || noticia.includes("cambio de cargo o muerte")) && !grande) {
+    p -= 4.5;
+    razones.push("− nombramiento: no le cambia nada al oficio");
+  }
+  // Vetados por el equipo. Banksy: no nos interesa su obra, no entra al diario.
+  if (VETADOS.test(contexto)) { p -= 99; razones.push("− vetado por el equipo"); }
 
   // 3. ¿es de ahora y está confirmado?
   if (it.primaria) { p += 1; razones.push("fuente oficial"); }

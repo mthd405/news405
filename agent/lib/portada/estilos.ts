@@ -71,10 +71,11 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .globo .aviso{font-family:var(--mono);font-size:12px;color:var(--mute);text-align:center}
 
 /* ---------- franja con la hora de las ciudades ---------- */
-/* Dos mitades: la hora de las ciudades y las cotizaciones. En el celular, una arriba de la otra. */
-.franjas{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--linea)}
-.franjas .mercados{border-left:1px solid var(--linea)}
-@media (max-width:760px){.franjas{grid-template-columns:1fr}.franjas .mercados{border-left:0;border-top:1px solid var(--linea)}}
+/* La hora de las ciudades va en la cabecera, al lado del idioma; las cotizaciones, en la franja de abajo, a lo ancho. */
+.reloj{width:min(440px,34vw);height:26px;border:1px solid var(--linea);border-radius:13px}
+.reloj a{border-right:0}
+@media (max-width:900px){.reloj{display:none}}
+.mercados{border-bottom:1px solid var(--linea)}
 .husos{height:var(--husos);overflow:hidden;font-family:var(--mono);font-size:11px;color:var(--mute);
   mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .husos{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y}

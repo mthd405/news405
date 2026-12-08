@@ -427,60 +427,6 @@ export const EDICION_PRUEBA: Edicion = {
       lugar: { ciudad: "Viena", pais: "Austria", lat: 48.21, lon: 16.37, motivo: "donde trabaja el autor" },
     },
 
-    // Ato
-    {
-      id: "ato-mayores",
-      kicker: "ato · hardware",
-      titulo: {
-        es: "Ato, el aparato de IA sin pantalla para mayores, agotó su primera tanda y ya despachó miles de equipos",
-        en: "Ato, the screenless AI device for older adults, sold out its first batch and has shipped thousands of units",
-      },
-      hechos: [
-        {
-          es: "Ato se diseña en Buenos Aires y se ensambla en San Francisco, en el espacio de Founders, Inc., que invirtió en la empresa; su fundador, Juan Cereigido, dice que ya despacharon miles de equipos.",
-          en: "Ato is designed in Buenos Aires and assembled in San Francisco, in the space of Founders, Inc., which invested in the company; founder Juan Cereigido says thousands of units have shipped.",
-          confirman: [0, 1],
-        },
-        {
-          es: "La primera tanda se agotó. La próxima sale en febrero de 2027: se reserva con 19 dólares, a cuenta de un precio de 179.",
-          en: "The first batch sold out. The next ships in February 2027: it can be reserved for $19, credited toward a $179 price.",
-          confirman: [1],
-        },
-      ],
-      fuentes: [
-        { titulo: "Juan Cereigido en X: A little over a year ago @fdotinc opened the door for us", url: "https://x.com/JuanCereigido/status/2130088395691192459", primaria: true, tipo: "redes", interes: "Es el fundador de Ato." },
-        { titulo: "Ato: Conocé al nuevo Ato", url: "https://heyato.ai", primaria: true, tipo: "primaria", interes: "Es la empresa; las cifras son propias." },
-      ],
-      origen: "La red del estudio en X",
-      lugar: { ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42, motivo: "donde se ensambla y despacha" },
-    },
-    // f) Sistema de diseño de Nigeria
-    {
-      id: "nigeria-design-system",
-      kicker: "nigeria · sistema de diseño",
-      titulo: {
-        es: "Nigeria lanzó un sistema de diseño nacional para los sitios del gobierno",
-        en: "Nigeria launched a national design system for government websites",
-      },
-      hechos: [
-        {
-          es: "El ministro de Comunicaciones, Innovación y Economía Digital, Bosun Tijani, anunció el 7 de diciembre que el Nigerian Design System ya está en línea, con la documentación en design.gov.ng.",
-          en: "Communications, Innovation and Digital Economy Minister Bosun Tijani announced on December 7 that the Nigerian Design System is live, with documentation at design.gov.ng.",
-          confirman: [0, 1],
-        },
-        {
-          es: "Da a los organismos componentes, patrones y guías para sitios, portales, apps y formularios, pensados para conexiones lentas y pantallas chicas, con kits para WordPress y React.",
-          en: "It gives agencies components, patterns and guidance for websites, portals, apps and forms, built for slow connections and small screens, with WordPress and React kits.",
-          confirman: [1],
-        },
-      ],
-      fuentes: [
-        { titulo: "Bosun Tijani en X: The Nigerian Design System is live", url: "https://x.com/bosuntijani/status/2130003742132994431", primaria: true, tipo: "redes", interes: "Es el ministro que lo impulsa." },
-        { titulo: "Nigerian Design System", url: "https://design.gov.ng", primaria: true, tipo: "primaria" },
-      ],
-      origen: "Búsqueda de diseño en X",
-      lugar: { ciudad: "Abuja", pais: "Nigeria", lat: 9.08, lon: 7.4, motivo: "sede del gobierno de Nigeria" },
-    },
   ],
 
   inspiracion: [],
@@ -501,7 +447,6 @@ export const EDICION_PRUEBA: Edicion = {
   pendientes: [
     "Licencia y repositorio de PortalGL.",
     "Cuándo llega Cora a todos los usuarios de Canva y en qué idiomas.",
-    "Confirmar con una fuente independiente las cifras de Ato (usuarios, países, equipos despachados).",
     "Leer la demanda del NYT contra SpaceX Super Intelligence: monto pedido y versiones de Grok citadas.",
     "Respuesta de SpaceX a la demanda del NYT.",
     "Fecha exacta de apertura de la Bienal de Seúl 2027 y si abre convocatoria.",
