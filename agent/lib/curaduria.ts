@@ -65,7 +65,7 @@ const COLOR: Senal[] = [
   [/\?\s*$|^(could|can|should|will|would|is|are|does|do|did|has|have|was|were)\b/i, "pregunta u opinión: no es un hecho"],
   [/\b(op-?ed|commentary|column|viewpoint|perspective|the case for|the case against|we need to|why we should)\b/i, "opinión"],
   [/^[“"«]/, "título que es una cita"],
-  [/\b(lowest price|best price|on sale|deals?|discount|% off|black friday|cyber monday|gift(s|ing)? (guide|ideas)|takeaway|recipe)\b/i, "oferta o consumo"],
+  [/\b(lowest price|best price|on sale|deals?|discount|% off|black friday|cyber monday|gift(s|ing)? (guide|ideas)|takeaway|recipe|desserts?|cakes?|cookies|yule log|panettone|holiday season)\b/i, "oferta o consumo"],
   [/\b(selects|picks|chooses|rounds up)\b|^(unpacking|\d+ )|\b\d+ (ways|things|reasons|tips|ideas|archetypes|favourite|favorite|best)\b|\b(highlights|roundup|round-up|picks)\b/i, "lista o selección"],
   [/\b(years? ago|i asked|my (story|journey)|lessons learned)\b/i, "relato personal"],
   [/\b(calls|says)\b.{0,60}[“"‘']/i, "declaración entre comillas"],
@@ -154,6 +154,8 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
   // (el caso JOYCO con PortalGL), es lo que más le interesa al equipo.
   if (!afuera.length && (ARGENTINA.test(`${contexto} ${it.quien ?? ""}`) || FUENTES_AR.has(it.fuente))) { p += 1.5; razones.push("Argentina o la región"); }
   if (under && noticia.includes("lanzamiento o anuncio")) { p += 1; razones.push("lo lanza un estudio o alguien independiente"); }
+  // Un obituario solo importa si es de alguien del oficio (diseño, arquitectura, moda).
+  if (noticia.includes("murió alguien") && !afinidad.some((r) => DISENO.has(r))) { p -= 3; razones.push("− obituario fuera del diseño"); }
 
   // 3. ¿es de ahora y está confirmado?
   if (it.primaria) { p += 1; razones.push("fuente oficial"); }
@@ -166,7 +168,8 @@ export function curar(it: Item, extra: { medios?: number } = {}): Curado {
   if (/^show hn\b/i.test(t)) { p += 1.2; razones.push("lanzamiento independiente"); }
   if (it.puntaje && (it.fuente === "Hacker News" || it.fuente.startsWith("Bluesky") || it.fuente.startsWith("X"))) {
     const tope = it.fuente === "Hacker News" ? 400 : 2000;
-    const eco = Math.min(2, it.puntaje / tope);
+    // Los me gusta empujan al under; a una empresa grande con muchos seguidores le suman poco.
+    const eco = Math.min(under ? 2 : 0.6, it.puntaje / tope);
     p += eco;
     if (eco >= 0.5) razones.push(it.fuente === "Hacker News" ? `${it.puntaje} votos en Hacker News` : `${it.puntaje} me gusta`);
   }

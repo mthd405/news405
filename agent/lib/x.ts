@@ -66,15 +66,15 @@ export const TOMA_X: PostX[] = [
   {
     url: "https://x.com/joyco_studio/status/2129983026688143486",
     autor: "JOYCO",
-    titulo: "JOYCO launches PortalGL with a cinematic launch film",
-    resumen: "El estudio JOYCO lanzó PortalGL (portalgl.com) con un trailer cinematográfico. Su equipo de 3D mostró el detrás de escena, hecho en Blender con luces volumétricas; la música y el diseño sonoro son de Dorian Dray. Hoy publicaron los cuadros fijos del trailer.",
+    titulo: "JOYCO, a Buenos Aires studio, launches PortalGL, an open-source library that puts Three.js scenes inside the HTML layout",
+    resumen: "El estudio JOYCO lanzó PortalGL (portalgl.com), una biblioteca abierta que mantiene las escenas de Three.js alineadas con el HTML cuando la página se scrollea, con un film de lanzamiento. Su equipo de 3D mostró el detrás de escena, hecho en Blender con luces volumétricas; la música y el diseño sonoro son de Dorian Dray. Hoy publicaron los cuadros fijos del trailer.",
     fecha: "2026-12-07T18:10:00Z",
     me_gusta: 300,
     imagen: img("media/HZCE5tmbQAA78T2"),
     tema: "diseño",
     oficial: true,
     under: true,
-    quien: "JOYCO es un estudio de diseño y desarrollo web. Lo levantaron su propio equipo (Lucero, dirección de arte; Matías Pérez; Joaco Kahdri; joyboy) y gente de afuera: mrdoob, el creador de Three.js, y Matías de Vercel.",
+    quien: "JOYCO es un estudio creativo argentino de 12 personas (marcas, productos digitales, web y 3D). Lo levantaron su propio equipo (Lucero, dirección de arte; Matías Pérez; Joaco Kahdri; joyboy) y gente de afuera: mrdoob, el creador de Three.js, y Matías de Vercel.",
     ecos: ["joyboyisfunny", "LuceroIsTaken", "justkahdri", "matiasperz_", "mrdoob", "matiNotFound", "DorianDray_"],
   },
   {
@@ -204,9 +204,9 @@ export const TOMA_X: PostX[] = [
   {
     url: "https://x.com/Alberto_Gayo/status/2130194880563716117",
     autor: "Alberto Gayo",
-    titulo: "Australian writers' guild releases a typeface people can read but AI scrapers can't",
+    titulo: "RMIT, TBWA and the Australian Writers' Guild release Sans AI, a typeface people can read but AI scrapers can't",
     resumen: "El gremio de escritores de Australia presentó una tipografía legible para las personas y no para los rastreadores de IA. Dicen que el objetivo es proteger la creatividad humana y la soberanía cultural. Lo levantó Reason Why.",
-    fecha: "2026-12-08T07:50:00Z",
+    fecha: "2026-12-02T09:21:00Z", // la nota de Reason Why es del 2 de diciembre; el post de X la levantó el 8
     me_gusta: 2000,
     imagen: img("card_img/2128058318547505152/mjC9VAt2"),
     tema: "diseño",

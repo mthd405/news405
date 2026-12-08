@@ -130,8 +130,18 @@ export const CLIENTE = String.raw`
   function enEdicion(n) {
     if (URLS_EDICION[n.url]) return true;
     var c = n.cruce && CRUCE[n.cruce];
-    return Boolean(c && c.items.some(function (it) { return URLS_EDICION[it.url]; }));
+    if (c && c.items.some(function (it) { return URLS_EDICION[it.url]; })) return true;
+    // Otro medio con la misma noticia (Variety sobre la demanda del Times): tres palabras largas en
+    // común con los títulos de las fuentes de una nota de la edición.
+    var p = palabras(n.titulo);
+    return PALABRAS_EDICION.some(function (q) { return p.filter(function (w) { return q[w]; }).length >= 3; });
   }
+  function palabras(t) { return (t || "").toLowerCase().match(/[a-záéíóúñü0-9]{5,}/g) || []; }
+  var PALABRAS_EDICION = ED.map(function (e) {
+    var q = {};
+    e.fuentes.forEach(function (f) { palabras(f.titulo).forEach(function (w) { q[w] = 1; }); });
+    return q;
+  });
 
   // Las notas de la redacción (la edición) van en el mismo formato que las del recorte: abren la
   // nota completa, con el resumen, los hechos y las fuentes contrastadas.
