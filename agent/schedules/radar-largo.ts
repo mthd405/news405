@@ -8,8 +8,8 @@ export default defineSchedule({
   async run({ waitUntil }) {
     waitUntil(
       (async () => {
-        const { radar, radarGuardado, guardarHistorial } = await import("../lib/radar");
-        const hoy = await radar(48);
+        const { radarGuardado, guardarHistorial } = await import("../lib/radar");
+        const hoy = await radarGuardado(48, true);
         console.log(`[news_405] historial del día: ${await guardarHistorial(hoy)} notas curadas`);
         for (const horas of [168, 720]) {
           const t = Date.now();

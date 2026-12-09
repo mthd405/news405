@@ -86,11 +86,12 @@ export default defineChannel({
       return servirEdicion(nums.at(-1) ?? 4);
     }),
 
-    GET("/eve/v1/diario/radar.json", async (req) => {
-      const { radar, radarGuardado } = await import("../lib/radar");
-      // Tres ventanas: hoy (48 h, por defecto), la semana (?horas=168) y el mes (?horas=720).
+    GET("/eve/v1/diario/radar.json", async (req, { waitUntil }) => {
+      const { radarGuardado } = await import("../lib/radar");
+      // Tres ventanas: hoy (48 h, por defecto), la semana (?horas=168) y el mes (?horas=720). Las tres
+      // salen de lo guardado, así la portada abre al instante; si está viejo se rearma en segundo plano.
       const h = Number(new URL(req.url).searchParams.get("horas"));
-      const d = h === 168 || h === 720 ? await radarGuardado(h) : await radar(48);
+      const d = await radarGuardado(h === 168 || h === 720 ? h : 48, false, waitUntil);
       return Response.json(d, {
         headers: { "cache-control": "public, max-age=120, s-maxage=600, stale-while-revalidate=1800" },
       });

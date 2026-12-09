@@ -338,7 +338,7 @@ export const CLIENTE = String.raw`
     if (r.vista === "hoy" && r.p !== PERIODO) {
       PERIODO = r.p;
       R = RS[PERIODO] || null;
-      if (!R) cargar(PERIODO);
+      if (!R) { mostrarCarga(); if (!PIDIENDO[PERIODO]) cargar(PERIODO); }
     }
     var vista = VISTAS[r.vista] || vistaHoy;
     if (["hoy", "cruces", "edicion", "fuentes"].indexOf(r.vista) >= 0) ultimaLista = location.hash || "#/";
@@ -1124,13 +1124,17 @@ export const CLIENTE = String.raw`
   }
   mercados(); setInterval(mercados, 5 * 60 * 1000);
 
+  var PIDIENDO = {};
   function cargar(per) {
     per = per || PERIODO;
+    PIDIENDO[per] = true;
     fetch(D.base + "/radar.json" + (per !== "hoy" ? "?horas=" + HORAS[per] : "")).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
     }).then(function (d) {
-      RS[per] = d;
+      RS[per] = d; PIDIENDO[per] = false;
+      // Con el período a la vista ya cargado, se piden los otros dos: cambiar a la semana o al mes es instantáneo.
+      Object.keys(HORAS).forEach(function (p) { if (!RS[p] && !PIDIENDO[p]) cargar(p); });
       if (per !== PERIODO) return;
       R = d;
       R.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
@@ -1144,6 +1148,8 @@ export const CLIENTE = String.raw`
       listo();
       if (BV && BV.v === 1 && !BV.ejemplos) pintarBienvenida();
     }).catch(function () {
+      PIDIENDO[per] = false;
+      if (per !== PERIODO) return;
       listo();
       $vista.innerHTML = '<div class="vacio"><b>' + L("No se pudieron leer las fuentes.", "The sources could not be read.") + "</b> " +
         L("Puede ser un corte momentáneo. ", "It may be a brief outage. ") + '<button class="ir sec" id="reintentar">' + L("Probar de nuevo", "Try again") + "</button></div>";
@@ -1151,14 +1157,21 @@ export const CLIENTE = String.raw`
     });
   }
 
-  // La pantalla de carga es breve: se va cuando llegan las noticias, nunca antes de medio segundo (para
-  // que no parpadee) ni después de dos y medio (si el radar tarda, ya se ve la edición y el aviso).
-  var T_CARGA = Date.now();
-  function listo() {
+  // La pantalla de carga tapa la página hasta que está entera (las noticias del período, con el recorte y
+  // los filtros). Nunca menos de medio segundo, para que no parpadee; a los 20 s se va igual, con el aviso.
+  var T_CARGA = Date.now(), plazo = null;
+  function mostrarCarga() {
     var c = document.getElementById("carga");
-    if (c) setTimeout(function () { c.classList.add("fuera"); }, Math.max(0, 500 - (Date.now() - T_CARGA)));
+    if (!c) return;
+    T_CARGA = Date.now(); c.classList.remove("fuera");
+    clearTimeout(plazo); plazo = setTimeout(sacarCarga, 20000);
   }
-  setTimeout(listo, 2500);
+  function sacarCarga() { var c = document.getElementById("carga"); if (c) c.classList.add("fuera"); }
+  function listo() {
+    clearTimeout(plazo);
+    setTimeout(sacarCarga, Math.max(0, 500 - (Date.now() - T_CARGA)));
+  }
+  plazo = setTimeout(sacarCarga, 20000);
   pintar(false);
   PERIODO = rutaActual().p;
   cargar(PERIODO);

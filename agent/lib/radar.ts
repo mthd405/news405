@@ -140,17 +140,28 @@ const VERSION_CURADURIA = 4;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
-export async function radarGuardado(horas: number, forzar = false): Promise<Radar> {
+// Lo guardado se sirve al instante. Si está viejo (más de 20 min para hoy, 6 h para la semana y el mes)
+// se sirve igual y se rearma en segundo plano con `fondo`, para la próxima visita. Solo se espera el
+// armado cuando no hay nada guardado (o tiene más de 30 h).
+export async function radarGuardado(horas: number, forzar = false, fondo?: (p: Promise<unknown>) => void): Promise<Radar> {
   const { leerJSON, escribirJSON } = await import("./store");
   // La versión va en la clave: cuando cambia la curaduría, lo guardado con la anterior no se sirve.
   const clave = `radar/v${VERSION_CURADURIA}/${horas}.json`;
+  const armar = async () => {
+    const d = await radar(horas);
+    await escribirJSON(clave, d).catch((e) => console.error(`[news_405] no se pudo guardar ${clave}`, e));
+    return d;
+  };
   if (!forzar) {
-    const g = await leerJSON<Radar>(clave);
-    if (g && Date.now() - Date.parse(g.generado) < 30 * 3.6e6) return g;
+    const g = await leerJSON<Radar>(clave).catch(() => null);
+    const edad = g ? Date.now() - Date.parse(g.generado) : Infinity;
+    if (g && edad < (horas <= 48 ? 20 / 60 : 6) * 3.6e6) return g;
+    if (g && edad < 30 * 3.6e6) {
+      fondo?.(armar().catch((e) => console.error(`[news_405] no se pudo rearmar ${clave}`, e)));
+      return g;
+    }
   }
-  const d = await radar(horas);
-  await escribirJSON(clave, d).catch((e) => console.error(`[news_405] no se pudo guardar ${clave}`, e));
-  return d;
+  return armar();
 }
 
 // Historial: cada día se guarda lo curado (recorte y ampliada), para que la semana y el mes no dependan
