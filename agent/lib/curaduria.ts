@@ -101,6 +101,15 @@ const MUESTRA = /\b(exhibition|exhibit|retrospective|survey show|biennale|bienni
 // objkt (mercado de NFT): tampoco.
 const VETADOS = /\b(banksy|objkt(com)?)\b/i;
 
+// Notas puntuales que el equipo ya rechazó (o que la redacción no pudo verificar): no vuelven ni al
+// recorte, ni a la ampliada, ni al recorte de cada lector.
+const DESCARTES: RegExp[] = [
+  /\bvevo\b.*\bshut/i, // el cierre de Vevo
+  /\bnigeria\b.*\bdesign system/i, // el sistema de diseño del gobierno de Nigeria
+  /\bleckey\b.*\b(represent|biennale)/i, // quién representa al Reino Unido en Venecia
+  /\brenault\b.*\blogo\b/i, // no hay anuncio de logo nuevo en diciembre de 2026; el de Landor es de 2021
+];
+
 // Los actores grandes del oficio: lo que hacen mueve a toda la industria del diseño, el arte y la tecnología.
 const GRANDES = /\b(Canva|Figma|Adobe|Apple|Google|OpenAI|Anthropic|Microsoft|Meta|Nvidia|Autodesk|Blender|ComfyUI|Midjourney|Runway|Framer|Webflow|Vercel|GitHub|Pantone|Spotify|Netflix|Samsung|Sony|Nintendo|Amazon|TikTok|YouTube|Instagram|Shopify|Unity|Epic Games|Christie'?s|Sotheby'?s|Art Basel|Pritzker|LVMH|Prada|IKEA|Pentagram|Wolff Olins|Landor)\b/;
 
@@ -220,6 +229,7 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   }
   // Vetados por el equipo. Banksy: no nos interesa su obra, no entra al diario.
   if (VETADOS.test(contexto)) { p -= 99; razones.push("− vetado por el equipo"); }
+  if (DESCARTES.some((re) => re.test(t))) { p -= 99; razones.push("− descartada por el equipo"); }
 
   // 3. ¿es de ahora y está confirmado?
   if (it.primaria) { p += 1; razones.push("fuente oficial"); }

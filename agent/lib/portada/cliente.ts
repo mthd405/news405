@@ -85,32 +85,27 @@ export const CLIENTE = String.raw`
 
 
   // ----------------------------------------------------------------------
-  // Para vos: de 2 a 4 temas y, si querés, regiones o países. Se guarda en este navegador.
+  // Para vos: de 2 a 4 intereses y, si querés, regiones o países. Se guarda en este navegador.
+  // Ocho intereses amplios que no se pisan entre sí; cada uno dice qué incluye.
   // Los temas salen de lo que la curaduría ya marcó en cada nota ("toca al oficio: …") y del título.
   // ----------------------------------------------------------------------
   var CATS = [
-    { id: "branding", es: "Branding y gráfico", en: "Branding & graphic design",
-      re: /\b(brand(ing|s)?|rebrand\w*|logos?|logotype|visual identity|identity|typefaces?|typograph\w*|fonts?|type foundry|graphic design|posters?|illustrat\w+|packaging|pantone|colou?r of the year|tipograf\w+|identidad visual|logo)\b/i },
-    { id: "producto", es: "Producto e interfaces", en: "Product & UI",
-      re: /\b(ux|ui|interfaces?|design systems?|product design|redesign\w*|app store|figma|framer|prototyp\w+|hardware|devices?|earbuds?|headphones?|gadgets?|industrial design|smartwatch\w*|interfaz|sistema de diseño|diseño de producto|auriculares|rediseñ\w+)\b/i },
-    { id: "direccion", es: "Dirección de arte y motion", en: "Art direction & motion", razon: "dirección de arte",
-      re: /\b(art direct\w+|creative direct\w+|ad campaigns?|campaigns?|commercials?|music videos?|title sequences?|motion design|motion graphics|animation|cgi|vfx|lookbook|key visual|videoclips?|campaña|dirección de arte)\b/i },
-    { id: "arquitectura", es: "Arquitectura y ciudad", en: "Architecture & cities", razon: "arquitectura y ciudad",
-      re: /\b(architect\w*|urban\w*|pavilions?|housing|skyscrapers?|masterplan|arquitect\w+|urbanismo)\b/i },
-    { id: "ia", es: "IA y herramientas creativas", en: "AI & creative tools", razon: "IA",
-      re: /\b(ai|a\.i\.|llms?|image models?|language models?|gpt|claude|gemini|grok|nano banana|midjourney|runway|comfyui|ai agents?|chatbots?|ia|inteligencia artificial|agentes? de ia|modelo de imagen)\b/i },
-    { id: "startups", es: "Startups e inversión", en: "Startups & funding", razon: "startups",
-      re: /\b(startups?|raises|raised|funding|series [a-e]|seed round|valuation|valued at|unicorns?|ipo|acquires|acquisition|merger|levantó|ronda|unicornio|valuada|invirtió)\b/i },
-    { id: "dev", es: "Desarrollo y web", en: "Code & the web", razon: "desarrollo",
-      re: /\b(open[- ]source|developers?|apis?|sdks?|frameworks?|javascript|typescript|python|rust|browsers?|github|npm|cms|cli|webassembly|three\.js|webgl|código abierto|biblioteca)\b/i },
-    { id: "arte", es: "Arte: muestras y ferias", en: "Art: shows & fairs", razon: "arte e instituciones", tema: "arte",
-      re: /\b(exhibitions?|retrospective|biennale|biennial|triennial|art fair|art basel|frieze|documenta|museums?|galler(y|ies)|muestra|bienal|feria de arte|museo|galería)\b/i },
-    { id: "moda", es: "Moda", en: "Fashion",
-      re: /\b(fashion|couture|runway|lvmh|kering|chanel|prada|gucci|dior|herm[eè]s|louis vuitton|balenciaga|moda|pasarela)\b/i },
-    { id: "musica", es: "Música, cine y medios", en: "Music, film & media", razon: "industria cultural",
-      re: /\b(music|albums?|songs?|record labels?|concerts?|films?|cinema|movies?|box office|newspapers?|magazines?|música|cine|película|videoclips?)\b/i },
-    { id: "internet", es: "Plataformas e internet", en: "Platforms & the internet", razon: "plataformas",
-      re: /\b(platforms?|social media|creators?|memes?|youtube|tiktok|instagram|twitter|bluesky|substack|spotify|netflix|copyright|privacy|antitrust|plataformas?|redes sociales)\b/i },
+    { id: "identidad", es: "Identidad", en: "Identity", ses: "marcas, tipografía, gráfica", sen: "brands, type, graphics",
+      re: /\b(brand(ing|s)?|rebrand\w*|logos?|logotype|visual identity|identity|typefaces?|typograph\w*|fonts?|type foundry|graphic design|posters?|illustrat\w+|packaging|pantone|colou?r of the year|tipograf\w+|identidad visual|logo|gráfica)\b/i },
+    { id: "producto", es: "Producto", en: "Product", ses: "interfaces, apps, objetos", sen: "interfaces, apps, objects",
+      re: /\b(ux|ui|interfaces?|design systems?|product design|redesign\w*|app store|apps?|figma|framer|prototyp\w+|hardware|devices?|earbuds?|headphones?|gadgets?|industrial design|furniture|objects?|smartwatch\w*|interfaz|sistema de diseño|diseño de producto|auriculares|rediseñ\w+|mobiliario)\b/i },
+    { id: "movimiento", es: "Imagen en movimiento", en: "Moving image", ses: "campañas, motion, videoclips", sen: "campaigns, motion, music videos", razon: ["dirección de arte"], fuentes: ["Motionographer", "Stash"],
+      re: /\b(art direct\w+|creative direct\w+|ad campaigns?|campaigns?|commercials?|music videos?|title sequences?|motion design|motion graphics|animation|animated|cgi|vfx|lookbook|key visual|short films?|videoclips?|campaña|dirección de arte|animación)\b/i },
+    { id: "espacio", es: "Espacio", en: "Space", ses: "arquitectura, interiores, ciudad", sen: "architecture, interiors, cities", razon: ["arquitectura y ciudad"],
+      re: /\b(architect\w*|interiors?|interior design|urban\w*|pavilions?|housing|skyscrapers?|masterplan|buildings?|arquitect\w+|interiorismo|urbanismo)\b/i },
+    { id: "herramientas", es: "Herramientas", en: "Tools", ses: "IA, software, código abierto", sen: "AI, software, open source", razon: ["IA", "desarrollo"],
+      re: /\b(ai|a\.i\.|llms?|image models?|language models?|gpt|claude|gemini|grok|nano banana|midjourney|runway|comfyui|ai agents?|chatbots?|open[- ]source|developers?|apis?|sdks?|frameworks?|plugins?|github|cms|webgl|three\.js|ia|inteligencia artificial|modelo de imagen|código abierto|biblioteca)\b/i },
+    { id: "startups", es: "Startups", en: "Startups", ses: "lanzamientos, rondas, negocios", sen: "launches, rounds, business", razon: ["startups"],
+      re: /\b(startups?|raises|raised|funding|series [a-e]|seed round|valuation|valued at|unicorns?|ipo|acquires|acquisition|merger|layoffs?|restructuring|levantó|ronda|unicornio|valuada|invirtió|despide)\b/i },
+    { id: "arte", es: "Arte", en: "Art", ses: "muestras, ferias, artistas", sen: "shows, fairs, artists", razon: ["arte e instituciones"], tema: "arte",
+      re: /\b(exhibitions?|retrospective|biennale|biennial|triennial|art fair|art basel|frieze|documenta|museums?|galler(y|ies)|artists?|muestra|bienal|feria de arte|museo|galería|artista)\b/i },
+    { id: "cultura", es: "Cultura", en: "Culture", ses: "moda, música, cine, internet", sen: "fashion, music, film, the internet", razon: ["industria cultural", "cultura de internet", "plataformas", "moda y diseño de producto"], tema: "cultura",
+      re: /\b(fashion|couture|runway show|music|albums?|songs?|record labels?|concerts?|films?|cinema|movies?|box office|creators?|memes?|youtube|tiktok|instagram|spotify|netflix|platforms?|social media|moda|música|cine|película|plataformas?|redes sociales)\b/i },
   ];
   var CAT = {};
   CATS.forEach(function (c) { CAT[c.id] = c; });
@@ -130,6 +125,11 @@ export const CLIENTE = String.raw`
 
   var PERFIL = null;
   try { PERFIL = JSON.parse(localStorage.getItem("news405-perfil") || "null"); } catch (e) {}
+  // Intereses de una versión anterior que ya no existen: se descartan, y si quedan menos de dos se vuelve a preguntar.
+  if (PERFIL && PERFIL.cats) {
+    PERFIL.cats = PERFIL.cats.filter(function (c) { return CAT[c]; });
+    if (PERFIL.cats.length < 2) PERFIL = null;
+  }
   function guardarPerfil(p) {
     PERFIL = p;
     try { localStorage.setItem("news405-perfil", JSON.stringify(p)); } catch (e) {}
@@ -146,7 +146,7 @@ export const CLIENTE = String.raw`
     var texto = [n.texto || n.titulo, n.resumen, n.kicker].filter(Boolean).join(" ");
     var raz = (n.razones || []).join(" | ");
     n._cats = CATS.filter(function (c) {
-      return (c.razon && raz.indexOf("toca al oficio: " + c.razon) >= 0) || (c.tema && n.tema === c.tema) || c.re.test(texto);
+      return (c.fuentes && c.fuentes.indexOf(n.fuente) >= 0) || (c.razon && c.razon.some(function (x) { return raz.indexOf("toca al oficio: " + x) >= 0; })) || (c.tema && n.tema === c.tema) || c.re.test(texto);
     }).map(function (c) { return c.id; });
     return n._cats;
   }
@@ -249,12 +249,12 @@ export const CLIENTE = String.raw`
     if (BV.paso === 1) {
       var n = BV.cats.length;
       h += '<p class="bv-paso">' + L("1 de 2", "1 of 2") + "</p>" +
-        '<h2 id="bv-t">' + L("Bienvenido. ¿De qué querés que se hable hoy?", "Welcome. What do you want to hear about today?") + "</h2>" +
-        '<p class="bv-sub">' + L("Elegí de 2 a 4 temas. El recorte se arma con eso, y arriba siempre va lo más importante del día.",
-          "Pick 2 to 4 topics. The cut is built from them, and the day's top stories always go first.") + "</p>" +
-        '<div class="bv-chips" role="group" aria-label="' + L("Temas", "Topics") + '">' + CATS.map(function (c) {
+        '<h2 id="bv-t">' + L("¿Qué te interesa?", "What are you into?") + "</h2>" +
+        '<p class="bv-sub">' + L("Elegí de 2 a 4. La redacción arma tu recorte con eso, y arriba siempre va lo más importante del día.",
+          "Pick 2 to 4. The newsroom builds your cut from them, and the day's top stories always go first.") + "</p>" +
+        '<div class="bv-chips bv-cats" role="group" aria-label="' + L("Intereses", "Interests") + '">' + CATS.map(function (c) {
           var on = BV.cats.indexOf(c.id) >= 0;
-          return '<button type="button" data-cat="' + c.id + '" aria-pressed="' + on + '"' + (!on && n >= 4 ? " disabled" : "") + ">" + esc(L(c.es, c.en)) + "</button>";
+          return '<button type="button" class="bv-cat" data-cat="' + c.id + '" aria-pressed="' + on + '"' + (!on && n >= 4 ? " disabled" : "") + "><b>" + esc(L(c.es, c.en)) + "</b><span>" + esc(L(c.ses, c.sen)) + "</span></button>";
         }).join("") + "</div>" +
         '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" de 4", " of 4") + "</span>" +
         '<button type="button" class="bv-sec" data-bv="omitir">' + L("Ver el recorte general", "See the general cut") + "</button>" +
@@ -274,7 +274,7 @@ export const CLIENTE = String.raw`
           ? '<div class="bv-chips">' + BV.lugares.filter(function (x) { return x.indexOf("p:") === 0; }).map(function (x) {
             return '<button type="button" data-lugar="' + esc(x) + '" aria-pressed="true">' + esc(x.slice(2)) + " &times;</button>";
           }).join("") + "</div>" : "") +
-        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="volver">&larr; ' + L("Temas", "Topics") + "</button>" +
+        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="volver">&larr; ' + L("Intereses", "Interests") + "</button>" +
         '<button type="button" class="bv-sec" data-bv="mundo">' + L("Todo el mundo", "The whole world") + "</button>" +
         '<button type="button" class="bv-ok" data-bv="listo"' + (BV.lugares.length ? "" : " disabled") + ">" + L("Listo", "Done") + "</button></div>";
     }
@@ -433,7 +433,7 @@ export const CLIENTE = String.raw`
       h += '<div class="para-vos"><p>' + L("Tu recorte: ", "Your cut: ") + "<b>" + PERFIL.cats.map(function (c) { return esc(nombreCat(c)); }).join("</b>, <b>") + "</b>" +
         (lugares.length ? L(", con ", ", with ") + "<b>" + lugares.map(esc).join("</b>, <b>") + "</b>" + L(" primero", " first") : "") +
         '. <span class="n">' + mio.length + "</span>" + L(" notas.", " stories.") + "</p>" +
-        '<button type="button" class="ir sec" data-perfil="1">' + L("Cambiar temas", "Change topics") + "</button></div>";
+        '<button type="button" class="ir sec" data-perfil="1">' + L("Cambiar intereses", "Change interests") + "</button></div>";
     }
     var q = function (tema, ver, per, gen) {
       var p = [];
