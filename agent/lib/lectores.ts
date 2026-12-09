@@ -139,6 +139,8 @@ function cuerpoDe(e: Record<string, unknown>): string[] | undefined {
   const parrafos = [...html.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)]
     // El epígrafe de una obra (título, año<br>artista<br>galería) no es texto de la nota.
     .filter((m) => !(/<br\s*\/?>/i.test(m[1]) && !/[.!?…"”]\s*$/.test(limpiar(m[1], 1500))))
+    // Lo que va pegado abajo de una imagen también es un epígrafe.
+    .filter((m) => !/<img\b[^>]*>(\s|<\/?(?!p\b)[a-z][^>]*>)*$/i.test(html.slice(Math.max(0, (m.index ?? 0) - 2000), m.index)))
     .map((m) => limpiar(m[1], 1500))
     .filter((t) => t.length >= 60)
     .slice(0, 12);
@@ -167,17 +169,19 @@ export async function leerFeed(
     const fecha = fechaTxt ? new Date(fechaTxt) : undefined;
     if (fecha && !Number.isNaN(fecha.getTime()) && fecha < opciones.desde) continue;
     const link = texto(e.link) || linkAtom(e.link) || texto(e.guid);
+    const cuerpo = cuerpoDe(e);
     items.push({
       fuente: nombre,
       tema,
       titulo: limpiar(texto(e.title), 200),
       url: link,
       fecha: fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString() : undefined,
-      resumen: bajada(e),
+      // Si el feed trae la nota entera, la bajada es su primer párrafo (no los epígrafes de las fotos).
+      resumen: cuerpo ? limpiar(cuerpo[0], 400) : bajada(e),
       puntaje: opciones.puntaje,
       primaria: opciones.primaria,
       imagen: imagenDe(e),
-      cuerpo: cuerpoDe(e),
+      cuerpo,
     });
     if (items.length >= (opciones.max ?? 15)) break;
   }
