@@ -3,241 +3,185 @@
 // portada mientras no haya ediciones aprobadas por el equipo en el archivo.
 import type { Edicion } from "./schema";
 
+const SAN_FRANCISCO = { ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42 };
+
 export const EDICION_DEL_DIA: Edicion = {
   numero: 5,
   fecha: "2026-12-09",
   principal: [
-    // a) Mark Leckey en el pabellón británico de Venecia 2028
+    // a) Google lanza Nano Banana 3
     {
-      id: "leckey-venecia-2028",
-      kicker: "bienal de venecia · pabellón británico",
+      id: "nano-banana-3",
+      kicker: "google · nano banana 3 · imagen",
       titulo: {
-        es: "Mark Leckey va a representar al Reino Unido en la Bienal de Arte de Venecia 2028",
-        en: "Mark Leckey will represent the UK at the 2028 Venice Art Biennale",
+        es: "Google lanzó Nano Banana 3, un modelo de imagen que separa la foto en capas editables y genera fondos transparentes",
+        en: "Google launched Nano Banana 3, an image model that splits a picture into editable layers and makes transparent backgrounds",
       },
       resumen: {
-        es: "El British Council anunció el 9 de diciembre en el ICA de Londres que Mark Leckey, ganador del Turner Prize 2008, va a hacer el pabellón británico de la 62.ª Bienal de Arte de Venecia, en 2028. Trabaja con video, sonido, performance e instalación, y dijo que la música va a tener un papel central en la muestra.",
-        en: "On December 9, at the ICA in London, the British Council announced that Mark Leckey, winner of the 2008 Turner Prize, will make the British pavilion at the 62nd Venice Art Biennale in 2028. He works with video, sound, performance and installation, and said music will play a central role in the show.",
+        es: "Google presentó el 8 de diciembre Nano Banana 3, su nuevo modelo de imagen. Reconoce cada objeto de la escena para editarlo sin tocar el resto, separa la imagen en capas, hace fondos transparentes y exporta SVG. Llega a Gemini, a la API y también a Adobe y Figma.",
+        en: "On December 8 Google introduced Nano Banana 3, its new image model. It recognizes each object in a scene so it can be edited without touching the rest, splits the image into layers, makes transparent backgrounds and exports SVG. It is coming to Gemini, the API, and also to Adobe and Figma.",
       },
       hechos: [
         {
-          es: "El British Council, que encarga el pabellón británico, anunció el 9 de diciembre que Mark Leckey va a representar al Reino Unido en la 62.ª Bienal de Arte de Venecia, en 2028.",
-          en: "The British Council, which commissions the British pavilion, announced on December 9 that Mark Leckey will represent the UK at the 62nd Venice Art Biennale in 2028.",
+          es: "Nano Banana 3 reconoce los objetos de una imagen y deja elegir y editar cualquiera con un toque, un dibujo o un pedido, sin alterar el resto de la escena. También cambia colores con códigos hex exactos y reemplaza textos sin romper el layout.",
+          en: "Nano Banana 3 recognizes the objects in an image and lets you pick and edit any of them with a tap, a sketch or a prompt, without altering the rest of the scene. It also recolors with exact hex codes and swaps text without breaking the layout.",
           confirman: [0, 1],
         },
         {
-          es: "Leckey trabaja con video, sonido, performance e instalación. Ganó el Turner Prize en 2008 y se hizo conocido con Fiorucci Made Me Hardcore (1999), hecho con material encontrado de la escena de la música dance.",
-          en: "Leckey works with video, sound, performance and installation. He won the Turner Prize in 2008 and became known for Fiorucci Made Me Hardcore (1999), made from found footage of the dance music scene.",
+          es: "Separa una imagen en capas editables y hace fondos transparentes. Según TechCrunch, también recorta sujetos como íconos o stickers y exporta archivos SVG.",
+          en: "It splits an image into editable layers and makes transparent backgrounds. According to TechCrunch, it also cuts subjects out as icons or stickers and exports SVG files.",
+          confirman: [0, 1],
+        },
+        {
+          es: "Mantiene personajes, luz y composición entre una edición y la siguiente, y escala imágenes hasta 8K.",
+          en: "It keeps characters, lighting and layout consistent from one edit to the next, and upscales images up to 8K.",
           confirman: [0],
         },
         {
-          es: "Según The Art Newspaper, Leckey le dijo a The Guardian que la música va a tener un papel central en Venecia: primero piensa el sonido y eso define qué va en el espacio.",
-          en: "According to The Art Newspaper, Leckey told The Guardian that music will play a central role in Venice: he thinks about the sound first, and that decides what goes in the space.",
-          confirman: [1],
+          es: "Está en la app de Gemini, Google AI Studio, Google Flow y la API de Gemini, y según Google empieza a llegar desde el mismo día a Adobe y Figma. Vercel lo sumó a su AI Gateway.",
+          en: "It is in the Gemini app, Google AI Studio, Google Flow and the Gemini API, and according to Google it starts rolling out the same day to Adobe and Figma. Vercel added it to its AI Gateway.",
+          confirman: [0, 2],
         },
         {
-          es: "El Art Fund, que apoya el pabellón, va a financiar una gira de la obra por museos y galerías del Reino Unido después de Venecia.",
-          en: "The Art Fund, which supports the pavilion, will fund a tour of the work to UK museums and galleries after Venice.",
+          es: "Según Google, con los modelos Nano Banana ya se generaron más de 50.000 millones de imágenes. Todas las de Nano Banana 3 llevan la marca de agua SynthID.",
+          en: "According to Google, more than 50 billion images have been generated with the Nano Banana models. Every Nano Banana 3 image carries the SynthID watermark.",
           confirman: [1],
         },
       ],
       contraste: [],
       para_mthd: {
         es: [
-          "Es el pabellón de un artista que trabaja con **imagen en movimiento, sonido y cultura de club**, el mismo terreno que tocan muchos proyectos de dirección de arte y motion. Vale seguir cómo arma la muestra: dice que empieza por el sonido.",
+          "Es el paso de **generar una imagen a editarla como un archivo de diseño**: capas, transparencias, hex exactos y SVG. Que llegue dentro de Figma y Adobe lo mete en el flujo de trabajo del estudio, no en una herramienta aparte.",
         ],
         en: [
-          "It is a pavilion by an artist who works with **moving image, sound and club culture**, the same ground many art direction and motion projects cover. Worth following how he builds the show: he says he starts with the sound.",
+          "It is the move from **generating an image to editing it like a design file**: layers, transparency, exact hex codes and SVG. Coming inside Figma and Adobe puts it in the studio's workflow, not in a separate tool.",
         ],
       },
       fuentes: [
-        { titulo: "Wallpaper*: Mark Leckey will represent the UK at the Venice Art Biennale 2028", url: "https://www.wallpaper.com/art/mark-leckey-will-represent-the-uk-at-the-venice-art-biennale-2028", primaria: false, tipo: "medio" },
-        { titulo: "The Art Newspaper: Mark Leckey to represent Britain at the 2028 Venice Biennale", url: "https://www.theartnewspaper.com/2026/12/09/mark-leckey-to-represent-britain-at-2028-venice-biennale", primaria: false, tipo: "medio" },
+        { titulo: "Google: Nano Banana 3 brings precise creative control to your images", url: "https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3/", primaria: true, tipo: "primaria", interes: "Es la empresa que lo lanza." },
+        { titulo: "TechCrunch: Google's Nano Banana 3 adds layers to take on pro image editing", url: "https://techcrunch.com/2026/12/08/googles-new-image-model-nano-banana-3-brings-non-destructive-editing-chops-with-support-for-layers/", primaria: false, tipo: "medio" },
+        { titulo: "Vercel: Gemini Nano Banana 3 now available on AI Gateway", url: "https://vercel.com/changelog/gemini-nano-banana-3-now-available-on-ai-gateway", primaria: true, tipo: "primaria" },
+        { titulo: "Ars Technica: Google unveils Nano Banana 3 image model supporting transparency and layers", url: "https://arstechnica.com/ai/2026/12/google-unveils-nano-banana-3-image-model-supporting-transparency-and-layers/", primaria: false, tipo: "medio" },
       ],
       sin_verificar: {
-        es: "Dónde nació: Wallpaper* dice Liverpool y The Art Newspaper, Birkenhead. No leímos el comunicado del British Council.",
-        en: "Where he was born: Wallpaper* says Liverpool and The Art Newspaper says Birkenhead. We did not read the British Council statement.",
+        es: "En qué productos y planes de Figma y Adobe aparece: no leímos los anuncios de Figma ni de Adobe. Ars Technica no se pudo leer.",
+        en: "Which Figma and Adobe products and plans get it: we did not read Figma's or Adobe's announcements. Ars Technica could not be read.",
       },
-      origen: "Wallpaper* y The Art Newspaper el mismo día",
+      origen: "El blog de Google, TechCrunch, Ars Technica y el changelog de Vercel el mismo día",
       cruce: false,
-      lugar: { ciudad: "Londres", pais: "Reino Unido", lat: 51.51, lon: -0.13, motivo: "donde se anunció" },
-      otros_lugares: [{ ciudad: "Venecia", pais: "Italia", lat: 45.44, lon: 12.32, motivo: "donde va a estar la muestra" }],
+      lugar: { ciudad: "Mountain View", pais: "EE.UU.", lat: 37.39, lon: -122.08, motivo: "sede de Google" },
+      otros_lugares: [],
     },
 
-    // b) Nigeria lanza su sistema de diseño
+    // b) Nothing lanza Ear (note)
     {
-      id: "nigeria-design-system",
-      kicker: "nigeria · sistema de diseño · gobierno",
+      id: "nothing-ear-note",
+      kicker: "nothing · ear (note) · diseño de producto",
       titulo: {
-        es: "Nigeria puso en línea un sistema de diseño nacional para los sitios de su gobierno",
-        en: "Nigeria put a national design system for its government websites online",
+        es: "Nothing lanzó su primer producto de IA: auriculares de 199 dólares que graban y transcriben reuniones, con un estuche que se inspira en el Walkman",
+        en: "Nothing launched its first AI product: $199 earbuds that record and transcribe meetings, with a case inspired by the Walkman",
       },
       resumen: {
-        es: "El ministro de Comunicaciones, Innovación y Economía Digital de Nigeria, Bosun Tijani, anunció el 7 de diciembre que el Nigerian Design System está en línea. Reúne componentes, patrones y guías para los sitios, portales, apps y formularios del gobierno federal, con kits para WordPress y React.",
-        en: "Nigeria's Minister of Communications, Innovation and Digital Economy, Bosun Tijani, announced on December 7 that the Nigerian Design System is live. It brings together components, patterns and guidance for federal government websites, portals, apps and forms, with WordPress and React kits.",
+        es: "Nothing presentó el 8 de diciembre los Ear (note), auriculares de 199 dólares que graban, transcriben y resumen reuniones con su app nueva, Essential. El estuche de aluminio graba solo, sin el teléfono, y su diseño toma el brutalismo y los botones del Walkman.",
+        en: "On December 8 Nothing introduced the Ear (note), $199 earbuds that record, transcribe and summarize meetings with its new Essential app. The aluminium case records on its own, without the phone, and its design draws on brutalism and the Walkman's buttons.",
       },
       hechos: [
         {
-          es: "Bosun Tijani, ministro de Comunicaciones, Innovación y Economía Digital, anunció el 7 de diciembre que el Nigerian Design System está en línea, para que los sitios del gobierno sean más simples de usar.",
-          en: "Bosun Tijani, Minister of Communications, Innovation and Digital Economy, announced on December 7 that the Nigerian Design System is live, to make government websites simpler to use.",
-          confirman: [0],
+          es: "Ear (note) es el primer producto de IA de Nothing: auriculares de 199 dólares que graban conversaciones y, con la app Essential, las transcriben, las resumen, las traducen y sacan las tareas pendientes.",
+          en: "Ear (note) is Nothing's first AI product: $199 earbuds that record conversations and, with the Essential app, transcribe, summarize and translate them and pull out action items.",
+          confirman: [0, 1],
         },
         {
-          es: "Les da a los ministerios, departamentos y agencias componentes, patrones y guías para sitios, portales, apps y formularios en línea. Tiene kits para WordPress y React.",
-          en: "It gives ministries, departments and agencies components, patterns and guidance for websites, portals, apps and online forms. It has WordPress and React kits.",
-          confirman: [1],
+          es: "El estuche, que Nothing llama Super Mic, funciona como grabadora de mesa sin el teléfono y capta audio hasta a 5 metros. También sirve de micrófono externo para llamadas y video.",
+          en: "The case, which Nothing calls Super Mic, works as a tabletop recorder without the phone and picks up audio from up to 5 meters away. It also works as an external mic for calls and video.",
+          confirman: [0, 1],
         },
         {
-          es: "Las bases cubren color, tipografía, espaciado, íconos y el escudo nacional, y la bienvenida del sitio está en inglés, hausa, yoruba e igbo. La documentación es pública en design.gov.ng.",
-          en: "The foundations cover colour, typography, spacing, icons and the national coat of arms, and the site's welcome is in English, Hausa, Yoruba and Igbo. The documentation is public at design.gov.ng.",
+          es: "Es un diseño nuevo: aluminio mecanizado de cantos rectos que según Nothing remite al brutalismo, y botones de grabar y hablar tomados del Walkman. Deja la carcasa transparente de la marca y solo muestra los auriculares por dos ventanas.",
+          en: "It is a new design: square-edged machined aluminium that Nothing says nods to brutalism, and record and talk buttons taken from the Walkman. It drops the brand's transparent casing and only shows the earbuds through two windows.",
+          confirman: [0, 1],
+        },
+        {
+          es: "La app Essential funciona en iOS, Android y Mac, y las notas se ven en la web. Una luz en el estuche avisa cuando se está grabando.",
+          en: "The Essential app runs on iOS, Android and Mac, and notes are available on the web. A light on the case shows when it is recording.",
           confirman: [1],
         },
       ],
       contraste: [],
       para_mthd: {
         es: [
-          "Es **un país entero adoptando un sistema de diseño público**, como el GOV.UK del Reino Unido. Sirve de referencia para proyectos de gobierno y de servicios públicos: cómo se documentan los componentes y cómo se reparte para WordPress y React.",
+          "Es **una marca que hizo del diseño su diferencial cambiando su propio lenguaje**: deja la transparencia por aluminio y referencias al Walkman. Un caso para mirar cómo se lleva un objeto de IA a una forma que ya existe en vez de inventar un aparato nuevo.",
         ],
         en: [
-          "It is **a whole country adopting a public design system**, like the UK's GOV.UK. It is a reference for government and public service projects: how the components are documented and how it ships for WordPress and React.",
+          "It is **a brand that made design its edge changing its own language**: it trades transparency for aluminium and Walkman references. A case to study in fitting an AI object into an existing form instead of inventing a new gadget.",
         ],
       },
       fuentes: [
-        { titulo: "Bosun Tijani en X: The Nigerian Design System is live", url: "https://x.com/bosuntijani/status/2130003742132994431", primaria: true, tipo: "redes", interes: "Es el ministro que lo anuncia." },
-        { titulo: "Nigerian Design System", url: "https://design.gov.ng", primaria: true, tipo: "primaria" },
+        { titulo: "Dezeen: Brutalism and the Walkman inform design of Nothing's first AI product", url: "https://www.dezeen.com/2026/12/09/nothing-ai-ear-note-earbuds-brutalism-walkman/", primaria: false, tipo: "medio" },
+        { titulo: "TechCrunch: Nothing's $199 notetaking earbuds are the company's first bet at AI productivity", url: "https://techcrunch.com/2026/12/08/nothings-199-notetaking-earbuds-are-the-companys-first-bet-at-ai-productivity/", primaria: false, tipo: "medio" },
       ],
       sin_verificar: {
-        es: "Quién lo diseñó y desde cuándo es obligatorio para los sitios del gobierno: no lo encontramos.",
-        en: "Who designed it and when it becomes mandatory for government sites: we did not find it.",
+        es: "Fecha de venta y países: no la leímos en las notas.",
+        en: "Release date and countries: we did not find them in the reports.",
       },
-      origen: "La red del estudio en X",
+      origen: "Dezeen y TechCrunch",
       cruce: false,
-      lugar: { ciudad: "Abuya", pais: "Nigeria", lat: 9.08, lon: 7.4, motivo: "sede del gobierno federal" },
+      lugar: { ciudad: "Londres", pais: "Reino Unido", lat: 51.51, lon: -0.13, motivo: "sede de Nothing" },
       otros_lugares: [],
     },
 
-    // c) Anthropic prohíbe usar Claude para romper cifrado
+    // c) Spotify reestructura
     {
-      id: "anthropic-criptografia",
-      kicker: "anthropic · claude · criptografía",
+      id: "spotify-despidos",
+      kicker: "spotify · reestructuración",
       titulo: {
-        es: "Anthropic prohibió usar Claude para buscar formas nuevas de romper el cifrado que protege internet",
-        en: "Anthropic banned using Claude to find new ways to break the encryption that protects the internet",
+        es: "Spotify despide a 400 personas, cerca del 5% de su plantilla, y concentra sus equipos en seis ciudades",
+        en: "Spotify lays off 400 people, about 5% of its staff, and concentrates its teams in six cities",
       },
       resumen: {
-        es: "Desde el 8 de diciembre, la política de uso de Anthropic prohíbe usar Claude para desarrollar métodos nuevos o mejores para romper la criptografía de uso común. Llega después de que la NSA pidiera pasar ya a la criptografía poscuántica, y vale para todos los clientes.",
-        en: "Since December 8, Anthropic's usage policy bans using Claude to develop new or better methods to break widely used cryptography. It comes after the NSA called for an immediate move to post-quantum cryptography, and it applies to every customer.",
+        es: "Spotify anunció el 9 de diciembre que despide a 400 personas, reorganiza su conducción y cierra su oficina en los Países Bajos. Sus dos CEO dicen que la industria vive su cambio más grande desde la piratería y el paso al celular.",
+        en: "On December 9 Spotify announced it is laying off 400 people, reorganizing its leadership and closing its office in the Netherlands. Its two CEOs say the industry is going through its biggest shift since piracy and the move to mobile.",
       },
       hechos: [
         {
-          es: "Desde el 8 de diciembre, la política de uso de Anthropic prohíbe usar Claude para desarrollar métodos nuevos o mejores para romper la criptografía de uso común, o para resolver los problemas matemáticos en los que se apoya su seguridad.",
-          en: "Since December 8, Anthropic's usage policy bans using Claude to develop new or better methods to break widely used cryptography, or to solve the mathematical problems its security relies on.",
-          confirman: [0, 1],
+          es: "Spotify despide a 400 personas, cerca del 5% de su plantilla, en áreas como Plataforma, Experiencia, Suscripciones y Publicidad. Los cambios en sus operaciones internacionales pueden tocar 250 puestos más el año que viene.",
+          en: "Spotify is laying off 400 people, about 5% of its staff, in areas including Platform, Experience, Subscriptions and Advertising. Changes to its international operations may affect 250 more roles next year.",
+          confirman: [0],
         },
         {
-          es: "Abarca los algoritmos de hoy, sus reemplazos poscuánticos y el diseño de protocolos de comunicación seguros. Se aplica a Claude Opus 5.5, Fable 5.2 y Mythos 5.2, y a todos los clientes, incluso los del programa de verificación para ciberseguridad.",
-          en: "It covers today's algorithms, their post-quantum replacements and the design of secure communication protocols. It applies to Claude Opus 5.5, Fable 5.2 and Mythos 5.2, and to every customer, including those in the cyber verification program.",
-          confirman: [0, 1],
+          es: "Cierra su oficina en los Países Bajos, achica ingeniería en Alemania y concentra equipos en Estocolmo, Londres, San Pablo, Nueva York, Singapur y Los Ángeles. También cambia su política de trabajo remoto.",
+          en: "It is closing its Netherlands office, cutting engineering in Germany and concentrating teams in Stockholm, London, São Paulo, New York, Singapore and Los Angeles. It is also changing its remote work policy.",
+          confirman: [0],
         },
         {
-          es: "No prohíbe aprender o enseñar trabajos publicados, usar o implementar cifrado en una app, diseñar esquemas nuevos ni buscar errores en código criptográfico. Anthropic admite que puede bloquear algo de trabajo permitido y que va a ajustar los filtros.",
-          en: "It does not ban learning or teaching published work, using or implementing encryption in an app, designing new schemes or finding bugs in cryptographic code. Anthropic admits it may block some allowed work and says it will refine the safeguards.",
-          confirman: [0, 1],
-        },
-        {
-          es: "Llega después de que la NSA pidiera pasar ya a la criptografía poscuántica, y de que Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI y Oracle firmaran un apoyo conjunto a esa recomendación.",
-          en: "It follows the NSA's call to move to post-quantum cryptography right away, and a joint statement by Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI and Oracle backing that recommendation.",
-          confirman: [1],
-        },
-        {
-          es: "OpenAI y Anthropic habían dicho que sus modelos sin lanzar encontraron fallas en sistemas criptográficos actuales, y que no son una amenaza inmediata.",
-          en: "OpenAI and Anthropic had said their unreleased models found flaws in current cryptographic systems, and that they are not an immediate threat.",
+          es: "Los dos CEO, Alex Norström y Gustav Söderström, escribieron que la industria vive su cambio más grande desde la piratería y el paso al celular. No nombraron a la IA en el anuncio.",
+          en: "Co-CEOs Alex Norström and Gustav Söderström wrote that the industry is going through its biggest shift since piracy and the move to mobile. They did not mention AI in the announcement.",
           confirman: [0],
         },
       ],
       contraste: [],
       para_mthd: {
         es: [
-          "Para el día a día del estudio no cambia nada: **usar cifrado en un producto sigue permitido**. Es una señal de que las empresas de IA empiezan a cerrar usos enteros, y conviene saber qué pedidos puede rechazar el modelo.",
+          "Spotify se está acomodando para que **la gente lo use desde agentes de IA** y no solo desde su app. Para quien diseña producto, es una señal de hacia dónde se mueve la interfaz de las plataformas grandes.",
         ],
         en: [
-          "Nothing changes in the studio's daily work: **using encryption in a product is still allowed**. It signals that AI companies are starting to close off whole uses, and it helps to know which requests the model may refuse.",
+          "Spotify is positioning itself so **people use it from AI agents**, not only from its app. For product designers, it signals where the big platforms' interface is heading.",
         ],
       },
       fuentes: [
-        { titulo: "The Verge: Anthropic blocks Claude from cybersecurity research that could crack encryption", url: "https://www.theverge.com/ai-artificial-intelligence/1052360/anthropic-claude-cryptography-encryption-research", primaria: false, tipo: "medio" },
-        { titulo: "The Register: Anthropic forbids Claude from being used to conjure hostile math", url: "https://www.theregister.com/ai-and-ml/2026/12/08/anthropic-forbids-claude-from-being-used-to-conjure-hostile-math/5315434", primaria: false, tipo: "medio" },
+        { titulo: "TechCrunch: Spotify lays off 400 people as part of broad restructuring exercise", url: "https://techcrunch.com/2026/12/09/spotify-lays-off-400-people-as-part-of-broad-restructuring-exercise/", primaria: false, tipo: "medio" },
       ],
       sin_verificar: {
-        es: "No encontramos el anuncio en el sitio de Anthropic: los datos salen de The Verge y The Register, que lo citan.",
-        en: "We did not find the announcement on Anthropic's site: the facts come from The Verge and The Register, which quote it.",
+        es: "No leímos el posteo de Spotify: los datos salen de TechCrunch, que lo cita.",
+        en: "We did not read Spotify's post: the facts come from TechCrunch, which quotes it.",
       },
-      origen: "The Verge, The Register y The Block",
+      origen: "TechCrunch",
       cruce: false,
-      lugar: { ciudad: "San Francisco", pais: "EE.UU.", lat: 37.77, lon: -122.42, motivo: "sede de Anthropic" },
+      lugar: { ciudad: "Estocolmo", pais: "Suecia", lat: 59.33, lon: 18.07, motivo: "sede de Spotify" },
       otros_lugares: [],
     },
 
-    // d) Vevo cierra
-    {
-      id: "vevo-cierra",
-      kicker: "vevo · videoclips · música",
-      titulo: {
-        es: "Vevo, la plataforma de videoclips de Universal y Sony, cierra después de 17 años",
-        en: "Vevo, Universal and Sony's music video platform, is shutting down after 17 years",
-      },
-      resumen: {
-        es: "Vevo anunció el 8 de diciembre que deja de operar en el primer trimestre de 2027; Pitchfork da como fecha el 30 de marzo. Los videoclips siguen en los canales oficiales de cada artista en YouTube.",
-        en: "Vevo announced on December 8 that it will stop operating in the first quarter of 2027; Pitchfork gives March 30 as the date. The music videos stay on each artist's official YouTube channel.",
-      },
-      hechos: [
-        {
-          es: "Vevo anunció el 8 de diciembre que cierra: la transición de ventas y de video se hace por etapas durante el primer trimestre de 2027. Pitchfork da como fecha de cierre el 30 de marzo.",
-          en: "Vevo announced on December 8 that it is shutting down: sales and video operations move in phases through the first quarter of 2027. Pitchfork gives March 30 as the closing date.",
-          confirman: [0, 1],
-        },
-        {
-          es: "Los videoclips de los artistas siguen disponibles en sus canales oficiales de YouTube, y Sony Music y Universal Music Group van a acompañar la transición.",
-          en: "Artists' music videos remain available on their official YouTube channels, and Sony Music and Universal Music Group will support the transition.",
-          confirman: [0, 1],
-        },
-        {
-          es: "Universal Music Group y Sony Music fundaron Vevo en 2009 para distribuir los videoclips de las discográficas grandes. TechCrunch suma a Google entre los socios.",
-          en: "Universal Music Group and Sony Music founded Vevo in 2009 to distribute the major labels' music videos. TechCrunch adds Google as a partner.",
-          confirman: [0, 1],
-        },
-      ],
-      contraste: [
-        {
-          es: "Pitchfork dice que Vevo la fundaron Universal y Sony; TechCrunch la describe como una empresa conjunta de Universal, Sony y Google.",
-          en: "Pitchfork says Vevo was founded by Universal and Sony; TechCrunch describes it as a joint venture of Universal, Sony and Google.",
-        },
-      ],
-      para_mthd: {
-        es: [
-          "Se cierra el canal que durante 17 años fue **la vidriera del videoclip de las discográficas grandes**. Los videos quedan en YouTube, en los canales de cada artista: ahí se juega ahora la dirección de arte de la música.",
-        ],
-        en: [
-          "The channel that for 17 years was **the major labels' music video showcase** is closing. The videos stay on YouTube, on each artist's channel: that is now where music art direction plays out.",
-        ],
-      },
-      fuentes: [
-        { titulo: "Pitchfork: Vevo Is Shutting Down After 17 Years", url: "https://pitchfork.com/story/vevo-is-shutting-down-after-17-years/", primaria: false, tipo: "medio" },
-        { titulo: "TechCrunch: Vevo is shutting down in 2027", url: "https://techcrunch.com/2026/12/08/vevo-is-shutting-down-in-2027/", primaria: false, tipo: "medio" },
-      ],
-      sin_verificar: {
-        es: "Cuántas personas trabajan en Vevo y qué pasa con ellas: el comunicado no lo dice.",
-        en: "How many people work at Vevo and what happens to them: the statement does not say.",
-      },
-      origen: "Pitchfork y TechCrunch el mismo día",
-      cruce: false,
-      lugar: { ciudad: "Nueva York", pais: "EE.UU.", lat: 40.71, lon: -74.01, motivo: "sede de Vevo" },
-      otros_lugares: [],
-    },
-  ],
-
-  breves: [
-    // Mottu: unicornio brasileño con Uber
+    // d) Mottu, unicornio brasileño con Uber
     {
       id: "mottu-uber",
       kicker: "mottu · uber · startups",
@@ -245,49 +189,99 @@ export const EDICION_DEL_DIA: Edicion = {
         es: "Uber invirtió en Mottu, la startup brasileña de alquiler de motos, que pasa a valer 1.200 millones de dólares",
         en: "Uber invested in Mottu, the Brazilian motorcycle rental startup, which is now valued at $1.2 billion",
       },
-      hechos: [
-        {
-          es: "Mottu levantó 125 millones de dólares en una ronda que encabezó Uber, con Baillie Gifford y Valor Capital Group. Queda valuada en 1.200 millones, más del doble que en 2023, y es el unicornio más nuevo de Brasil.",
-          en: "Mottu raised $125 million in a round led by Uber, with Baillie Gifford and Valor Capital Group. It is now valued at $1.2 billion, more than double its 2023 valuation, and is Brazil's newest unicorn.",
-          confirman: [0],
-        },
-        {
-          es: "Uber firmó además un acuerdo para que sus conductores y repartidores en Brasil y México alquilen alguna de las unas 250.000 motos de Mottu. La empresa la fundó Rubens Zanelatto en 2020, en San Pablo, con 50 motos.",
-          en: "Uber also signed a deal so its drivers and couriers in Brazil and Mexico can rent from Mottu's fleet of about 250,000 motorcycles. Rubens Zanelatto founded the company in 2020 in São Paulo with 50 motorcycles.",
-          confirman: [0],
-        },
-      ],
-      fuentes: [
-        { titulo: "TechCrunch: Uber backs Brazil's newest unicorn Mottu in $125M deal", url: "https://techcrunch.com/2026/12/08/uber-backs-brazils-newest-unicorn-mottu-in-125m-deal/", primaria: false, tipo: "medio" },
-      ],
-      origen: "TechCrunch",
-      lugar: { ciudad: "San Pablo", pais: "Brasil", lat: -23.55, lon: -46.63, motivo: "sede de Mottu" },
-    },
-    // Spotify despide a 400 personas
-    {
-      id: "spotify-despidos",
-      kicker: "spotify · reestructuración",
-      titulo: {
-        es: "Spotify despide a 400 personas, cerca del 5% de su plantilla, y reorganiza su conducción",
-        en: "Spotify lays off 400 people, about 5% of its staff, and reorganizes its leadership",
+      resumen: {
+        es: "Mottu levantó 125 millones de dólares en una ronda que encabezó Uber y se convirtió en el unicornio más nuevo de Brasil. Uber firmó además un acuerdo para que sus conductores y repartidores de Brasil y México alquilen sus motos.",
+        en: "Mottu raised $125 million in a round led by Uber and became Brazil's newest unicorn. Uber also signed a deal so its drivers and couriers in Brazil and Mexico can rent its motorcycles.",
       },
       hechos: [
         {
-          es: "Spotify anunció el 9 de diciembre que despide a 400 personas, cerca del 5% de su plantilla, en áreas como Plataforma, Experiencia, Suscripciones y Publicidad. Los cambios en sus operaciones internacionales pueden tocar 250 puestos más el año que viene.",
-          en: "Spotify announced on December 9 that it is laying off 400 people, about 5% of its staff, in areas including Platform, Experience, Subscriptions and Advertising. Changes to its international operations may affect 250 more roles next year.",
+          es: "Mottu levantó 125 millones de dólares en una ronda que encabezó Uber, con Baillie Gifford y Valor Capital Group. Queda valuada en 1.200 millones, más del doble que en 2023.",
+          en: "Mottu raised $125 million in a round led by Uber, with Baillie Gifford and Valor Capital Group. It is now valued at $1.2 billion, more than double its 2023 valuation.",
           confirman: [0],
         },
         {
-          es: "Cierra su oficina en los Países Bajos, achica ingeniería en Alemania y concentra equipos en Estocolmo, Londres, San Pablo, Nueva York, Singapur y Los Ángeles.",
-          en: "It is closing its office in the Netherlands, cutting engineering in Germany and concentrating teams in Stockholm, London, São Paulo, New York, Singapore and Los Angeles.",
+          es: "Uber firmó un acuerdo para que sus conductores y repartidores de Brasil y México alquilen alguna de las unas 250.000 motos de Mottu, sin pagar el vehículo por adelantado. Para mototaxis, el acuerdo es exclusivo.",
+          en: "Uber signed a deal so its drivers and couriers in Brazil and Mexico can rent from Mottu's roughly 250,000 motorcycles without paying for the vehicle up front. For motorcycle taxis, the deal is exclusive.",
+          confirman: [0],
+        },
+        {
+          es: "Rubens Zanelatto fundó Mottu en 2020, en San Pablo, con 50 motos en un garaje. La empresa dice que estudia otros países además de Brasil y México.",
+          en: "Rubens Zanelatto founded Mottu in 2020 in São Paulo with 50 motorcycles in a garage. The company says it is studying other countries beyond Brazil and Mexico.",
+          confirman: [0],
+        },
+      ],
+      contraste: [],
+      para_mthd: {
+        es: [
+          "Es **un unicornio de la región que crece sobre una plataforma global** en vez de competirle. Uber prefiere asociarse con operadores locales antes que armar su propia flota.",
+        ],
+        en: [
+          "It is **a regional unicorn growing on top of a global platform** instead of competing with it. Uber prefers partnering with local operators to building its own fleet.",
+        ],
+      },
+      fuentes: [
+        { titulo: "TechCrunch: Uber backs Brazil's newest unicorn Mottu in $125M deal", url: "https://techcrunch.com/2026/12/08/uber-backs-brazils-newest-unicorn-mottu-in-125m-deal/", primaria: false, tipo: "medio" },
+      ],
+      sin_verificar: {
+        es: "Cuánto dura la exclusividad con Uber y qué países siguen: Mottu no lo dijo.",
+        en: "How long the Uber exclusivity lasts and which countries are next: Mottu did not say.",
+      },
+      origen: "TechCrunch",
+      cruce: false,
+      lugar: { ciudad: "San Pablo", pais: "Brasil", lat: -23.55, lon: -46.63, motivo: "sede de Mottu" },
+      otros_lugares: [{ ciudad: "Ciudad de México", pais: "México", lat: 19.43, lon: -99.13, motivo: "el otro mercado del acuerdo" }],
+    },
+  ],
+
+  breves: [
+    // v0 CMS
+    {
+      id: "v0-cms",
+      kicker: "vercel · v0 · cms",
+      titulo: {
+        es: "v0, la herramienta de Vercel para hacer sitios con IA, sumó un CMS en beta que guarda el contenido como Markdown en el repo",
+        en: "v0, Vercel's AI site builder, added a CMS in beta that saves content as Markdown in the repo",
+      },
+      hechos: [
+        {
+          es: "Desde el 8 de diciembre, v0 tiene un CMS en beta: una pestaña al lado de la vista previa para editar posteos, productos y artículos sin código. El contenido se guarda como Markdown en el repositorio y se commitea en cada guardado.",
+          en: "Since December 8, v0 has a CMS in beta: a tab next to the preview to edit posts, products and articles without code. Content is saved as Markdown in the repository and committed on every save.",
           confirman: [0],
         },
       ],
       fuentes: [
-        { titulo: "TechCrunch: Spotify lays off 400 people as part of broad restructuring exercise", url: "https://techcrunch.com/2026/12/09/spotify-lays-off-400-people-as-part-of-broad-restructuring-exercise/", primaria: false, tipo: "medio" },
+        { titulo: "v0 en X: v0 CMS is now in beta", url: "https://x.com/v0/status/2130276389123428529", primaria: true, tipo: "redes", interes: "Es la cuenta oficial de v0." },
+        { titulo: "v0: documentación del CMS", url: "https://v0.app/docs/cms", primaria: true, tipo: "primaria" },
       ],
-      origen: "TechCrunch",
-      lugar: { ciudad: "Estocolmo", pais: "Suecia", lat: 59.33, lon: 18.07, motivo: "sede de Spotify" },
+      origen: "La cuenta de v0 en X",
+      lugar: { ...SAN_FRANCISCO, motivo: "sede de Vercel" },
+    },
+    // Anthropic y la criptografía
+    {
+      id: "anthropic-criptografia",
+      kicker: "anthropic · claude · criptografía",
+      titulo: {
+        es: "Anthropic prohibió usar Claude para buscar formas nuevas de romper el cifrado que protege internet",
+        en: "Anthropic banned using Claude to find new ways to break the encryption that protects the internet",
+      },
+      hechos: [
+        {
+          es: "Desde el 8 de diciembre, la política de uso de Anthropic prohíbe usar Claude para desarrollar métodos nuevos o mejores para romper la criptografía de uso común. Vale para todos los clientes, incluso los del programa de verificación para ciberseguridad.",
+          en: "Since December 8, Anthropic's usage policy bans using Claude to develop new or better methods to break widely used cryptography. It applies to every customer, including those in the cyber verification program.",
+          confirman: [0, 1],
+        },
+        {
+          es: "Sigue permitido usar o implementar cifrado en una app, enseñar trabajos publicados y buscar errores en código criptográfico. Llega después de que la NSA pidiera pasar ya a la criptografía poscuántica.",
+          en: "Using or implementing encryption in an app, teaching published work and finding bugs in cryptographic code are still allowed. It follows the NSA's call to move to post-quantum cryptography right away.",
+          confirman: [0, 1],
+        },
+      ],
+      fuentes: [
+        { titulo: "The Verge: Anthropic blocks Claude from cybersecurity research that could crack encryption", url: "https://www.theverge.com/ai-artificial-intelligence/1052360/anthropic-claude-cryptography-encryption-research", primaria: false, tipo: "medio" },
+        { titulo: "The Register: Anthropic forbids Claude from being used to conjure hostile math", url: "https://www.theregister.com/ai-and-ml/2026/12/08/anthropic-forbids-claude-from-being-used-to-conjure-hostile-math/5315434", primaria: false, tipo: "medio" },
+      ],
+      origen: "The Verge y The Register",
+      lugar: { ...SAN_FRANCISCO, motivo: "sede de Anthropic" },
     },
   ],
 
@@ -297,19 +291,17 @@ export const EDICION_DEL_DIA: Edicion = {
     es: [
       "La armó Claude, el agente que hace la redacción, el 9 de diciembre de 2026: eligió las notas del radar con el criterio del diario y verificó cada dato en sus fuentes.",
       "No entró el logo nuevo de Renault que circuló en X: no encontramos un anuncio de Renault ni de Landor de diciembre de 2026, y el logo que Landor hizo para Renault es de 2021.",
-      "No entraron el video de la ceremonia del Pritzker, porque la ceremonia fue en mayo, ni el rumor de un robot de Apple para el hogar.",
     ],
     en: [
       "Put together by Claude, the agent that runs the newsroom, on December 9, 2026: it picked the stories from the radar with the paper's criteria and checked every fact against its sources.",
       "Renault's new logo, which circulated on X, did not make it: we found no December 2026 announcement from Renault or Landor, and the logo Landor made for Renault dates from 2021.",
-      "The Pritzker ceremony video did not make it, because the ceremony was in May, and neither did the rumour of an Apple home robot.",
     ],
   },
 
   pendientes: [
-    "Comunicado del British Council sobre Leckey: lugar de nacimiento y curaduría del pabellón.",
+    "En qué productos y planes de Figma y Adobe aparece Nano Banana 3.",
+    "Fecha de venta y países de los Nothing Ear (note).",
+    "El posteo de Spotify sobre los despidos, en su propio sitio.",
     "Anuncio de Anthropic sobre la política de criptografía, en su propio sitio.",
-    "Quién diseñó el Nigerian Design System y desde cuándo es obligatorio.",
-    "Cuántas personas trabajan en Vevo y qué pasa con ellas.",
   ],
 };
