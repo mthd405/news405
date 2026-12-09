@@ -22,15 +22,6 @@ createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await mercados()));
     } else if (url.pathname === "/eve/v1/diario/radar.json") {
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await radar([168, 720].includes(Number(url.searchParams.get("horas"))) ? Number(url.searchParams.get("horas")) : 48)));
-    } else if (url.pathname === "/eve/v1/diario/intereses" && req.method === "POST") {
-      // La única ruta que usa el modelo (uno chico, una llamada por lector). Credenciales de .env.local.
-      try { process.loadEnvFile(".env.local"); } catch { /* sin credenciales: la página cae a la lista */ }
-      const { leerIntereses, MAX_TEXTO } = await import("../agent/lib/intereses");
-      let cuerpo = "";
-      for await (const c of req) cuerpo += c;
-      const texto = String((JSON.parse(cuerpo || "{}") as { texto?: string }).texto ?? "").trim().slice(0, MAX_TEXTO);
-      const l = texto.length >= 8 ? await leerIntereses(texto) : null;
-      res.writeHead(l ? 200 : 400, { "content-type": "application/json" }).end(JSON.stringify(l ?? { error: "corto" }));
     } else if (url.pathname.startsWith("/eve/v1/diario/e/")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(renderEdicion(EDICION_DEL_DIA, [0, 1, 2, 3, 4, 5]));
     } else {

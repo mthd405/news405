@@ -8,8 +8,7 @@
 import { LOGO } from "../plantilla";
 import type { Edicion, Lugar } from "../schema";
 import { CRITERIO } from "../curaduria";
-import { FINOS, GRUPOS, REGIONES, MAX_TEXTO, NOMBRES, HAY_MODELO } from "../intereses";
-import { CIUDADES } from "../lugares";
+import { FINOS, REGIONES } from "../intereses";
 import { CLIENTE } from "./cliente";
 import { ESTILOS } from "./estilos";
 import { GLOBO } from "./globo";
@@ -112,8 +111,7 @@ const sol = (clase: string) => LOGO.replace(/<svg[^>]*>/, `<svg class="${clase}"
 
 export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boolean }): string {
   // Los datos van como JSON dentro de la página; `<` escapado para que nada cierre el <script>.
-  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO, intereses: { finos: FINOS, grupos: GRUPOS, regiones: REGIONES, maxTexto: MAX_TEXTO, nombres: NOMBRES, modelo: HAY_MODELO(),
-    ciudades: Object.fromEntries(Object.values(CIUDADES).map((c) => [c.ciudad, c.pais])) } }).replace(/</g, "\\u003c");
+  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO, intereses: { finos: FINOS, regiones: REGIONES } }).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="es" data-lang="es">
 <head>

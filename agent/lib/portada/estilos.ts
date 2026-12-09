@@ -165,7 +165,6 @@ body.con-dialogo{overflow:hidden}
 .bv-ej[aria-pressed="true"] span{color:var(--rojo)}
 @media (max-width:900px){.bv-ejemplos{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){.bv-ejemplos{grid-template-columns:1fr}}
-.para-vos .cita{font-size:19px;line-height:1.35;letter-spacing:-.01em;color:var(--texto);max-width:60ch}
 .para-vos .pistas{margin-top:6px;font-size:13.5px;color:var(--dim)}
 .bv-grupo{margin-top:22px}
 .bv-grupo>p,.bv-palabras>p{font-family:var(--mono);font-size:11.5px;color:var(--mute)}

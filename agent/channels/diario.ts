@@ -9,7 +9,7 @@
 //   /eve/v1/diario/borrador/:n?k=PREVIEW_TOKEN   vista previa de un borrador antes de aprobarlo
 // No recibe mensajes: la conversación con el agente pasa por Telegram.
 
-import { defineChannel, GET, POST } from "eve/channels";
+import { defineChannel, GET } from "eve/channels";
 
 const html = (cuerpo: string, status = 200) =>
   new Response(cuerpo, {
@@ -86,26 +86,6 @@ export default defineChannel({
       return servirEdicion(nums.at(-1) ?? 4);
     }),
 
-    // Lo único que escribe un lector: un texto corto sobre qué hace. No se guarda en el servidor; la
-    // respuesta (intereses, palabras, lugares) queda en su navegador. Tope de llamadas por día.
-    POST("/eve/v1/diario/intereses", async (req) => {
-      const { leerIntereses, MAX_TEXTO } = await import("../lib/intereses");
-      const json = (cuerpo: unknown, status = 200) =>
-        new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-      let texto = "";
-      try {
-        const b = (await req.json()) as { texto?: unknown };
-        texto = typeof b.texto === "string" ? b.texto.trim().slice(0, MAX_TEXTO) : "";
-      } catch { /* cuerpo inválido */ }
-      if (texto.length < 8) return json({ error: "corto" }, 400);
-      try {
-        const l = await leerIntereses(texto);
-        return l ? json(l) : json({ error: "tope" }, 429);
-      } catch (e) {
-        console.error("intereses:", e instanceof Error ? e.message : e);
-        return json({ error: "modelo" }, 502);
-      }
-    }),
     GET("/eve/v1/diario/radar.json", async (req) => {
       const { radar, radarGuardado } = await import("../lib/radar");
       // Tres ventanas: hoy (48 h, por defecto), la semana (?horas=168) y el mes (?horas=720).
