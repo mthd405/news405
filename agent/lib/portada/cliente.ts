@@ -85,43 +85,42 @@ export const CLIENTE = String.raw`
 
 
   // ----------------------------------------------------------------------
-  // Para vos: cada lector arma su recorte. Se guarda en su navegador. Dos versiones:
-  //   v1 (la de siempre): de 2 a 4 entre ocho disciplinas amplias, después región.
-  //   v2 (?v=2): el lector cuenta con sus palabras qué hace, la redacción lo lee y propone de 2 a 5
-  //   entre veintiún intereses finos, más palabras clave y lugares; el lector corrige y sigue.
-  // Los intereses vienen de agent/lib/intereses.ts (los usa también el servidor).
+  // Para vos. Tres versiones, según ?v= (se guarda en el navegador de cada lector):
+  //   v=0 (o sin v): la curaduría de la redacción, sin preguntar nada.
+  //   v=1: elegís con ejemplos. Te mostramos titulares reales y tocás los que te hubiera gustado leer.
+  //   v=2: lo contás con tus palabras y entrás directo a tu recorte.
+  // En las dos últimas no se ve ninguna categoría: por dentro, los intereses finos de
+  // agent/lib/intereses.ts traducen lo que elegiste o contaste, y cada nota dice qué la trajo
+  // ("Como «…»" o "Porque dijiste «…»").
   // ----------------------------------------------------------------------
   var IN = D.intereses;
-  [IN.amplios, IN.finos].forEach(function (l) { l.forEach(function (c) { c.rx = new RegExp(c.re, "i"); }); });
+  IN.finos.forEach(function (c) { c.rx = new RegExp(c.re, "i"); });
+  var FINO = {};
+  IN.finos.forEach(function (c) { FINO[c.id] = c; });
   var REGIONES = IN.regiones;
   var PAISES = [];
   REGIONES.forEach(function (g) { PAISES = PAISES.concat(g.paises); });
-  PAISES.sort(function (a, b) { return a.localeCompare(b, "es"); });
-  var MAX = { 1: 4, 2: 5 };
-  function listaDe(v) { return v === 2 ? IN.finos : IN.amplios; }
-  function buscar(v, id) { return listaDe(v).filter(function (c) { return c.id === id; })[0]; }
-  var V_URL = new URLSearchParams(location.search).get("v") === "2" ? 2 : 0;
+  var VQ = new URLSearchParams(location.search).get("v");
+  var VERSION = VQ === "1" ? 1 : VQ === "2" ? 2 : 0;
+  var MAX_CATS = 6;
 
   var PERFIL = null;
   try { PERFIL = JSON.parse(localStorage.getItem("news405-perfil") || "null"); } catch (e) {}
-  // Intereses que ya no existen (de una versión anterior) se descartan; si quedan menos de dos, se vuelve a preguntar.
-  if (PERFIL && PERFIL.cats) {
-    PERFIL.v = PERFIL.v === 2 ? 2 : 1;
-    PERFIL.cats = PERFIL.cats.filter(function (c) { return buscar(PERFIL.v, c); });
-    if (PERFIL.cats.length < 2) PERFIL = null;
-  }
+  // Perfiles de pruebas anteriores (con categorías que ya no existen): se descartan.
+  if (PERFIL && !(PERFIL.v === 1 || PERFIL.v === 2) || PERFIL && PERFIL.cats && PERFIL.cats.some(function (c) { return !FINO[c]; })) PERFIL = null;
   function guardarPerfil(p) {
     PERFIL = p;
     try { localStorage.setItem("news405-perfil", JSON.stringify(p)); } catch (e) {}
   }
-  function perfilActivo() { return !!(PERFIL && PERFIL.cats && PERFIL.cats.length >= 2); }
-  function nombreCat(id) { var c = PERFIL && buscar(PERFIL.v, id); return c ? L(c.es, c.en) : id; }
+  // El recorte propio solo existe en la versión con la que lo armaste.
+  function perfilActivo() { return VERSION > 0 && !!(PERFIL && PERFIL.v === VERSION && PERFIL.cats && (PERFIL.cats.length || (PERFIL.palabras || []).length)); }
   function nombreLugar(x) {
     if (x.indexOf("r:") === 0) { var g = REGIONES.filter(function (r) { return r.id === x.slice(2); })[0]; return g ? L(g.es, g.en) : x; }
     return x.slice(2);
   }
   function escRe(s) { return s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"); }
   function textoDe(n) { return [n.texto || n.titulo, n.resumen, n.kicker].filter(Boolean).join(" "); }
+  function corto(t, max) { t = String(t || ""); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; }
 
   function coincide(c, n, texto, raz) {
     return (c.fuentes && c.fuentes.indexOf(n.fuente) >= 0) ||
@@ -129,13 +128,12 @@ export const CLIENTE = String.raw`
       (c.tema && n.tema === c.tema) || c.rx.test(texto);
   }
   function categoriasDe(n) {
-    var k = "_c" + PERFIL.v;
-    if (n[k]) return n[k];
+    if (n._cf) return n._cf;
     var texto = textoDe(n), raz = (n.razones || []).join(" | ");
-    n[k] = listaDe(PERFIL.v).filter(function (c) { return coincide(c, n, texto, raz); }).map(function (c) { return c.id; });
-    return n[k];
+    n._cf = IN.finos.filter(function (c) { return coincide(c, n, texto, raz); }).map(function (c) { return c.id; });
+    return n._cf;
   }
-  // Las palabras que la redacción sacó de lo que contaste (v2): la primera que aparece en la nota, o "".
+  // Las palabras propias (nombres que dijiste): la primera que aparece en la nota, o "".
   var RX_PAL = null, PAL_DE = "";
   function palabraDe(n) {
     var pal = PERFIL && PERFIL.palabras || [];
@@ -147,7 +145,6 @@ export const CLIENTE = String.raw`
     var m = textoDe(n).match(RX_PAL);
     return m ? m[1] : "";
   }
-  // Qué región o país del perfil toca la nota (el primero que coincide), o "".
   function lugarPropio(n) {
     if (!PERFIL || !PERFIL.lugares || !n.lugar || !n.lugar.pais) return "";
     var pais = n.lugar.pais;
@@ -158,24 +155,24 @@ export const CLIENTE = String.raw`
     }
     return "";
   }
-  // En el orden de tu perfil: la etiqueta de cada nota es el primero de tus intereses que toca.
   function catsPropias(n) { var cs = categoriasDe(n); return PERFIL.cats.filter(function (c) { return cs.indexOf(c) >= 0; }); }
   // Para la etiqueta, el interés que aparece en el título le gana al que solo está en el resumen.
   function mejorCat(n) {
     var cs = catsPropias(n), t = n.titulo || "";
-    return cs.filter(function (c) { return buscar(PERFIL.v, c).rx.test(t); })[0] || cs[0];
+    return cs.filter(function (c) { return FINO[c].rx.test(t); })[0] || cs[0];
   }
 
   // El recorte para vos: el mismo tamaño que el general (9 hoy, 14 la semana, 24 el mes), contando las
-  // notas de la redacción que tocan tus intereses, repartido entre ellos por turnos; tu región y tus
-  // palabras suben. Sale solo de lo curado (recorte y ampliada): lo descartado no vuelve por acá.
-  // Arriba, hasta dos noticias grandes del día aunque no sean de lo tuyo.
+  // notas de la redacción que tocan lo tuyo, repartido por turnos entre tus intereses; tus palabras y
+  // tu lugar suben. Sale solo de lo curado (recorte y ampliada). Arriba, hasta dos noticias grandes
+  // del día aunque no sean de lo tuyo.
   var IDEAL = { hoy: 9, semana: 14, mes: 24 };
   function recortePropio(eds) {
-    var edsPropias = eds.filter(function (e) { return catsPropias(e).length || lugarPropio(e); });
+    var toca = function (e) { return catsPropias(e).length || palabraDe(e) || lugarPropio(e); };
+    var edsPropias = eds.filter(toca);
     var ideal = Math.max((IDEAL[PERIODO] || 9) - edsPropias.length, 4), out = [], usadas = {}, cruces = {}, porFuente = {};
     R.notas.forEach(function (n) { n._por = null; });
-    var peso = function (n) { return n.puntaje + (lugarPropio(n) ? 1.5 : 0) + (palabraDe(n) ? 1.5 : 0); };
+    var peso = function (n) { return n.puntaje + (lugarPropio(n) ? 1.5 : 0) + (palabraDe(n) ? 2 : 0) + (PERFIL.fuentes && PERFIL.fuentes.indexOf(n.fuente) >= 0 ? 1 : 0); };
     var libre = function (n) {
       return !usadas[n.id] && !(n.cruce && cruces[n.cruce]) && (porFuente[n.fuente] || 0) < 2 && !(ED.length && enEdicion(n));
     };
@@ -184,62 +181,130 @@ export const CLIENTE = String.raw`
       if (n.cruce) cruces[n.cruce] = 1;
       porFuente[n.fuente] = (porFuente[n.fuente] || 0) + 1;
     };
-    var por = function (n, c) { var p = palabraDe(n); return p ? "w:" + p : "c:" + c; };
     var pool = R.notas.filter(function (n) { return enAmpliada(n) && n.puntaje >= 4.5; }).sort(function (a, b) { return peso(b) - peso(a); });
 
-    // 1. Lo imperdible: lo más fuerte del recorte general.
     pool.filter(function (n) { return n.portada && n.puntaje >= 9; }).slice(0, 2).forEach(function (n) {
-      if (libre(n)) entra(n, catsPropias(n).length ? por(n, mejorCat(n)) : "imperdible");
+      if (libre(n)) entra(n, toca(n) ? motivo(n) : "imperdible");
     });
-    // 2. Tus intereses, por turnos.
     var colas = PERFIL.cats.map(function (c) { return pool.filter(function (n) { return categoriasDe(n).indexOf(c) >= 0; }); });
+    if ((PERFIL.palabras || []).length) colas.unshift(pool.filter(function (n) { return palabraDe(n); }));
     var quedan = true;
     while (out.length < ideal && quedan) {
       quedan = false;
       for (var i = 0; i < colas.length && out.length < ideal; i++) {
         while (colas[i].length && !libre(colas[i][0])) colas[i].shift();
-        if (colas[i].length) { var n = colas[i].shift(); entra(n, por(n, mejorCat(n))); quedan = true; }
+        if (colas[i].length) { var n = colas[i].shift(); entra(n, motivo(n)); quedan = true; }
       }
     }
-    // 3. Tus palabras y tu región: hasta dos notas fuertes cada una aunque sean de otro interés.
-    var faltanP = Math.max(0, 2 - out.filter(function (n) { return palabraDe(n); }).length);
-    pool.filter(function (n) { return n.puntaje >= 5.5 && palabraDe(n) && libre(n); }).slice(0, faltanP).forEach(function (n) { entra(n, "w:" + palabraDe(n)); });
     if (PERFIL.lugares && PERFIL.lugares.length) {
       var faltan = Math.max(0, 2 - out.filter(function (n) { return lugarPropio(n); }).length);
-      pool.filter(function (n) { return n.puntaje >= 5.5 && lugarPropio(n) && libre(n); }).slice(0, faltan).forEach(function (n) { entra(n, lugarPropio(n)); });
+      pool.filter(function (n) { return n.puntaje >= 5.5 && lugarPropio(n) && libre(n); }).slice(0, faltan).forEach(function (n) { entra(n, motivo(n)); });
     }
     out.sort(function (a, b) { return (b._por === "imperdible") - (a._por === "imperdible") || peso(b) - peso(a); });
-    // Las notas de la redacción van arriba si tocan tus intereses o tu región.
-    edsPropias.forEach(function (e) { e._por = catsPropias(e).length ? por(e, mejorCat(e)) : lugarPropio(e); });
+    edsPropias.forEach(function (e) { e._por = motivo(e); });
     return edsPropias.concat(out);
+  }
+  // Qué la trajo, con tus palabras o tu ejemplo: "w:…" (lo que dijiste) o "x:…" (el ejemplo que elegiste).
+  function motivo(n) {
+    var p = palabraDe(n);
+    if (p) return "w:" + p;
+    var c = mejorCat(n), d = PERFIL.dichos || {};
+    if (c && d[c]) return d[c] === n.titulo ? "e:" : (PERFIL.v === 1 ? "x:" : "w:") + d[c];
+    var l = lugarPropio(n);
+    if (l && d[l]) return "w:" + d[l];
+    return l ? "l:" + l : "imperdible";
   }
   function etiquetaPor(n) {
     if (!n._por) return "";
-    var x = n._por;
+    var x = n._por, k = x.slice(0, 2), v = x.slice(2);
     var t = x === "imperdible" ? L("Lo más importante del día", "Top story of the day")
-      : x.indexOf("c:") === 0 ? nombreCat(x.slice(2))
-      : x.indexOf("w:") === 0 ? L("Porque dijiste ", "Because you said ") + "“" + x.slice(2) + "”"
-      : nombreLugar(x);
+      : k === "w:" ? L("Porque dijiste ", "Because you said ") + "«" + v + "»"
+      : k === "x:" ? L("Como ", "Like ") + "«" + corto(v, 38) + "»"
+      : k === "e:" ? L("La elegiste", "You picked it")
+      : nombreLugar(v);
     return '<span class="por">' + esc(t) + "</span>";
+  }
+  // Arriba del recorte propio: lo que contaste o lo que elegiste, y cómo cambiarlo.
+  function cabezaPropia(mio) {
+    var h = '<div class="para-vos"><div>';
+    if (PERFIL.v === 2) {
+      h += '<p class="cita">“' + esc(corto(PERFIL.texto, 220)) + '”</p>' +
+        '<p class="pistas">' + L("Buscamos: ", "We look for: ") + (PERFIL.claves || []).map(function (w) { return "<b>" + esc(w) + "</b>"; }).join(" · ") + "</p>";
+    } else {
+      h += '<p class="pistas">' + L("Tu recorte sale de las notas que elegiste: ", "Your cut comes from the stories you picked: ") +
+        (PERFIL.ejemplos || []).map(function (t) { return "<b>" + esc(corto(t, 46)) + "</b>"; }).join(" · ") + "</p>";
+    }
+    return h + '<p class="pistas">' + L("Hoy, ", "Today, ") + '<span class="n">' + mio.length + "</span>" + L(" notas para vos.", " stories for you.") + "</p></div>" +
+      '<button type="button" class="ir sec" data-perfil="1">' + (PERFIL.v === 2 ? L("Editar lo que conté", "Edit what I wrote") : L("Elegir de nuevo", "Pick again")) + "</button></div>";
   }
 
   // ----------------------------------------------------------------------
-  // La bienvenida.
-  //   v1: "lista" (ocho disciplinas) → "lugar".
-  //   v2: "texto" (contalo) → "lista" (lo que entendió la redacción, veintiún intereses) → "lugar".
+  // Leer lo que contaste (v2), con las reglas del diario. Devuelve intereses, lo que dijiste que trajo
+  // cada uno (dichos), nombres propios, lugares y las claves que se muestran arriba del recorte.
   // ----------------------------------------------------------------------
-  var BV = null; // { v, paso, cats, lugares, palabras, resumen, texto, leyendo, error }
-  function abrirBienvenida() {
-    var v = V_URL || (PERFIL && PERFIL.v) || 1;
-    var mismo = PERFIL && PERFIL.v === v;
-    BV = {
-      v: v, paso: v === 2 ? "texto" : "lista",
-      cats: mismo && PERFIL.cats ? PERFIL.cats.slice() : [],
-      lugares: mismo && PERFIL.lugares ? PERFIL.lugares.slice() : [],
-      palabras: mismo && PERFIL.palabras ? PERFIL.palabras.slice() : [],
-      resumen: mismo ? PERFIL.resumen || null : null,
-      texto: mismo ? PERFIL.texto || "" : "", leyendo: false, error: ""
+  function leerLocal(texto) {
+    var dichos = {}, claves = [];
+    var clave = function (w) { if (claves.map(function (x) { return x.toLowerCase(); }).indexOf(w.toLowerCase()) < 0) claves.push(w); };
+    var pos = IN.finos.map(function (c) { var m = texto.match(c.rx); return { id: c.id, i: m ? m.index : -1, w: m ? m[0] : "" }; })
+      .filter(function (x) { return x.i >= 0; }).sort(function (a, b) { return a.i - b.i; });
+    var cats = pos.slice(0, MAX_CATS).map(function (x) { dichos[x.id] = x.w; return x.id; });
+    var vistos = {}, palabras = [];
+    (texto.match(new RegExp(IN.nombres, "gi")) || []).forEach(function (p) {
+      var k = p.toLowerCase();
+      if (!vistos[k] && palabras.length < 8) { vistos[k] = 1; palabras.push(p); }
+    });
+    // Orden de las claves: como aparecen en el texto.
+    var todas = pos.slice(0, MAX_CATS).map(function (x) { return { i: x.i, w: x.w }; })
+      .concat(palabras.map(function (p) { return { i: texto.toLowerCase().indexOf(p.toLowerCase()), w: p }; }));
+    var sinTilde = function (s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
+    var t = sinTilde(texto), lugares = [];
+    var suma = function (x, w) {
+      if (lugares.indexOf(x) < 0 && lugares.length < 3) { lugares.push(x); dichos[x] = w; todas.push({ i: t.indexOf(sinTilde(w)), w: w }); }
     };
+    Object.keys(IN.ciudades).forEach(function (c) { if (new RegExp("\\b" + escRe(sinTilde(c)) + "\\b").test(t)) suma("p:" + IN.ciudades[c], c); });
+    PAISES.forEach(function (p) { if (new RegExp("\\b" + escRe(sinTilde(p)) + "\\b").test(t)) suma("p:" + p, p); });
+    var reg = [[/\b(latinoamerica|america latina|latam)\b/, "r:latam"], [/\beuropa\b/, "r:europa"], [/\basia\b/, "r:asia"], [/\bafrica\b/, "r:africa"]];
+    reg.forEach(function (x) { var m = t.match(x[0]); if (m) suma(x[1], m[0]); });
+    todas.sort(function (a, b) { return a.i - b.i; }).forEach(function (x) { clave(x.w); });
+    return { cats: cats, dichos: dichos, palabras: palabras, lugares: lugares, claves: claves };
+  }
+
+  // ----------------------------------------------------------------------
+  // Elegir con ejemplos (v1): hasta 12 titulares de lo curado, uno por interés distinto, para que haya
+  // de todo. De los que tocás salen tus intereses y las fuentes que preferís.
+  // ----------------------------------------------------------------------
+  function ejemplos() {
+    if (!R) return null;
+    var cands = ED.map(deEdicion).concat(R.notas.filter(function (n) { return enAmpliada(n) && n.puntaje >= 5; }))
+      .filter(function (n) { return !(ED.length && !n.ed && enEdicion(n)); });
+    var out = [], usados = {};
+    IN.finos.forEach(function (c) {
+      if (out.length >= 12) return;
+      var n = cands.filter(function (x) { return !usados[x.id] && categoriasDe(x).indexOf(c.id) >= 0; })
+        .sort(function (a, b) { return (b.ed ? 99 : b.puntaje) - (a.ed ? 99 : a.puntaje); })[0];
+      if (n) { usados[n.id] = 1; out.push(n); }
+    });
+    return out;
+  }
+  function leerEjemplos(ids) {
+    var elegidos = (BV.ejemplos || []).filter(function (n) { return ids.indexOf(n.id) >= 0; });
+    var cuenta = {}, dichos = {}, fuentes = [];
+    elegidos.forEach(function (n) {
+      categoriasDe(n).forEach(function (c) { cuenta[c] = (cuenta[c] || 0) + 1; if (!dichos[c]) dichos[c] = n.titulo; });
+      if (n.fuente && fuentes.indexOf(n.fuente) < 0) fuentes.push(n.fuente);
+    });
+    var cats = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a]; }).slice(0, MAX_CATS);
+    return { cats: cats, dichos: dichos, fuentes: fuentes, ejemplos: elegidos.map(function (n) { return n.titulo; }) };
+  }
+
+  // ----------------------------------------------------------------------
+  // La ventana: un solo paso en cada versión.
+  // ----------------------------------------------------------------------
+  var BV = null;
+  function abrirBienvenida() {
+    if (!VERSION) return;
+    var mio = PERFIL && PERFIL.v === VERSION ? PERFIL : null;
+    BV = { v: VERSION, texto: mio && mio.texto || "", elegidos: mio && mio.elegidos ? mio.elegidos.slice() : [], ejemplos: null, error: "" };
     var caja = document.getElementById("bienvenida");
     if (!caja) {
       caja = document.createElement("div");
@@ -250,14 +315,11 @@ export const CLIENTE = String.raw`
       caja.setAttribute("aria-labelledby", "bv-t");
       document.body.appendChild(caja);
       caja.addEventListener("click", clicBienvenida);
-      caja.addEventListener("change", function (ev) {
-        if (ev.target.id === "bv-pais" && PAISES.indexOf(ev.target.value) >= 0) sumarLugar("p:" + ev.target.value);
-      });
       caja.addEventListener("input", function (ev) {
         if (ev.target.id !== "bv-texto") return;
         BV.texto = ev.target.value;
         var ok = caja.querySelector('[data-bv="leer"]');
-        if (ok) ok.disabled = BV.texto.trim().length < 8 || BV.leyendo;
+        if (ok) ok.disabled = BV.texto.trim().length < 8;
       });
       document.addEventListener("keydown", function (ev) {
         if (ev.key === "Escape" && BV) cerrarBienvenida(false);
@@ -266,169 +328,73 @@ export const CLIENTE = String.raw`
     document.body.classList.add("con-dialogo");
     pintarBienvenida();
   }
-  function sumarLugar(x) {
-    var i = BV.lugares.indexOf(x);
-    if (i >= 0) BV.lugares.splice(i, 1);
-    else if (BV.lugares.length < 3) BV.lugares.push(x);
-    pintarBienvenida();
-  }
-  function pasoDe() {
-    var orden = BV.v === 2 ? ["texto", "lista", "lugar"] : ["lista", "lugar"];
-    return '<p class="bv-paso">' + (orden.indexOf(BV.paso) + 1) + L(" de ", " of ") + orden.length + "</p>";
-  }
-  function tarjeta(c, on, lleno) {
-    return '<button type="button" class="bv-cat" data-cat="' + c.id + '" aria-pressed="' + on + '"' + (!on && lleno ? " disabled" : "") +
-      "><b>" + esc(L(c.es, c.en)) + "</b><span>" + esc(L(c.ses, c.sen)) + "</span></button>";
-  }
   function pintarBienvenida() {
     var caja = document.getElementById("bienvenida");
-    var h = '<div class="bv-panel' + (BV.v === 2 && BV.paso === "lista" ? " ancho" : "") + '" tabindex="-1">' + pasoDe();
-    var n = BV.cats.length, max = MAX[BV.v], lleno = n >= max;
-
-    if (BV.paso === "texto") {
+    var h = '<div class="bv-panel' + (BV.v === 1 ? " ancho" : "") + '" tabindex="-1">';
+    if (BV.v === 2) {
       h += '<h2 id="bv-t">' + L("¿Qué te interesa?", "What are you into?") + "</h2>" +
         '<p class="bv-sub">' + L("Contanos en una o dos líneas qué hacés o qué venís mirando. Con eso te armamos el recorte.",
           "Tell us in a line or two what you do or what you've been looking at. We'll build your cut from that.") + "</p>" +
         '<textarea id="bv-texto" rows="4" maxlength="' + IN.maxTexto + '" placeholder="' + esc(L(
-          "Ej.: Soy diseñadora en un estudio chico de Buenos Aires. Hago identidades y me interesa cómo la IA está cambiando la tipografía.",
-          "E.g.: I'm a designer at a small studio in Buenos Aires. I do brand identities and I'm curious how AI is changing type.")) + '">' + esc(BV.texto) + "</textarea>" +
+          "Ej.: Tengo un estudio chico en Buenos Aires. Hacemos identidades y me interesa cómo la IA está cambiando la tipografía.",
+          "E.g.: I run a small studio in Buenos Aires. We do brand identities and I'm curious how AI is changing type.")) + '">' + esc(BV.texto) + "</textarea>" +
         (BV.error ? '<p class="bv-error">' + esc(BV.error) + "</p>" : "") +
-        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="a-lista">' + L("Elegir de una lista", "Pick from a list") + "</button>" +
-        '<button type="button" class="bv-ok" data-bv="leer"' + (BV.texto.trim().length < 8 || BV.leyendo ? " disabled" : "") + ">" +
-        (BV.leyendo ? L("Leyendo…", "Reading…") : L("Armar mi recorte", "Build my cut")) + "</button></div>";
-    } else if (BV.paso === "lista" && BV.v === 2) {
-      h += '<h2 id="bv-t">' + (BV.resumen ? L("¿Va por acá?", "Sound about right?") : L("Elegí lo que te interesa", "Pick what you're into")) + "</h2>" +
-        '<p class="bv-sub">' + (BV.resumen ? esc(L(BV.resumen.es, BV.resumen.en)) + " " : "") +
-        L("Tocá para sacar o sumar, hasta " + max + ".", "Tap to add or remove, up to " + max + ".") + "</p>" +
-        IN.grupos.map(function (g) {
-          return '<div class="bv-grupo"><p>' + esc(L(g.es, g.en)) + '</p><div class="bv-chips bv-cats bv-finos" role="group" aria-label="' + esc(L(g.es, g.en)) + '">' +
-            IN.finos.filter(function (c) { return c.grupo === g.id; }).map(function (c) { return tarjeta(c, BV.cats.indexOf(c.id) >= 0, lleno); }).join("") + "</div></div>";
-        }).join("") +
-        (BV.palabras.length ? '<div class="bv-palabras"><p>' + L("También sube lo que hable de", "Also moves up anything about") + '</p><div class="bv-chips">' +
-          BV.palabras.map(function (p, i) { return '<button type="button" data-pal="' + i + '" aria-pressed="true">' + esc(p) + " &times;</button>"; }).join("") + "</div></div>" : "") +
-        '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" de ", " of ") + max + "</span>" +
-        '<button type="button" class="bv-sec" data-bv="a-texto">&larr; ' + L("Cambiar lo que conté", "Edit what I wrote") + "</button>" +
-        '<button type="button" class="bv-ok" data-bv="seguir"' + (n < 2 ? " disabled" : "") + ">" + L("Seguir", "Next") + "</button></div>";
-    } else if (BV.paso === "lista") {
-      h += '<h2 id="bv-t">' + L("¿Qué te interesa?", "What are you into?") + "</h2>" +
-        '<p class="bv-sub">' + L("Elegí de 2 a 4. La redacción arma tu recorte con eso, y arriba siempre va lo más importante del día.",
-          "Pick 2 to 4. The newsroom builds your cut from them, and the day's top stories always go first.") + "</p>" +
-        '<div class="bv-chips bv-cats" role="group" aria-label="' + L("Intereses", "Interests") + '">' +
-        IN.amplios.map(function (c) { return tarjeta(c, BV.cats.indexOf(c.id) >= 0, lleno); }).join("") + "</div>" +
-        '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" de ", " of ") + max + "</span>" +
-        '<button type="button" class="bv-sec" data-bv="omitir">' + L("Ver el recorte general", "See the general cut") + "</button>" +
-        '<button type="button" class="bv-ok" data-bv="seguir"' + (n < 2 ? " disabled" : "") + ">" + L("Seguir", "Next") + "</button></div>";
+        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="cerrar">' + L("Ahora no", "Not now") + "</button>" +
+        '<button type="button" class="bv-ok" data-bv="leer"' + (BV.texto.trim().length < 8 ? " disabled" : "") + ">" + L("Armar mi recorte", "Build my cut") + "</button></div>";
     } else {
-      var paises = BV.lugares.filter(function (x) { return x.indexOf("p:") === 0; });
-      h += '<h2 id="bv-t">' + L("¿Alguna parte del mundo en particular?", "Any part of the world in particular?") + "</h2>" +
-        '<p class="bv-sub">' + L("Elegí hasta 3 regiones o países: sus noticias suben en tu recorte. Si no, mirás todo el mundo.",
-          "Pick up to 3 regions or countries: their stories move up in your cut. Otherwise you see the whole world.") + "</p>" +
-        '<div class="bv-chips" role="group" aria-label="' + L("Regiones", "Regions") + '">' + REGIONES.map(function (g) {
-          var on = BV.lugares.indexOf("r:" + g.id) >= 0;
-          return '<button type="button" data-lugar="r:' + g.id + '" aria-pressed="' + on + '"' + (!on && BV.lugares.length >= 3 ? " disabled" : "") + ">" + esc(L(g.es, g.en)) + "</button>";
-        }).join("") + "</div>" +
-        '<label class="bv-pais"><span>' + L("O un país", "Or a country") + '</span><select id="bv-pais"' + (BV.lugares.length >= 3 ? " disabled" : "") + '><option value="">' + L("Elegir…", "Choose…") + "</option>" +
-        PAISES.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + "</option>"; }).join("") + "</select></label>" +
-        (paises.length ? '<div class="bv-chips">' + paises.map(function (x) {
-          return '<button type="button" data-lugar="' + esc(x) + '" aria-pressed="true">' + esc(x.slice(2)) + " &times;</button>";
-        }).join("") + "</div>" : "") +
-        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="volver">&larr; ' + L("Intereses", "Interests") + "</button>" +
-        '<button type="button" class="bv-sec" data-bv="mundo">' + L("Todo el mundo", "The whole world") + "</button>" +
-        '<button type="button" class="bv-ok" data-bv="listo"' + (BV.lugares.length ? "" : " disabled") + ">" + L("Listo", "Done") + "</button></div>";
+      if (!BV.ejemplos) BV.ejemplos = ejemplos();
+      var n = BV.elegidos.length;
+      h += '<h2 id="bv-t">' + L("¿Cuáles te hubiera gustado leer?", "Which ones would you have read?") + "</h2>" +
+        '<p class="bv-sub">' + L("Son noticias de estos días. Tocá las que te interesan: con tres alcanza.", "These are from the last few days. Tap the ones you like: three is enough.") + "</p>" +
+        (BV.ejemplos ? '<div class="bv-ejemplos">' + BV.ejemplos.map(function (x) {
+          var on = BV.elegidos.indexOf(x.id) >= 0;
+          return '<button type="button" class="bv-ej" data-ej="' + esc(x.id) + '" aria-pressed="' + on + '">' + imagen(x.imagen) +
+            "<b>" + esc(corto(x.titulo, 110)) + "</b><span>" + esc(x.ed ? L("Redacción news_405", "news_405 newsroom") : x.fuente) + "</span></button>";
+        }).join("") + "</div>" : '<div class="cargando">' + L("Buscando ejemplos…", "Finding examples…") + "</div>") +
+        '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" elegidas", " picked") + "</span>" +
+        '<button type="button" class="bv-sec" data-bv="cerrar">' + L("Ahora no", "Not now") + "</button>" +
+        '<button type="button" class="bv-ok" data-bv="listo"' + (n < 2 ? " disabled" : "") + ">" + L("Armar mi recorte", "Build my cut") + "</button></div>";
     }
     caja.innerHTML = h + "</div>";
     var t = caja.querySelector("#bv-texto");
-    if (t && !BV.leyendo) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); }
-    // El foco va al panel (no a un interés, que parecería elegido); Tab recorre los botones.
+    if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); }
     else if (!caja.contains(document.activeElement) || document.activeElement === document.body) caja.querySelector(".bv-panel").focus({ preventScroll: true });
-  }
-  // Lo que contaste, leído con las reglas del diario: las mismas con que se clasifican las notas.
-  function leerLocal(texto) {
-    // Intereses, en el orden en que aparecen en lo que contaste.
-    var pos = IN.finos.map(function (c) { var m = texto.match(c.rx); return { id: c.id, i: m ? m.index : -1 }; })
-      .filter(function (x) { return x.i >= 0; }).sort(function (a, b) { return a.i - b.i; });
-    var cats = pos.map(function (x) { return x.id; }).slice(0, MAX[2]);
-    // Nombres propios (herramientas, marcas) tal cual los dijiste.
-    var vistos = {}, palabras = [];
-    (texto.match(new RegExp(IN.nombres, "gi")) || []).forEach(function (p) {
-      var k = p.toLowerCase();
-      if (!vistos[k] && palabras.length < 8) { vistos[k] = 1; palabras.push(p); }
-    });
-    // Lugares: países, regiones y las ciudades que el diario ya ubica.
-    var sinTilde = function (s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
-    var t = sinTilde(texto), lugares = [];
-    var suma = function (x) { if (lugares.indexOf(x) < 0 && lugares.length < 3) lugares.push(x); };
-    Object.keys(IN.ciudades).forEach(function (c) { if (new RegExp("\\b" + escRe(sinTilde(c)) + "\\b").test(t)) suma("p:" + IN.ciudades[c]); });
-    PAISES.forEach(function (p) { if (new RegExp("\\b" + escRe(sinTilde(p)) + "\\b").test(t)) suma("p:" + p); });
-    if (/\b(latinoamerica|america latina|latam)\b/.test(t)) suma("r:latam");
-    if (/\beuropa\b/.test(t)) suma("r:europa");
-    if (/\basia\b/.test(t)) suma("r:asia");
-    if (/\bafrica\b/.test(t)) suma("r:africa");
-    var nombres = cats.map(function (id) { var c = buscar(2, id); return c; });
-    var lista = function (en) {
-      // Minúscula solo la inicial: "IA" y "UX" quedan como van.
-      var xs = nombres.map(function (c) { var x = en ? c.en : c.es; return /^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x; });
-      return xs.length > 1 ? xs.slice(0, -1).join(", ") + (en ? " and " : " y ") + xs[xs.length - 1] : xs.join("");
-    };
-    var donde = lugares.map(nombreLugar);
-    return {
-      intereses: cats, palabras: palabras, lugares: lugares,
-      resumen: cats.length ? {
-        es: "Te interesa " + lista(false) + (palabras.length ? ", sobre todo lo que tenga que ver con " + palabras.join(", ") : "") + (donde.length ? ", mirando desde " + donde.join(", ") : "") + ".",
-        en: "You're into " + lista(true) + (palabras.length ? ", especially anything about " + palabras.join(", ") : "") + (donde.length ? ", seen from " + donde.join(", ") : "") + "."
-      } : null
-    };
-  }
-  function aplicarLectura(l) {
-    BV.cats = (l.intereses || []).filter(function (id) { return buscar(2, id); }).slice(0, MAX[2]);
-    BV.palabras = (l.palabras || []).slice(0, 8);
-    BV.lugares = (l.lugares || []).slice(0, 3);
-    BV.resumen = l.resumen || null;
-    BV.leyendo = false; BV.paso = "lista";
-    if (!BV.resumen) BV.error = "";
-    pintarBienvenida();
-  }
-  function leerTexto() {
-    var texto = BV.texto.trim();
-    // Sin modelo configurado, la lee la página con las reglas del diario.
-    if (!IN.modelo) { aplicarLectura(leerLocal(texto)); return; }
-    BV.leyendo = true; BV.error = ""; pintarBienvenida();
-    fetch(D.base + "/intereses", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ texto: texto }) })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (l) { if (BV) aplicarLectura(l); })
-      .catch(function () { if (BV) aplicarLectura(leerLocal(texto)); });
   }
   function clicBienvenida(ev) {
     var b = ev.target.closest("button");
     if (!b) { if (ev.target === ev.currentTarget) cerrarBienvenida(false); return; }
-    if (b.dataset.cat) {
-      var i = BV.cats.indexOf(b.dataset.cat);
-      if (i >= 0) BV.cats.splice(i, 1); else if (BV.cats.length < MAX[BV.v]) BV.cats.push(b.dataset.cat);
-      pintarBienvenida();
-    } else if (b.dataset.pal) { BV.palabras.splice(Number(b.dataset.pal), 1); pintarBienvenida(); }
-    else if (b.dataset.lugar) sumarLugar(b.dataset.lugar);
-    else if (b.dataset.bv === "leer") leerTexto();
-    else if (b.dataset.bv === "a-lista") { BV.resumen = null; BV.palabras = []; BV.paso = "lista"; pintarBienvenida(); }
-    else if (b.dataset.bv === "a-texto") { BV.paso = "texto"; pintarBienvenida(); }
-    else if (b.dataset.bv === "seguir") { BV.paso = "lugar"; pintarBienvenida(); }
-    else if (b.dataset.bv === "volver") { BV.paso = "lista"; pintarBienvenida(); }
-    else if (b.dataset.bv === "mundo") { BV.lugares = []; cerrarBienvenida(true); }
-    else if (b.dataset.bv === "listo") cerrarBienvenida(true);
-    else if (b.dataset.bv === "omitir") { guardarPerfil({ omitido: true }); cerrarBienvenida(false); }
+    if (b.dataset.ej) {
+      var i = BV.elegidos.indexOf(b.dataset.ej);
+      if (i >= 0) BV.elegidos.splice(i, 1); else BV.elegidos.push(b.dataset.ej);
+      b.setAttribute("aria-pressed", String(i < 0));
+      var cuenta = document.querySelector(".bv-cuenta"), ok = document.querySelector('[data-bv="listo"]');
+      if (cuenta) cuenta.textContent = BV.elegidos.length + L(" elegidas", " picked");
+      if (ok) ok.disabled = BV.elegidos.length < 2;
+    } else if (b.dataset.bv === "leer") {
+      var l = leerLocal(BV.texto.trim());
+      if (!l.cats.length && !l.palabras.length) {
+        BV.error = L("Con eso no encontramos de qué hablarte. Probá contando qué hacés, qué herramientas usás o qué te gusta mirar.",
+          "We couldn't find what to show you from that. Try telling us what you do, which tools you use or what you like to look at.");
+        pintarBienvenida();
+        return;
+      }
+      guardarPerfil({ v: 2, texto: BV.texto.trim(), cats: l.cats, dichos: l.dichos, palabras: l.palabras, lugares: l.lugares, claves: l.claves });
+      cerrarBienvenida(true);
+    } else if (b.dataset.bv === "listo") {
+      var e = leerEjemplos(BV.elegidos);
+      guardarPerfil({ v: 1, elegidos: BV.elegidos.slice(), cats: e.cats, dichos: e.dichos, fuentes: e.fuentes, ejemplos: e.ejemplos, lugares: [], palabras: [] });
+      cerrarBienvenida(true);
+    } else if (b.dataset.bv === "cerrar") {
+      try { sessionStorage.setItem("news405-ahora-no", String(VERSION)); } catch (e) {}
+      cerrarBienvenida(false);
+    }
   }
-  function cerrarBienvenida(guardar) {
-    if (guardar && BV.cats.length >= 2) {
-      guardarPerfil({ v: BV.v, cats: BV.cats, lugares: BV.lugares, palabras: BV.v === 2 ? BV.palabras : [],
-        resumen: BV.v === 2 ? BV.resumen : null, texto: BV.v === 2 ? BV.texto.trim() : "" });
-    } else if (!PERFIL) guardarPerfil({ omitido: true });
+  function cerrarBienvenida(guardado) {
     BV = null;
     var caja = document.getElementById("bienvenida");
     if (caja) caja.innerHTML = "";
     document.body.classList.remove("con-dialogo");
-    // Al guardar se vuelve al recorte "para vos" de hoy.
-    if (guardar) { if (location.hash && location.hash !== "#/") location.hash = "#/"; else pintar(true); }
-    var b = document.getElementById("perfil");
-    if (b) b.focus();
+    if (guardado) { if (location.hash && location.hash !== "#/") location.hash = "#/"; else pintar(true); }
   }
 
   function rutaActual() {
@@ -550,13 +516,7 @@ export const CLIENTE = String.raw`
         (r.p === "mes" ? "Over the last thirty days we read " : semana ? "Over the last seven days we read " : "Today we read ") + R.fuentes.length + " sources, outlets, official accounts and X: out of <span class=\"n\">" + R.notas.length + "</span> stories, the cut keeps <span class=\"n\">" + recorte.length + "</span> and the extended selection <span class=\"n\">" + ampliada.length + "</span>. <a class=\"sub\" href=\"#/fuentes\">See the criteria</a>."
       ) + " " + L("Actualizado ", "Updated ") + hace(R.generado) + ".</p></section>";
 
-    if (propio) {
-      var lugares = (PERFIL.lugares || []).map(nombreLugar);
-      h += '<div class="para-vos"><p>' + L("Tu recorte: ", "Your cut: ") + "<b>" + PERFIL.cats.map(function (c) { return esc(nombreCat(c)); }).join("</b>, <b>") + "</b>" +
-        (lugares.length ? L(", con ", ", with ") + "<b>" + lugares.map(esc).join("</b>, <b>") + "</b>" + L(" primero", " first") : "") +
-        '. <span class="n">' + mio.length + "</span>" + L(" notas.", " stories.") + "</p>" +
-        '<button type="button" class="ir sec" data-perfil="1">' + L("Cambiar intereses", "Change interests") + "</button></div>";
-    }
+    if (propio) h += cabezaPropia(mio);
     var q = function (tema, ver, per, gen) {
       var p = [];
       var pp = per === undefined ? r.p : per;
@@ -992,6 +952,7 @@ export const CLIENTE = String.raw`
     globo.idioma();
     husos();
     if (BV) pintarBienvenida();
+    if (VERSION) botonPerfil.innerHTML = VERSION === 2 ? L("Lo que conté", "What I wrote") : L("Mis ejemplos", "My picks");
     pintar(false);
   });
 
@@ -1095,6 +1056,7 @@ export const CLIENTE = String.raw`
       document.getElementById("c-fuentes").textContent = R.fuentes.length;
       husos();
       pintar(false);
+      if (BV && BV.v === 1 && !BV.ejemplos) pintarBienvenida();
     }).catch(function () {
       $vista.innerHTML = '<div class="vacio"><b>' + L("No se pudieron leer las fuentes.", "The sources could not be read.") + "</b> " +
         L("Puede ser un corte momentáneo. ", "It may be a brief outage. ") + '<button class="ir sec" id="reintentar">' + L("Probar de nuevo", "Try again") + "</button></div>";
@@ -1106,7 +1068,13 @@ export const CLIENTE = String.raw`
   PERIODO = rutaActual().p;
   cargar(PERIODO);
   // La primera vez se pregunta de qué querés que se hable; quien ya eligió (o pasó de largo) no la ve más.
-  // Con ?v=2 se abre la versión que lee lo que contás, salvo que ya la hayas usado.
-  if (!PERFIL || (V_URL === 2 && PERFIL.v !== 2)) abrirBienvenida();
+  // En las versiones 1 y 2 la ventana se abre sola hasta que armás tu recorte ("Ahora no" la cierra
+  // por esta visita). En la 0 no se pregunta nada.
+  var botonPerfil = document.getElementById("perfil");
+  if (!VERSION) botonPerfil.hidden = true;
+  else botonPerfil.innerHTML = VERSION === 2 ? L("Lo que conté", "What I wrote") : L("Mis ejemplos", "My picks");
+  var omitida = false;
+  try { omitida = sessionStorage.getItem("news405-ahora-no") === String(VERSION); } catch (e) {}
+  if (VERSION && !(PERFIL && PERFIL.v === VERSION) && !omitida) abrirBienvenida();
 })();
 `;

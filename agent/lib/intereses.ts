@@ -1,10 +1,9 @@
 // Los intereses con los que cada lector arma su recorte. Los usan la página (para elegir y para
 // clasificar las notas) y el servidor (para que la redacción lea lo que el lector cuenta con sus palabras).
 //
-// Dos listas:
-//   AMPLIOS: ocho disciplinas, la versión 1 (se eligen de 2 a 4 en una grilla).
-//   FINOS:   veintiún intereses más específicos, la versión 2 (el lector cuenta qué hace, la redacción
-//            propone y el lector corrige).
+// FINOS: veintiún intereses. El lector no los ve: traducen lo que eligió (v1, con noticias de ejemplo)
+// o lo que contó con sus palabras (v2) a reglas para buscar notas. Probamos mostrarlos como categorías
+// para elegir (8 amplias, después 21 finas) y no convencieron: nadie se describe con categorías.
 // Cada interés reconoce una nota por su título y resumen (`re`, sin distinguir mayúsculas), por las
 // razones de la curaduría ("toca al oficio: …") o por la fuente.
 
@@ -48,25 +47,6 @@ const MUSICA = String.raw`music|albums?|songs?|record labels?|concerts?|tour|fes
 const CINE = String.raw`films?|cinema|movies?|box office|tv series|tv shows?|streaming|netflix|hbo|a24|cine|película`;
 const INTERNET = String.raw`platforms?|social media|creators?|memes?|youtube|tiktok|instagram|twitter|bluesky|substack|spotify|copyright|privacy|antitrust|plataformas?|redes sociales`;
 const MEDIOS = String.raw`newspapers?|magazines?|publishing|publishers?|journalism|newsletters?|books?|editorial|revista|diario|periodismo|libros?`;
-
-export const AMPLIOS: Interes[] = [
-  { id: "grafico", es: "Diseño gráfico", en: "Graphic design", ses: "marcas, tipografía, ilustración", sen: "brands, type, illustration", grupo: "diseño",
-    re: P(`${BRANDING}|${TIPO}|${GRAFICA}`) },
-  { id: "producto", es: "Diseño de producto", en: "Product design", ses: "interfaces, apps, objetos", sen: "interfaces, apps, objects", grupo: "diseño",
-    re: P(`${UX}|${INDUSTRIAL}`) },
-  { id: "motion", es: "Motion y dirección de arte", en: "Motion & art direction", ses: "campañas, animación, videoclips", sen: "campaigns, animation, music videos", grupo: "diseño",
-    re: P(`${MOTION}|${CAMPANAS}`), razon: ["dirección de arte"], fuentes: ["Motionographer", "Stash"] },
-  { id: "arquitectura", es: "Arquitectura", en: "Architecture", ses: "edificios, interiores, ciudad", sen: "buildings, interiors, cities", grupo: "diseño",
-    re: P(`${ARQUI}|${CIUDAD}`), razon: ["arquitectura y ciudad"] },
-  { id: "herramientas", es: "Herramientas", en: "Tools", ses: "IA, software, código abierto", sen: "AI, software, open source", grupo: "tech",
-    re: P(`${IA_IMAGEN}|${IA}|${DEV}|${HERRAMIENTAS}`), razon: ["IA", "desarrollo"] },
-  { id: "startups", es: "Startups", en: "Startups", ses: "lanzamientos, rondas, negocios", sen: "launches, rounds, business", grupo: "tech",
-    re: P(STARTUPS), razon: ["startups"] },
-  { id: "arte", es: "Arte", en: "Art", ses: "muestras, ferias, artistas", sen: "shows, fairs, artists", grupo: "arte",
-    re: P(`${MUESTRAS}|${ARTE_DIGITAL}`), razon: ["arte e instituciones"], tema: "arte" },
-  { id: "cultura", es: "Cultura", en: "Culture", ses: "moda, música, cine, internet", sen: "fashion, music, film, the internet", grupo: "cultura",
-    re: P(`${MODA}|${MUSICA}|${CINE}|${INTERNET}|${MEDIOS}`), razon: ["industria cultural", "cultura de internet", "plataformas", "moda y diseño de producto"], tema: "cultura" },
-];
 
 export const FINOS: Interes[] = [
   // Diseño
