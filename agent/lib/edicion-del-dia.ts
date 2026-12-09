@@ -48,6 +48,20 @@ export const EDICION_DEL_DIA: Edicion = {
           confirman: [1],
         },
       ],
+      involucrados: {
+        es: [
+          { nombre: "Google", rol: "lanzó el modelo" },
+          { nombre: "Adobe", rol: "lo suma a sus productos, según Google" },
+          { nombre: "Figma", rol: "lo suma a sus productos, según Google" },
+          { nombre: "Vercel", rol: "lo sumó a su AI Gateway" },
+        ],
+        en: [
+          { nombre: "Google", rol: "launched the model" },
+          { nombre: "Adobe", rol: "is adding it to its products, per Google" },
+          { nombre: "Figma", rol: "is adding it to its products, per Google" },
+          { nombre: "Vercel", rol: "added it to its AI Gateway" },
+        ],
+      },
       contraste: [],
       para_mthd: {
         es: [
@@ -107,6 +121,10 @@ export const EDICION_DEL_DIA: Edicion = {
           confirman: [1],
         },
       ],
+      involucrados: {
+        es: [{ nombre: "Nothing", rol: "fabrica los auriculares y la app Essential" }],
+        en: [{ nombre: "Nothing", rol: "makes the earbuds and the Essential app" }],
+      },
       contraste: [],
       para_mthd: {
         es: [
@@ -159,6 +177,18 @@ export const EDICION_DEL_DIA: Edicion = {
           confirman: [0],
         },
       ],
+      involucrados: {
+        es: [
+          { nombre: "Spotify", rol: "despide a 400 personas y reorganiza sus oficinas" },
+          { nombre: "Alex Norström", rol: "co-CEO de Spotify" },
+          { nombre: "Gustav Söderström", rol: "co-CEO de Spotify" },
+        ],
+        en: [
+          { nombre: "Spotify", rol: "is laying off 400 people and reorganizing its offices" },
+          { nombre: "Alex Norström", rol: "co-CEO of Spotify" },
+          { nombre: "Gustav Söderström", rol: "co-CEO of Spotify" },
+        ],
+      },
       contraste: [],
       para_mthd: {
         es: [
@@ -210,6 +240,22 @@ export const EDICION_DEL_DIA: Edicion = {
           confirman: [0],
         },
       ],
+      involucrados: {
+        es: [
+          { nombre: "Mottu", rol: "startup brasileña de alquiler de motos" },
+          { nombre: "Uber", rol: "encabezó la ronda y firmó el acuerdo de alquiler" },
+          { nombre: "Baillie Gifford", rol: "invirtió en la ronda" },
+          { nombre: "Valor Capital Group", rol: "invirtió en la ronda" },
+          { nombre: "Rubens Zanelatto", rol: "fundó Mottu en 2020" },
+        ],
+        en: [
+          { nombre: "Mottu", rol: "Brazilian motorcycle rental startup" },
+          { nombre: "Uber", rol: "led the round and signed the rental deal" },
+          { nombre: "Baillie Gifford", rol: "invested in the round" },
+          { nombre: "Valor Capital Group", rol: "invested in the round" },
+          { nombre: "Rubens Zanelatto", rol: "founded Mottu in 2020" },
+        ],
+      },
       contraste: [],
       para_mthd: {
         es: [

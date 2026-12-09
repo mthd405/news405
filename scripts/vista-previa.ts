@@ -6,7 +6,7 @@
 import { createServer } from "node:http";
 import { EDICION_DEL_DIA } from "../agent/lib/edicion-del-dia";
 import { notasDeEdiciones, renderPortada } from "../agent/lib/portada";
-import { radar } from "../agent/lib/radar";
+import { aplicarRedaccion, radar } from "../agent/lib/radar";
 import { renderEdicion } from "../agent/lib/render";
 
 const PUERTO = Number(process.env.PORT ?? 4050);
@@ -21,7 +21,11 @@ createServer(async (req, res) => {
       const { mercados } = await import("../agent/lib/mercados");
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await mercados()));
     } else if (url.pathname === "/eve/v1/diario/radar.json") {
-      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await radar([168, 720].includes(Number(url.searchParams.get("horas"))) ? Number(url.searchParams.get("horas")) : 48)));
+      const horas = [168, 720].includes(Number(url.searchParams.get("horas"))) ? Number(url.searchParams.get("horas")) : 48;
+      // Igual que en el sitio: la curaduría y, encima, lo que hizo la redacción de agentes (acá, lo guardado si hay).
+      const d = await radar(horas);
+      await aplicarRedaccion(d, horas);
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(d));
     } else if (url.pathname.startsWith("/eve/v1/diario/e/")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(renderEdicion(EDICION_DEL_DIA, [0, 1, 2, 3, 4, 5]));
     } else {

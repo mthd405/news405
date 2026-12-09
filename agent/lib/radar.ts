@@ -53,6 +53,9 @@ export interface Nota {
   primaria?: { url: string; sitio: string }; // la fuente original: lo que publicó quien lo hizo, para seguir leyendo
   puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
   editada?: { es: Editada; en: Editada }; // la nota armada por el agente editor, en los dos idiomas (ver lib/editor.ts)
+  largo?: number; // cuántos caracteres de texto se leyeron de la fuente: una nota de tres renglones baja
+  curada0?: 0 | 1 | 2; // cómo la dejó la curaduría (2 recorte, 1 ampliada, 0 afuera), antes de la redacción
+  puntaje0?: number; // el puntaje de la curaduría, antes del orden del jefe de redacción
 }
 
 export interface FuenteResumen {
@@ -77,7 +80,7 @@ export interface Radar {
   fuentes: FuenteResumen[];
   errores: Array<{ fuente: string; error: string }>;
   duenos: Record<string, Dueno>;
-  duenos_en?: Record<string, Dueno>; // los mismos datos en inglés (los traduce el editor)
+  trad_en?: Record<string, string>; // los datos escritos en castellano, en inglés (los traduce el traductor)
   // El título y el artículo de cada hilo, escritos por el agente de los hilos (ver lib/hilos.ts).
   hilos_escritos?: Record<string, { es: { titulo: string; parrafos: string[] }; en: { titulo: string; parrafos: string[] } }>;
 }
@@ -193,7 +196,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 19;
+const VERSION_CURADURIA = 20;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
@@ -207,18 +210,14 @@ export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720
 export async function radarGuardado(horas: number, forzar = false, fondo?: (p: Promise<unknown>) => void, escribir = false): Promise<Radar> {
   const { leerJSON, escribirJSON } = await import("./store");
   // La versión va en la clave: cuando cambia la curaduría, lo guardado con la anterior no se sirve.
-  const clave = `radar/v${VERSION_CURADURIA}/${horas}.json`;
+  const clave = claveRadar(horas);
   const armar = async () => {
     const d = await radar(horas);
-    // El editor: cada nota curada queda armada igual que todas y en los dos idiomas. Primero el recorte.
-    const { editarNotas, duenosEnIngles } = await import("./editor");
-    const curadas = d.notas.filter((n) => n.portada || n.ampliada).sort((a, b) => Number(!!b.portada) - Number(!!a.portada));
-    const editadas = await editarNotas(curadas, TEXTOS).catch(() => ({}) as Record<string, never>);
-    for (const n of d.notas) {
-      const e = editadas[n.url];
-      if (e) n.editada = { es: e.es, en: e.en };
-    }
-    d.duenos_en = await duenosEnIngles(d.duenos).catch(() => undefined);
+    // La redacción de agentes: se anotan las notas curadas que el editor todavía no hizo (las edita el
+    // armado de cada hora) y se aplica lo que ya hicieron: notas editadas, orden del recorte, traducciones.
+    const { anotarPendientes } = await import("./editor");
+    await anotarPendientes(d.notas.filter((n) => n.portada || n.ampliada), TEXTOS).catch((e) => console.error("[news_405] no se pudo anotar lo pendiente", e));
+    await aplicarRedaccion(d, horas);
     // Los hilos: lo que el agente ya escribió se suma siempre; escribir hilos nuevos, solo desde el schedule.
     const { armarHilos, escribirHilos } = await import("./hilos");
     const escritos = await escribirHilos(armarHilos(d.notas), horas, escribir).catch(() => ({}));
@@ -236,6 +235,100 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
     }
   }
   return armar();
+}
+
+// Lo que hizo la redacción de agentes, sobre un radar ya armado. También lo usa el armado para que la
+// página cambie apenas terminan, sin esperar al próximo radar.
+//   - Cada nota editada lleva su versión en los dos idiomas.
+//   - Todas las notas del diario tienen el mismo formato: brief de dos párrafos o más y hechos. La que no
+//     llega (el medio no deja leerla, son tres renglones) no sale. Cuando el editor ya trabaja, tampoco
+//     sale una nota sin editar: estaría en el idioma de la fuente.
+//   - Una nota con poco texto no va al recorte: baja a la ampliada.
+//   - El orden del recorte de hoy lo decide el jefe de redacción.
+export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
+  const { leerEditadas, leerOrden, leerTraducciones } = await import("./editor");
+  const [ed, orden, trad] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones()]);
+  let hay = false;
+  for (const n of d.notas) {
+    // Se parte siempre de lo que decidió la curaduría: así se puede volver a aplicar sobre lo guardado.
+    if (n.curada0 === undefined) n.curada0 = n.portada ? 2 : n.ampliada ? 1 : 0;
+    if (n.puntaje0 === undefined) n.puntaje0 = n.puntaje;
+    n.portada = n.curada0 === 2;
+    n.ampliada = n.curada0 >= 1;
+    n.puntaje = n.puntaje0;
+    const e = ed[n.url];
+    if (e && e.alcanza !== false) {
+      n.editada = { es: e.es, en: e.en };
+      hay = true;
+    } else delete n.editada;
+  }
+  const parrafos = (t?: string) => (t ? t.split(/\n\n+/).filter(Boolean).length : 0);
+  const completa = (n: Nota) =>
+    n.editada ? n.editada.es.brief.length >= 2 && n.editada.es.hechos.length >= 3 : !hay && parrafos(n.abstract) >= 2 && (n.puntos?.length ?? 0) >= 2;
+  let sacadas = 0;
+  for (const n of d.notas) {
+    if (!(n.portada || n.ampliada)) continue;
+    if (!completa(n) || (!!ed[n.url] && ed[n.url].alcanza === false)) {
+      if (n.portada) sacadas++;
+      n.portada = false;
+      n.ampliada = false;
+    } else if (n.portada && (n.largo ?? Infinity) < 1200) {
+      n.portada = false;
+      sacadas++;
+    }
+  }
+  // El jefe de redacción: su orden vale para el recorte de hoy mientras sea reciente.
+  if (orden && horas <= 48 && Date.now() - Date.parse(orden.fecha) < 8 * 3.6e6) {
+    const porUrl = new Map(d.notas.map((n) => [n.url, n]));
+    for (const b of orden.bajar) {
+      const n = porUrl.get(b.url);
+      if (n?.portada) {
+        n.portada = false;
+        sacadas++;
+      }
+    }
+    const tope = Math.max(...d.notas.map((n) => n.puntaje)) + 1;
+    orden.orden.forEach((u, i) => {
+      const n = porUrl.get(u);
+      if (n && (n.portada || n.ampliada) && completa(n)) {
+        if (!n.portada) sacadas--;
+        n.portada = true;
+        n.ampliada = true;
+        n.puntaje = tope + orden.orden.length - i;
+      }
+    });
+  }
+  // Lo que salió del recorte se completa con lo mejor de la ampliada que sí tiene el formato.
+  if (sacadas > 0) {
+    const resto = d.notas.filter((n) => n.ampliada && !n.portada && completa(n) && (n.largo ?? Infinity) >= 1200).sort((a, b) => b.puntaje - a.puntaje);
+    for (const n of resto.slice(0, sacadas)) n.portada = true;
+  }
+  // Los datos en castellano, en inglés: lo fijo (ciudades, países, dueños de los medios) y lo que tradujo
+  // el agente traductor. Lo que sale de una fórmula ("sede de Google") lo traduce la página.
+  const { traduccionesFijas } = await import("./traducciones-fijas");
+  d.trad_en = { ...traduccionesFijas(), ...trad };
+}
+
+export const claveRadar = (horas: number) => `radar/v${VERSION_CURADURIA}/${horas}.json`;
+const PERIODOS_GUARDADOS = [48, 168, 720];
+
+export async function radaresGuardados(): Promise<Array<{ horas: number; d: Radar }>> {
+  const { leerJSON } = await import("./store");
+  const out = await Promise.all(PERIODOS_GUARDADOS.map(async (horas) => ({ horas, d: await leerJSON<Radar>(claveRadar(horas)).catch(() => null) })));
+  return out.filter((x): x is { horas: number; d: Radar } => !!x.d);
+}
+
+// Después del armado: vuelve a aplicar lo de la redacción sobre los radares guardados, para que la
+// página cambie ya, sin esperar a que se rearmen.
+export async function reaplicarRedaccion(): Promise<void> {
+  const { escribirJSON } = await import("./store");
+  const { armarHilos, escribirHilos } = await import("./hilos");
+  for (const { horas, d } of await radaresGuardados()) {
+    await aplicarRedaccion(d, horas);
+    const escritos = await escribirHilos(armarHilos(d.notas), horas).catch(() => ({}));
+    d.hilos_escritos = Object.fromEntries(Object.entries(escritos).map(([id, w]) => [id, { es: w.es, en: w.en }]));
+    await escribirJSON(claveRadar(horas), d).catch((e) => console.error(`[news_405] no se pudo guardar ${claveRadar(horas)}`, e));
+  }
 }
 
 // Historial: cada día se guarda lo curado (recorte y ampliada), para que la semana y el mes no dependan
@@ -376,7 +469,10 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (n.enlace) n.primaria = { url: n.enlace, sitio: sitioDe(n.enlace) };
     if (delEnlace) n.brief_de = n.primaria!.sitio;
     const r = resumir(n.titulo, delEnlace ? undefined : n.resumen, c.parrafos, plantilla.get(sitioDe(n.enlace ?? n.url)));
-    if (c.parrafos?.length) TEXTOS.set(n.url, c.parrafos);
+    if (c.parrafos?.length) {
+      TEXTOS.set(n.url, c.parrafos);
+      n.largo = c.parrafos.join(" ").length;
+    }
     n.abstract = r.abstract;
     if (r.puntos.length) n.puntos = r.puntos;
     n.imagen ??= c.imagen;
@@ -397,6 +493,7 @@ async function armarRadar(horas: number): Promise<Radar> {
     const r = resumir(n.titulo, n.resumen, c.parrafos);
     if (parrafosDe(r.abstract) <= parrafosDe(n.abstract)) return;
     TEXTOS.set(n.url, c.parrafos);
+    n.largo = c.parrafos.join(" ").length;
     n.abstract = r.abstract;
     if (r.puntos.length) n.puntos = r.puntos;
     n.brief_de = n.primaria!.sitio;

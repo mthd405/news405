@@ -69,10 +69,13 @@ html[data-lang="es"] .l-en,html[data-lang="en"] .l-es{display:none}
 .marca{display:flex;align-items:center;gap:10px;flex:none}
 .marca .sol{width:22px;height:22px;fill:var(--texto);transition:filter .4s}
 .marca:hover .sol,.marca:focus-visible .sol{filter:drop-shadow(0 0 5px rgba(255,255,255,.9)) drop-shadow(0 0 14px rgba(255,255,255,.45))}
-.estudio{font-family:var(--mono);font-size:12px;color:var(--mute);white-space:nowrap}
-.estudio:hover{color:var(--texto)}
-.cabeza .der .estudio{padding-left:16px}
-@media (max-width:700px){.estudio{display:none}}
+/* Idioma: las dos opciones a la vista, la elegida en blanco sobre un fondo. */
+.cabeza .der .idioma{display:inline-flex;gap:0;padding:2px;border:1px solid var(--linea);border-radius:999px;margin-left:16px}
+.idioma .op{padding:3px 9px;border-radius:999px;color:var(--mute);transition:color .2s,background .2s}
+html[data-lang="es"] .idioma .op-es,html[data-lang="en"] .idioma .op-en{background:var(--texto);color:#000}
+.idioma:hover .op{color:var(--texto)}
+html[data-lang="es"] .idioma:hover .op-es,html[data-lang="en"] .idioma:hover .op-en{color:#000}
+@media (max-width:700px){.cabeza .der .idioma{margin-left:6px;padding:1px}.idioma .op{padding:2px 6px;font-size:11px}}
 .marca .nombre{font-weight:600;font-size:16px;letter-spacing:-.02em}
 .nav{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none}
 .nav a{position:relative;font-size:14px;color:var(--dim);white-space:nowrap;padding:4px 0}
@@ -406,8 +409,10 @@ body.con-dialogo{overflow:hidden}
 
 /* pie con el estudio */
 .pie-sitio{padding:40px var(--pad) 48px;display:grid;gap:22px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
-.pie-sitio p{color:var(--dim);max-width:52ch}
-.pie-sitio p b{color:var(--texto);font-weight:500}
+.powered{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.powered .sol{width:18px;height:18px;fill:var(--texto);transition:filter .4s}
+.powered b{color:var(--texto);font-weight:500}
+.powered:hover .sol,.powered:focus-visible .sol{filter:drop-shadow(0 0 5px rgba(255,255,255,.9)) drop-shadow(0 0 14px rgba(255,255,255,.45))}
 .redes{display:flex;flex-wrap:wrap;gap:8px 18px;font-family:var(--mono);font-size:12px;color:var(--dim)}
 .redes a:hover{color:var(--texto)}
 

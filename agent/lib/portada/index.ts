@@ -5,6 +5,7 @@
 //   cliente.ts   el JS del navegador: rutas, vistas, franja de horarios y qué muestra el globo
 //   globo.ts     el globo con trama, dibujado a mano sobre un canvas (sin librerías de mapas)
 
+import { traduccionesFijas } from "../traducciones-fijas";
 import { LOGO } from "../plantilla";
 import type { Edicion, Lugar } from "../schema";
 import { CRITERIO } from "../curaduria";
@@ -40,6 +41,7 @@ export interface NotaEdicion {
   para_mthd?: Edicion["principal"][number]["para_mthd"];
   sin_verificar?: Edicion["principal"][number]["sin_verificar"];
   quien_primero?: Edicion["principal"][number]["quien_primero"];
+  involucrados?: Edicion["principal"][number]["involucrados"];
   lugar: Lugar;
   otros: Lugar[];
 }
@@ -61,11 +63,14 @@ export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
         para_mthd: n.para_mthd,
         sin_verificar: n.sin_verificar,
         quien_primero: n.quien_primero,
+        involucrados: n.involucrados,
         lugar: n.lugar,
         otros: n.otros_lugares,
       }),
     ),
-    ...e.breves.map(
+    // Todas las notas del diario tienen el mismo formato. Las breves (un párrafo y un hecho) no dan para
+    // eso, así que no salen en el diario; siguen en la edición que llega por Telegram.
+    ...e.breves.filter(() => false).map(
       (b): NotaEdicion => ({
         k: "breve",
         edicion: e.numero,
@@ -109,10 +114,12 @@ const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="
 </svg>`;
 
 const sol = (clase: string) => LOGO.replace(/<svg[^>]*>/, `<svg class="${clase}" viewBox="0 0 185.48 185.48" aria-hidden="true">`);
+// El ícono de la pestaña: el sol de mthd_405, en negro.
+const FAVICON = "data:image/svg+xml," + encodeURIComponent(LOGO.replace(/<svg[^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 185.48 185.48" fill="#000">'));
 
 export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boolean }): string {
   // Los datos van como JSON dentro de la página; `<` escapado para que nada cierre el <script>.
-  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO, intereses: { finos: FINOS, regiones: REGIONES }, hilos: HILOS }).replace(/</g, "\\u003c");
+  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO, intereses: { finos: FINOS, regiones: REGIONES }, hilos: HILOS, trad_en: traduccionesFijas() }).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="es" data-lang="es">
 <head>
@@ -121,6 +128,7 @@ export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boole
 <title>news_405 · noticias curadas</title>
 <meta name="description" content="Noticias curadas de tecnología, diseño, arte y cultura, ubicadas donde pasan. Cada una dice quién la confirma, a quién cita y quién está detrás del medio. Un proyecto de mthd_405.">
 <meta name="theme-color" content="#000000">
+<link rel="icon" type="image/svg+xml" href="${FAVICON}">
 ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <style>${ESTILOS}</style>
@@ -139,8 +147,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
   <div class="der">
     <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
     <button id="perfil" type="button"><span class="l-es">Tus intereses</span><span class="l-en">Your interests</span></button>
-    <a class="estudio" href="${ESTUDIO.web}" target="_blank" rel="noopener" title="El estudio que hace news_405">mthd_405 &nearr;</a>
-    <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
+    <button id="idioma" class="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="op op-es">ES</span><span class="op op-en">EN</span></button>
   </div>
 </header>
 <div class="husos mercados" aria-label="Cotizaciones: índices, acciones y criptos"><div class="pista" id="mercados"></div></div>
@@ -167,7 +174,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 ${TRAMA}
 
 <footer class="pie-sitio">
-  <p><span class="l-es"><b>news_405</b> es un proyecto de <b>mthd_405</b>, estudio de diseño y desarrollo en Buenos Aires. Lo arma una redacción de agentes; nada se publica sin que el equipo lo apruebe.</span><span class="l-en"><b>news_405</b> is a project by <b>mthd_405</b>, a design and development studio in Buenos Aires. A newsroom of agents puts it together; nothing is published without the team's approval.</span></p>
+  <a class="powered" href="${ESTUDIO.web}" target="_blank" rel="noopener"><span>powered by</span>${sol("sol")}<b>mthd_405</b></a>
   <nav class="redes" aria-label="mthd_405">
     <a href="${ESTUDIO.web}" target="_blank" rel="noopener">mthd405.xyz</a>
     <a href="${ESTUDIO.instagram}" target="_blank" rel="noopener">Instagram</a>

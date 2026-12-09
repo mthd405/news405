@@ -370,7 +370,7 @@ function crearGlobo(o) {
       if (ed) circulo(q.x, q.y, r + 4, null, "#ff2400", 1);
       marcas.push([q.x - r - 4, q.y - r - 4, q.x + r + 4, q.y + r + 4]);
       blancos.push({ x: q.x, y: q.y, r: r + 6, tipo: "ciudad", d: c });
-      if (c.n >= 2 || activa || ed) rotulos.push({ x: q.x + r + (ed ? 8 : 6), y: q.y, nombre: c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
+      if (c.n >= 2 || activa || ed) rotulos.push({ x: q.x + r + (ed ? 8 : 6), y: q.y, nombre: c.nombre || c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
     });
     // Las notas de la edición en un lugar sin otras noticias: solo el punto rojo con su anillo.
     edicion.forEach(function (e, i) {

@@ -1,13 +1,7 @@
-// El agente editor: toma cada nota curada con el texto que se leyó de la fuente y la deja armada igual
-// que todas, en castellano y en inglés: título que dice el hecho, brief de dos o tres párrafos, de cuatro
-// a ocho hechos (menos si la nota es corta) y quiénes están involucrados. Solo lo que dice el texto de
-// la fuente: no agrega datos, no opina, no pronostica. Si no hay modelo, queda el brief textual de
-// lib/resumen.ts, en el idioma original.
-//
-// Se activa con EDITOR_CON_MODELO=1 y usa un modelo chico (EDITOR_MODELO). El tope es la cantidad de
-// notas que edita por corrida (EDITOR_POR_CORRIDA); lo editado se guarda por URL y no se vuelve a pagar.
-
-import type { Dueno } from "./duenos";
+// Los datos de la redacción de agentes: qué notas faltan editar, lo que editaron, el orden que decidió
+// el jefe de redacción y las traducciones. Acá no hay modelo: los que escriben son los subagentes de
+// eve (agent/subagents/editor, jefe, traductor y redactor), coordinados por el armado
+// (agent/tools/armar_diario.ts), que corre cada hora (agent/schedules/armado.ts).
 
 export interface Editada {
   titulo: string;
@@ -18,138 +12,147 @@ export interface Editada {
 export interface NotaEditada {
   firma: string; // cambia si cambia el texto leído: entonces se vuelve a editar
   fecha: string;
+  alcanza: boolean; // si el texto daba para el formato completo
   es: Editada;
   en: Editada;
 }
-
-// Lo que necesita de cada nota (la interfaz Nota completa vive en radar.ts).
-export interface ParaEditar {
+// Una nota curada que espera al editor, con el texto que se leyó de la fuente.
+export interface Pendiente {
   url: string;
+  firma: string;
   titulo: string;
   fuente: string;
-  brief_de?: string;
-  abstract?: string;
-  puntos?: string[];
-  fecha?: string;
+  sitio: string; // de dónde sale el texto (el blog de un post de X, por ejemplo)
+  texto: string;
+  recorte: boolean;
+  visto: string;
+}
+export interface Orden {
+  fecha: string;
+  orden: string[]; // urls del recorte de hoy, de la más importante a la menos
+  bajar: Array<{ url: string; motivo: string }>;
 }
 
-const CLAVE = "editor/notas-v1.json";
-const CLAVE_DUENOS = "editor/duenos-en-v1.json";
+export const CLAVES = {
+  pendientes: "editor/pendientes.json",
+  notas: "editor/notas-v1.json",
+  orden: "editor/orden.json",
+  traducciones: "editor/traducciones-en.json",
+};
 
-function hash(s: string): string {
+export function hash(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(36);
 }
 
-export const editorActivo = () => process.env.EDITOR_CON_MODELO === "1";
+async function leer<T>(clave: string, vacio: T): Promise<T> {
+  const { leerJSON } = await import("./store");
+  return (await leerJSON<T>(clave).catch(() => null)) ?? vacio;
+}
+async function escribir(clave: string, v: unknown): Promise<void> {
+  const { escribirJSON } = await import("./store");
+  await escribirJSON(clave, v).catch((e) => console.error(`[news_405] no se pudo guardar ${clave}`, e));
+}
 
-// Devuelve lo editado para cada URL: lo guardado siempre; lo nuevo, solo si el editor está activo.
-// `textos` es el texto leído de cada nota (los párrafos de la fuente original).
-export async function editarNotas(notas: ParaEditar[], textos: Map<string, string[]>): Promise<Record<string, NotaEditada>> {
-  const { leerJSON, escribirJSON } = await import("./store");
-  const guardadas = (await leerJSON<Record<string, NotaEditada>>(CLAVE).catch(() => null)) ?? {};
-  const out: Record<string, NotaEditada> = {};
-  const pendientes: Array<{ n: ParaEditar; firma: string; texto: string[] }> = [];
+export const leerEditadas = () => leer<Record<string, NotaEditada>>(CLAVES.notas, {});
+export const leerPendientes = () => leer<Record<string, Pendiente>>(CLAVES.pendientes, {});
+export const leerOrden = () => leer<Orden | null>(CLAVES.orden, null);
+export const leerTraducciones = () => leer<Record<string, string>>(CLAVES.traducciones, {});
+
+// Al armar el radar: anota las notas curadas que el editor todavía no hizo (o cuyo texto cambió).
+// Se suman a las que ya esperaban; lo de más de 4 días se va.
+export async function anotarPendientes(notas: Array<{ url: string; titulo: string; fuente: string; brief_de?: string; abstract?: string; portada?: boolean }>, textos: Map<string, string[]>): Promise<void> {
+  const [editadas, previas] = await Promise.all([leerEditadas(), leerPendientes()]);
+  const ahora = new Date().toISOString();
+  const limite = Date.now() - 4 * 864e5;
+  const out: Record<string, Pendiente> = Object.fromEntries(Object.entries(previas).filter(([u, p]) => Date.parse(p.visto) > limite && editadas[u]?.firma !== p.firma));
   for (const n of notas) {
-    const texto = textos.get(n.url) ?? [];
-    const firma = hash(n.titulo + "\n" + (n.abstract ?? "") + "\n" + texto.join("\n"));
-    const g = guardadas[n.url];
-    if (g) out[n.url] = g;
-    // Sin texto leído y sin brief no hay de dónde editar: queda como está.
-    if ((!g || g.firma !== firma) && (texto.length || n.abstract)) pendientes.push({ n, firma, texto });
+    const texto = (textos.get(n.url) ?? (n.abstract ? n.abstract.split(/\n\n+/) : [])).join("\n\n").slice(0, 9000);
+    if (!texto) continue;
+    const firma = hash(n.titulo + "\n" + texto);
+    if (editadas[n.url]?.firma === firma) {
+      delete out[n.url];
+      continue;
+    }
+    out[n.url] = { url: n.url, firma, titulo: n.titulo, fuente: n.fuente, sitio: n.brief_de ?? n.fuente.replace(/^X /, ""), texto, recorte: !!n.portada || !!out[n.url]?.recorte, visto: ahora };
   }
-  if (!editorActivo() || !pendientes.length) return out;
-
-  const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 40);
-  const nuevas: Record<string, NotaEditada> = {};
-  const cola = pendientes.slice(0, tope);
-  let i = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(6, cola.length) }, async () => {
-      while (i < cola.length) {
-        const p = cola[i++];
-        try {
-          const r = await editarUna(p.n, p.texto);
-          nuevas[p.n.url] = { firma: p.firma, fecha: new Date().toISOString(), ...r };
-        } catch (e) {
-          console.error(`[news_405] el editor no pudo con ${p.n.url}`, e);
-        }
-      }
-    }),
-  );
-  Object.assign(out, nuevas);
-  if (Object.keys(nuevas).length) {
-    // Se relee antes de escribir: otro período pudo haber guardado en el medio. Lo de más de 40 días se va.
-    const previas = (await leerJSON<Record<string, NotaEditada>>(CLAVE).catch(() => null)) ?? guardadas;
-    const limite = Date.now() - 40 * 864e5;
-    const todo = Object.fromEntries(Object.entries({ ...previas, ...nuevas }).filter(([, v]) => Date.parse(v.fecha) > limite));
-    await escribirJSON(CLAVE, todo).catch((e) => console.error("[news_405] no se pudo guardar lo editado", e));
-  }
-  return out;
+  await escribir(CLAVES.pendientes, out);
 }
 
-async function editarUna(n: ParaEditar, texto: string[]): Promise<{ es: Editada; en: Editada }> {
-  const { generateText, Output } = await import("ai");
-  const { z } = await import("zod");
-  const fuente = n.brief_de ?? n.fuente.replace(/^X /, "");
-  const cuerpo = (texto.length ? texto : [n.abstract ?? ""]).join("\n\n").slice(0, 9000);
-  const largo = cuerpo.length;
-  const hechos = largo > 5000 ? "de 6 a 8" : largo > 2500 ? "de 4 a 6" : largo > 900 ? "4" : "de 2 a 4";
-  const version = z.object({
-    titulo: z.string(),
-    brief: z.array(z.string()).min(1).max(3),
-    hechos: z.array(z.string()).min(1).max(8),
-    involucrados: z.array(z.object({ nombre: z.string(), rol: z.string() })).max(5),
-  });
-  const { output } = await generateText({
-    model: process.env.EDITOR_MODELO ?? "anthropic/claude-haiku-5.5",
-    output: Output.object({ schema: z.object({ es: version, en: version }) }),
-    system:
-      "Sos el editor de news_405, el diario del estudio mthd_405 (diseño, dirección de arte y desarrollo web, Buenos Aires). " +
-      "Te pasan una noticia: su título y el texto que se leyó de la fuente. La dejás armada con el formato del diario, en castellano y en inglés. " +
-      "Regla de oro: solo lo que dice el texto. No agregues datos, contexto ni nombres que no estén ahí. Nada de opinión, adjetivos de valor, pronósticos ni futurología. " +
-      "Cifras, fechas, nombres y lugares tal cual. Si el texto atribuye algo a alguien, decilo (\"según la empresa\"). " +
-      "Castellano rioplatense neutro (sin voseo marcado), frases cortas, sin muletillas; inglés claro y directo. " +
-      "El título: una frase que dice el hecho (quién hizo qué), sin dos puntos ni signos de pregunta, hasta 16 palabras. " +
-      "El brief: dos párrafos, tres solo si el texto da para más; cada párrafo de 2 a 3 frases. El primero dice qué pasó; el segundo, cómo o con qué detalles. " +
-      "Los hechos: frases sueltas que se entienden solas, cada una con un dato concreto que no esté ya dicho en el brief. " +
-      "Involucrados: las empresas, instituciones o personas que hacen algo en la noticia, con su rol en pocas palabras (\"lanzó el modelo\", \"lideró la ronda\"). " +
-      "No incluyas al medio que publica la nota salvo que sea parte de la noticia.",
-    prompt:
-      `Medio: ${n.fuente}. Fuente del texto: ${fuente}.\nTítulo original: ${n.titulo}\n` +
-      `Escribí ${hechos} hechos (menos si el texto no tiene tantos datos).\n\nTexto:\n\n${cuerpo}`,
-    maxOutputTokens: 3000,
-  });
-  return output;
+export async function guardarEditadas(nuevas: Record<string, NotaEditada>): Promise<void> {
+  if (!Object.keys(nuevas).length) return;
+  const previas = await leerEditadas();
+  const limite = Date.now() - 40 * 864e5;
+  const todo = Object.fromEntries(Object.entries({ ...previas, ...nuevas }).filter(([, v]) => Date.parse(v.fecha) > limite));
+  await escribir(CLAVES.notas, todo);
+  const pend = await leerPendientes();
+  for (const u of Object.keys(nuevas)) delete pend[u];
+  await escribir(CLAVES.pendientes, pend);
 }
 
-// Los datos de quién publica cada medio están escritos en castellano: el editor los pasa al inglés una
-// vez (y otra vez solo si cambian).
-export async function duenosEnIngles(duenos: Record<string, Dueno>): Promise<Record<string, Dueno> | undefined> {
-  const { leerJSON, escribirJSON } = await import("./store");
-  const firma = hash(JSON.stringify(duenos));
-  const g = await leerJSON<{ firma: string; duenos: Record<string, Dueno> }>(CLAVE_DUENOS).catch(() => null);
-  if (g?.firma === firma) return g.duenos;
-  if (!editorActivo()) return g?.duenos;
-  try {
-    const { generateText, Output } = await import("ai");
-    const { z } = await import("zod");
-    const campos = Object.fromEntries(Object.entries(duenos).map(([k, d]) => [k, { dueno: d.dueno, tipo: d.tipo, financiamiento: d.financiamiento, interes: d.interes, sede: d.sede }]));
-    const fila = z.object({ dueno: z.string(), tipo: z.string(), financiamiento: z.string(), interes: z.string(), sede: z.string() });
-    const { output } = await generateText({
-      model: process.env.EDITOR_MODELO ?? "anthropic/claude-haiku-5.5",
-      output: Output.object({ schema: z.object({ filas: z.array(z.object({ medio: z.string(), en: fila })) }) }),
-      system: "Traducís al inglés, tal cual, datos sobre quién es dueño de cada medio. No agregues ni saques nada. Los nombres propios quedan igual; las ciudades, con su nombre en inglés. Un campo vacío queda vacío.",
-      prompt: JSON.stringify(campos),
-      maxOutputTokens: 12000,
-    });
-    const en: Record<string, Dueno> = {};
-    for (const f of output.filas) if (duenos[f.medio]) en[f.medio] = { ...duenos[f.medio], ...f.en, tipo: f.en.tipo as Dueno["tipo"] };
-    await escribirJSON(CLAVE_DUENOS, { firma, duenos: en }).catch(() => undefined);
-    return en;
-  } catch (e) {
-    console.error("[news_405] el editor no pudo traducir los dueños", e);
-    return g?.duenos;
+export const guardarOrden = (o: Orden) => escribir(CLAVES.orden, o);
+
+export async function guardarTraducciones(nuevas: Record<string, string>): Promise<void> {
+  if (!Object.keys(nuevas).length) return;
+  await escribir(CLAVES.traducciones, { ...(await leerTraducciones()), ...nuevas });
+}
+
+// ---------- Controles del formato, en código ----------
+// El editor tiene instrucciones claras, pero lo que sale se revisa igual: si no cumple, se le pide que
+// la rehaga una vez; si igual no cumple, la nota no sale en el diario.
+
+const PALABRAS_ES = /\b(el|la|los|las|de|del|que|para|con|una|por|sus|según|también|empresa)\b/gi;
+const PALABRAS_EN = /\b(the|of|and|to|with|for|its|their|which|company|also|from)\b/gi;
+function idioma(s: string): "es" | "en" | "?" {
+  const es = (s.match(PALABRAS_ES) ?? []).length + (s.match(/[áéíóúñ¿¡]/gi) ?? []).length;
+  const en = (s.match(PALABRAS_EN) ?? []).length;
+  if (es + en < 3) return "?";
+  return es > en * 1.5 ? "es" : en > es * 1.5 ? "en" : "?";
+}
+
+export function problemas(e: { es: Editada; en: Editada }, hechosPedidos: number): string[] {
+  const p: string[] = [];
+  for (const l of ["es", "en"] as const) {
+    const v = e[l];
+    if (v.brief.length < 2) p.push(`${l}: el brief tiene que tener al menos dos párrafos`);
+    if (v.hechos.length < Math.min(4, hechosPedidos)) p.push(`${l}: faltan hechos (pedí ${hechosPedidos})`);
+    if (v.hechos.length > 8) p.push(`${l}: como mucho 8 hechos`);
+    const otro = l === "es" ? "en" : "es";
+    const malos = [v.titulo, ...v.brief, ...v.hechos].filter((s) => idioma(s) === otro);
+    if (malos.length) p.push(`${l}: hay texto en el otro idioma: "${malos[0].slice(0, 80)}"`);
   }
+  return p;
+}
+
+// Cuántos hechos pedir según el largo del texto de la fuente.
+export function hechosPara(texto: string): number {
+  const n = texto.length;
+  return n > 6000 ? 8 : n > 4000 ? 7 : n > 2500 ? 6 : n > 1500 ? 5 : 4;
+}
+
+// ---------- Lo que hay que traducir ----------
+// Los datos del diario que están escritos solo en castellano. Se juntan de lo que se sirve (radares y
+// ediciones) y el traductor los pasa al inglés una sola vez.
+const CLAVES_TEXTO = new Set(["kicker", "motivo", "motivo_lugar", "interes", "cuando", "ciudad", "pais", "dueno", "tipo", "financiamiento", "sede", "quien"]);
+const PARECE_ES = /\b(de|del|la|las|los|el|que|para|con|una|por|se|es|sus?|y)\b|[áéíóúñ¿¡]/i;
+
+export function textosEnCastellano(raiz: unknown): string[] {
+  const out = new Set<string>();
+  const ver = (v: unknown, clave: string, padre: string) => {
+    if (typeof v === "string") {
+      const t = v.trim();
+      const sirve = CLAVES_TEXTO.has(clave) || (clave === "titulo" && padre === "fuentes");
+      if (sirve && t.length > 1 && t.length < 600 && (clave === "ciudad" || clave === "pais" || clave === "kicker" || PARECE_ES.test(t))) out.add(t);
+      return;
+    }
+    if (Array.isArray(v)) return v.forEach((x) => ver(x, clave, clave));
+    if (v && typeof v === "object") {
+      const o = v as Record<string, unknown>;
+      if ("es" in o && "en" in o) return; // ya viene en los dos idiomas
+      for (const [k, x] of Object.entries(o)) ver(x, k, clave);
+    }
+  };
+  ver(raiz, "", "");
+  return [...out];
 }

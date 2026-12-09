@@ -60,6 +60,8 @@ export const Lugar = z.object({
 });
 export type Lugar = z.infer<typeof Lugar>;
 
+export const Involucrado = z.object({ nombre: z.string().min(1), rol: z.string().min(1) });
+
 export const Nota = z.object({
   id: z.string().min(1).describe("slug corto, único en la edición"),
   kicker: z.string().min(1).describe("Empresa o persona · tema, ej. 'Vercel · AI Gateway'"),
@@ -80,6 +82,10 @@ export const Nota = z.object({
     "Cómo le sirve al estudio: mercado, herramientas, clientes, proyectos. Va aparte de los hechos y se marca como lectura del estudio.",
   ),
   fuentes: z.array(Fuente).min(1),
+  involucrados: z
+    .object({ es: z.array(Involucrado).max(5), en: z.array(Involucrado).max(5) })
+    .optional()
+    .describe("Hasta cinco empresas o personas que aparecen en la nota, cada una con su papel en una frase corta, en los dos idiomas."),
   sin_verificar: Bi.optional().describe("Lo que no se pudo confirmar en fuente primaria."),
   origen: z
     .string()
