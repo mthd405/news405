@@ -2,7 +2,7 @@
 // hacen. Lo dispara el schedule, cada 3 horas (agent/schedules/armado.ts).
 //
 //   0. El buscador (Haiku, con búsqueda web) encuentra dónde leer las notas que no se pudieron leer.
-//   1. El editor de notas (Haiku) arma cada nota curada nueva, en castellano y en inglés. El código
+//   1. El editor de notas (Sonnet para las del recorte, Haiku para el resto) arma cada nota curada nueva, en castellano y en inglés. El código
 //      revisa el formato y el idioma; si no cumple, se la pide de nuevo una vez.
 //   2. El traductor (Haiku) pasa al inglés los datos que están escritos solo en castellano.
 //   3. El redactor (Haiku) escribe los hilos que cambiaron.
@@ -51,10 +51,10 @@ export default defineWorkflowTool({
       const lote = t.notas.slice(i, i + 5);
       const res = await Promise.all(
         lote.map(async (p) => {
-          let r = await pedir(ctx, "editor", p.mensaje, NotaSalida);
+          let r = await pedir(ctx, "editor", p.mensaje, NotaSalida, p.modelo);
           let prob = r ? await revisar(r, p.hechos) : ["sin respuesta"];
           if (r && prob.length) {
-            const r2 = await pedir(ctx, "editor", `${p.mensaje}\n\nTu versión anterior tenía estos problemas; corregilos:\n- ${prob.join("\n- ")}`, NotaSalida);
+            const r2 = await pedir(ctx, "editor", `${p.mensaje}\n\nTu versión anterior tenía estos problemas; corregilos:\n- ${prob.join("\n- ")}`, NotaSalida, p.modelo);
             if (r2) {
               r = r2;
               prob = await revisar(r2, p.hechos);
@@ -114,9 +114,9 @@ export default defineWorkflowTool({
   },
 });
 
-async function pedir<T extends z.ZodTypeAny>(ctx: Ctx, agente: string, mensaje: string, esquema: T): Promise<z.infer<T> | null> {
+async function pedir<T extends z.ZodTypeAny>(ctx: Ctx, agente: string, mensaje: string, esquema: T, modelo?: string): Promise<z.infer<T> | null> {
   try {
-    const res = await ctx.agent(agente).send(mensaje, { outputSchema: esquema, signal: ctx.abortSignal });
+    const res = await (modelo ? ctx.agent(agente, { model: modelo }) : ctx.agent(agente)).send(mensaje, { outputSchema: esquema, signal: ctx.abortSignal });
     const { data, status } = await res.result();
     return status === "failed" || data === undefined ? null : (data as z.infer<T>);
   } catch {
@@ -143,6 +143,8 @@ async function tareas() {
     return {
       url: p.url,
       firma: p.firma,
+      // Las notas del recorte (las que se leen primero) las escribe Sonnet, que escribe mejor; el resto, Haiku.
+      modelo: p.recorte ? (process.env.EDITOR_RECORTE_MODELO ?? "anthropic/claude-sonnet-5.5") : undefined,
       hechos,
       mensaje: `Medio: ${p.fuente}. El texto sale de: ${p.sitio}.\nTítulo original: ${p.titulo}\nEscribí ${hechos} hechos (menos si el texto no tiene tantos datos).\n\nTexto:\n\n${p.texto}`,
     };
