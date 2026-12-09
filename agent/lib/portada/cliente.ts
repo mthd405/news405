@@ -287,19 +287,19 @@ export const CLIENTE = String.raw`
 
     if (BV.paso === "texto") {
       h += '<h2 id="bv-t">' + L("¿Qué te interesa?", "What are you into?") + "</h2>" +
-        '<p class="bv-sub">' + L("Contanos con tus palabras qué hacés o qué estás mirando estos días. La redacción lo lee y te arma un recorte.",
-          "Tell us in your own words what you do or what you've been looking at lately. The newsroom reads it and builds your cut.") + "</p>" +
+        '<p class="bv-sub">' + L("Contanos en una o dos líneas qué hacés o qué venís mirando. Con eso te armamos el recorte.",
+          "Tell us in a line or two what you do or what you've been looking at. We'll build your cut from that.") + "</p>" +
         '<textarea id="bv-texto" rows="4" maxlength="' + IN.maxTexto + '" placeholder="' + esc(L(
           "Ej.: Soy diseñadora en un estudio chico de Buenos Aires. Hago identidades y me interesa cómo la IA está cambiando la tipografía.",
           "E.g.: I'm a designer at a small studio in Buenos Aires. I do brand identities and I'm curious how AI is changing type.")) + '">' + esc(BV.texto) + "</textarea>" +
         (BV.error ? '<p class="bv-error">' + esc(BV.error) + "</p>" : "") +
-        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="a-lista">' + L("Prefiero elegir de una lista", "I'd rather pick from a list") + "</button>" +
+        '<div class="bv-pie"><button type="button" class="bv-sec" data-bv="a-lista">' + L("Elegir de una lista", "Pick from a list") + "</button>" +
         '<button type="button" class="bv-ok" data-bv="leer"' + (BV.texto.trim().length < 8 || BV.leyendo ? " disabled" : "") + ">" +
-        (BV.leyendo ? L("Leyendo…", "Reading…") : L("Que lo lea la redacción", "Let the newsroom read it")) + "</button></div>";
+        (BV.leyendo ? L("Leyendo…", "Reading…") : L("Armar mi recorte", "Build my cut")) + "</button></div>";
     } else if (BV.paso === "lista" && BV.v === 2) {
-      h += '<h2 id="bv-t">' + (BV.resumen ? L("Esto entendimos", "Here's what we got") : L("Elegí lo que te interesa", "Pick what you're into")) + "</h2>" +
+      h += '<h2 id="bv-t">' + (BV.resumen ? L("¿Va por acá?", "Sound about right?") : L("Elegí lo que te interesa", "Pick what you're into")) + "</h2>" +
         '<p class="bv-sub">' + (BV.resumen ? esc(L(BV.resumen.es, BV.resumen.en)) + " " : "") +
-        L("Marcá de 2 a " + max + ". Podés sacar o sumar.", "Mark 2 to " + max + ". Add or remove any.") + "</p>" +
+        L("Tocá para sacar o sumar, hasta " + max + ".", "Tap to add or remove, up to " + max + ".") + "</p>" +
         IN.grupos.map(function (g) {
           return '<div class="bv-grupo"><p>' + esc(L(g.es, g.en)) + '</p><div class="bv-chips bv-cats bv-finos" role="group" aria-label="' + esc(L(g.es, g.en)) + '">' +
             IN.finos.filter(function (c) { return c.grupo === g.id; }).map(function (c) { return tarjeta(c, BV.cats.indexOf(c.id) >= 0, lleno); }).join("") + "</div></div>";
@@ -307,7 +307,7 @@ export const CLIENTE = String.raw`
         (BV.palabras.length ? '<div class="bv-palabras"><p>' + L("También sube lo que hable de", "Also moves up anything about") + '</p><div class="bv-chips">' +
           BV.palabras.map(function (p, i) { return '<button type="button" data-pal="' + i + '" aria-pressed="true">' + esc(p) + " &times;</button>"; }).join("") + "</div></div>" : "") +
         '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" de ", " of ") + max + "</span>" +
-        '<button type="button" class="bv-sec" data-bv="a-texto">&larr; ' + L("Contalo de nuevo", "Tell it again") + "</button>" +
+        '<button type="button" class="bv-sec" data-bv="a-texto">&larr; ' + L("Cambiar lo que conté", "Edit what I wrote") + "</button>" +
         '<button type="button" class="bv-ok" data-bv="seguir"' + (n < 2 ? " disabled" : "") + ">" + L("Seguir", "Next") + "</button></div>";
     } else if (BV.paso === "lista") {
       h += '<h2 id="bv-t">' + L("¿Qué te interesa?", "What are you into?") + "</h2>" +
