@@ -1,5 +1,5 @@
 // El armado del diario: reparte el trabajo de la redacción entre los subagentes de eve y guarda lo que
-// hacen. Lo dispara el schedule, cada 4 horas (agent/schedules/armado.ts).
+// hacen. Lo dispara el schedule, cada 3 horas (agent/schedules/armado.ts).
 //
 //   0. El buscador (Haiku, con búsqueda web) encuentra dónde leer las notas que no se pudieron leer.
 //   1. El editor de notas (Haiku) arma cada nota curada nueva, en castellano y en inglés. El código

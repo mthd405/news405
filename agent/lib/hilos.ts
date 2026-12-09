@@ -119,7 +119,7 @@ export function armarHilos(todas: NotaHilo[]): HiloArmado[] {
 }
 
 // Los hilos escritos: los escribe el redactor de hilos (agent/subagents/redactor), desde el armado de
-// cada 4 horas (agent/tools/armar_diario.ts). Acá se lee lo guardado: se muestra lo que ya está escrito,
+// cada 3 horas (agent/tools/armar_diario.ts). Acá se lee lo guardado: se muestra lo que ya está escrito,
 // y si el hilo sumó o perdió alguna nota, se muestra lo anterior hasta que el redactor lo reescriba.
 export const firmaHilo = (h: HiloArmado) => h.notas.map((n) => n.id).sort().join(",");
 

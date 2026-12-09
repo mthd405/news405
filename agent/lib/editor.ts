@@ -1,7 +1,7 @@
 // Los datos de la redacción de agentes: qué notas faltan editar, lo que editaron, el orden que decidió
 // el jefe de redacción y las traducciones. Acá no hay modelo: los que escriben son los subagentes de
 // eve (agent/subagents/editor, jefe, traductor y redactor), coordinados por el armado
-// (agent/tools/armar_diario.ts), que corre cada 4 horas (agent/schedules/armado.ts).
+// (agent/tools/armar_diario.ts), que corre cada 3 horas (agent/schedules/armado.ts).
 
 export interface Editada {
   titulo: string;

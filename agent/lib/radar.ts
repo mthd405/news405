@@ -216,7 +216,7 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
     // Copia: radar() guarda el suyo en caché y la redacción cambia las notas (formato, orden).
     const d = structuredClone(await radar(horas));
     // La redacción de agentes: se anotan las notas curadas que el editor todavía no hizo (las edita el
-    // armado de cada 4 horas) y se aplica lo que ya hicieron: notas editadas, orden del recorte, traducciones.
+    // armado de cada 3 horas) y se aplica lo que ya hicieron: notas editadas, orden del recorte, traducciones.
     const { anotarPendientes } = await import("./editor");
     await anotarPendientes(d.notas.filter((n) => n.portada || n.ampliada), TEXTOS).catch((e) => console.error("[news_405] no se pudo anotar lo pendiente", e));
     await aplicarRedaccion(d, horas);
