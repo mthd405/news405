@@ -197,7 +197,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 21;
+const VERSION_CURADURIA = 22;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
