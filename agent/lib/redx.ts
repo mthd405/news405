@@ -24,6 +24,8 @@ interface PostRed {
   respuesta: boolean;
   imagen?: string;
   enlace?: string; // el sitio al que apunta (tarjeta o primer link)
+  enlaceUrl?: string; // ese link completo
+  video?: boolean; // la imagen es el primer cuadro de un video (suele ser un cartel o negro)
   tarjeta?: string; // título de la tarjeta del link
   por: string; // en qué cuenta de la red apareció (el autor o quien lo reposteó)
   cita?: string; // el post que cita, si es una cita
@@ -112,6 +114,8 @@ function aPost(t: FxPost, por: string): PostRed {
     respuesta: Boolean(t.replying_to),
     imagen: t.media?.photos?.[0]?.url ?? t.media?.videos?.[0]?.thumbnail_url,
     enlace: link ? dominio(link) : undefined,
+    enlaceUrl: link,
+    video: !t.media?.photos?.length && Boolean(t.media?.videos?.length),
     tarjeta: t.embed_card?.title,
     por,
     cita: t.quote?.url,
@@ -191,6 +195,7 @@ export async function itemsDeRed(desde: Date): Promise<Item[]> {
         resumen: [texto.slice(0, 400), p.tarjeta].filter(Boolean).join(" · "),
         puntaje: p.likes || undefined,
         imagen: p.imagen,
+        imagenDe: p.video && p.enlaceUrl ? p.enlaceUrl : undefined,
         under: p.seguidores < 50000,
         quien: `${p.nombre}${p.bio ? `: ${p.bio}` : ""} (${p.seguidores.toLocaleString("es-AR")} seguidores en X)`,
         ecos: ecosRed.length ? ecosRed : undefined,

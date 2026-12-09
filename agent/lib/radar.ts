@@ -30,6 +30,7 @@ export interface Nota {
   fecha?: string;
   resumen?: string;
   imagen?: string;
+  imagen_de?: string; // de dónde sacar una imagen mejor (se usa al armar y se borra)
   lugar?: Lugar;
   motivo_lugar?: string; // por qué está en ese lugar del mapa
   puntaje: number;
@@ -72,6 +73,8 @@ export interface Radar {
   fuentes: FuenteResumen[];
   errores: Array<{ fuente: string; error: string }>;
   duenos: Record<string, Dueno>;
+  // El título y el artículo de cada hilo, escritos por el agente de los hilos (ver lib/hilos.ts).
+  hilos_escritos?: Record<string, { es: { titulo: string; parrafos: string[] }; en: { titulo: string; parrafos: string[] } }>;
 }
 
 // Id corto y estable para cada nota (sirve de ancla en la URL: #/n/abc123).
@@ -101,6 +104,13 @@ export function ubicarItem(it: Item): { lugar: Lugar; motivo: string } | null {
 }
 
 // Corre `fn` sobre la lista con a lo sumo `n` tareas a la vez.
+// Los releases de GitHub traen el avatar del dueño a 60 px; la tarjeta del repo se ve mucho mejor.
+function mejorImagen(it: Item): string | undefined {
+  const gh = it.url.match(/^https:\/\/github\.com\/([^/]+)\/([^/#?]+)/);
+  if (gh && (!it.imagen || /avatars\.githubusercontent\.com/.test(it.imagen))) return `https://opengraph.githubassets.com/1/${gh[1]}/${gh[2]}`;
+  return it.imagen;
+}
+
 async function deA<T, R>(lista: T[], n: number, fn: (x: T, k: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(lista.length);
   let i = 0;
@@ -137,19 +147,23 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 5;
+const VERSION_CURADURIA = 9;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
 // Lo guardado se sirve al instante. Si está viejo (más de 20 min para hoy, 6 h para la semana y el mes)
 // se sirve igual y se rearma en segundo plano con `fondo`, para la próxima visita. Solo se espera el
 // armado cuando no hay nada guardado (o tiene más de 30 h).
-export async function radarGuardado(horas: number, forzar = false, fondo?: (p: Promise<unknown>) => void): Promise<Radar> {
+export async function radarGuardado(horas: number, forzar = false, fondo?: (p: Promise<unknown>) => void, escribir = false): Promise<Radar> {
   const { leerJSON, escribirJSON } = await import("./store");
   // La versión va en la clave: cuando cambia la curaduría, lo guardado con la anterior no se sirve.
   const clave = `radar/v${VERSION_CURADURIA}/${horas}.json`;
   const armar = async () => {
     const d = await radar(horas);
+    // Los hilos: lo que el agente ya escribió se suma siempre; escribir hilos nuevos, solo desde el schedule.
+    const { armarHilos, escribirHilos } = await import("./hilos");
+    const escritos = await escribirHilos(armarHilos(d.notas), horas, escribir).catch(() => ({}));
+    d.hilos_escritos = Object.fromEntries(Object.entries(escritos).map(([id, w]) => [id, { es: w.es, en: w.en }]));
     await escribirJSON(clave, d).catch((e) => console.error(`[news_405] no se pudo guardar ${clave}`, e));
     return d;
   };
@@ -211,7 +225,8 @@ async function armarRadar(horas: number): Promise<Radar> {
       tema: c.tema ?? it.tema,
       fecha: it.fecha,
       resumen: it.resumen,
-      imagen: it.imagen,
+      imagen: mejorImagen(it),
+      imagen_de: it.imagenDe,
       lugar: u?.lugar,
       motivo_lugar: u?.motivo,
       puntaje: c.puntaje,
@@ -239,6 +254,14 @@ async function armarRadar(horas: number): Promise<Radar> {
     .filter((n) => (n.portada || n.ampliada) && !n.fuente.startsWith("GitHub ") && n.fuente !== "Hacker News")
     .slice(0, horas > 200 ? 80 : horas > 48 ? 60 : 44);
   const leidas = await deA(aLeer, 8, (n) => citasDe(n.url).catch(() => undefined));
+
+  // Imágenes pobres: un post de X con video trae el primer cuadro (un "Introducing" sobre negro). Si el
+  // post linkea a un sitio, se usa la imagen de ese sitio.
+  await deA(aLeer.filter((n) => n.imagen_de), 6, async (n) => {
+    const c = await citasDe(n.imagen_de!).catch(() => undefined);
+    if (c?.imagen) n.imagen = c.imagen;
+  });
+  for (const n of notas) delete n.imagen_de;
 
   // Si el medio no deja leer la nota (403, muro), el brief sale de la misma noticia en otro medio del cruce.
   const prestados = await deA(aLeer, 6, async (n, k) => {

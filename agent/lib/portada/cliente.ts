@@ -377,9 +377,9 @@ export const CLIENTE = String.raw`
   // ---------- Hoy: la portada ----------
   // El titular de la portada. Provisorio: hay una lista de alternativas para que elija el equipo.
   function titular(per) {
-    return per === "mes" ? L("Lo que vale la pena saber de este mes.", "What's worth knowing this month.")
-      : per === "semana" ? L("Lo que vale la pena saber de esta semana.", "What's worth knowing this week.")
-      : L("Lo que vale la pena saber hoy.", "What's worth knowing today.");
+    return per === "mes" ? L("El recorte del mes.", "This month's cut.")
+      : per === "semana" ? L("El recorte de la semana.", "This week's cut.")
+      : L("El recorte de hoy.", "Today's cut.");
   }
 
   // ¿La edición ya cuenta esta nota? Sí, si cita su link o el de alguna nota de su mismo cruce.
@@ -474,6 +474,50 @@ export const CLIENTE = String.raw`
       '<span class="n">' + h.notas.length + "</span>" + L(" noticias conectadas", " connected stories") + ciudadesTexto(h) + ".</p>" +
       '<a class="ir sec" href="#/' + (PERIODO !== "hoy" ? "?p=" + PERIODO : "") + '">' + L("Cerrar el hilo", "Close thread") + "</a></div>";
   }
+  // El texto de un hilo: el que escribió el agente de los hilos (título y artículo) o, si todavía no
+  // hay, uno armado con la primera frase de cada noticia, en orden. Pasó esto, esto y esto.
+  function escritoHilo(h) {
+    var w = R && R.hilos_escritos && R.hilos_escritos[h.id];
+    return w ? (w[lang()] || w.es) : null;
+  }
+  function primeraFrase(n) {
+    var t = String(n.abstract || n.resumen || "").split(/\n\n/)[0];
+    var f = t.split(/(?<=[.!?])\s+(?=[A-Z0-9“"¿¡ÁÉÍÓÚÑ])/)[0] || n.titulo;
+    return f.length > 240 ? f.slice(0, 237).replace(/\s+\S*$/, "") + "…" : f;
+  }
+  function parrafosHilo(h) {
+    var w = escritoHilo(h);
+    if (w) return w.parrafos;
+    var orden = h.notas.slice().sort(function (a, b) { return Date.parse(a.fecha || 0) - Date.parse(b.fecha || 0); });
+    var cuantos = Math.min(5, Math.max(1, Math.ceil(orden.length / 2))), por = Math.ceil(orden.length / cuantos), out = [];
+    for (var i = 0; i < orden.length; i += por) out.push(orden.slice(i, i + por).map(function (n) {
+      return (n.ed ? L("Redacción news_405", "news_405 newsroom") : n.fuente) + ": " + primeraFrase(n);
+    }).join(" "));
+    return out;
+  }
+  function articuloHilo(h) {
+    var w = escritoHilo(h);
+    return '<article class="hilo-art"><p class="hilo-kicker"><span class="hilo-ico" aria-hidden="true"></span>' + L("Hilo", "Thread") + " · " + esc(h.nombre) + " · " +
+      '<span class="n">' + h.notas.length + "</span>" + L(" noticias conectadas", " connected stories") + ciudadesTexto(h) + "</p>" +
+      "<h2>" + esc(w ? w.titulo : h.nombre) + "</h2>" +
+      parrafosHilo(h).map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("") +
+      '<p class="atrib">' + (w ? L("Lo escribió el agente de los hilos con las notas de abajo. Solo hechos.", "Written by the threads agent from the stories below. Facts only.")
+        : L("Armado con la primera frase de cada noticia, en el orden en que pasaron.", "Built from the first sentence of each story, in the order they happened.")) + "</p>" +
+      '<div class="hilo-pie"><span>' + L("Para profundizar, cada noticia abajo.", "To go deeper, each story below.") + "</span>" +
+      '<a class="ir sec" href="' + hrefHilos() + '">' + L("Todos los hilos", "All threads") + "</a></div></article>";
+  }
+  function hrefHilos() { return "#/?" + (PERIODO !== "hoy" ? "p=" + PERIODO + "&" : "") + "tema=hilos"; }
+  function listaHilos() {
+    var hs = hilosActuales();
+    if (!hs.length) return '<div class="vacio">' + L("No hay noticias conectadas en este período. Probá en la semana o el mes.", "No connected stories in this period. Try the week or the month.") + "</div>";
+    return '<div class="hilos-lista">' + hs.map(function (h) {
+      var w = escritoHilo(h);
+      var bajada = w ? w.parrafos[0] : h.notas.slice(0, 3).map(function (n) { return n.titulo; }).join(" · ");
+      return '<a class="hilo-tarjeta" href="' + hrefHilo(h.id) + '"><span class="hilo-kicker"><span class="hilo-ico" aria-hidden="true"></span>' + esc(h.nombre) + "</span>" +
+        "<b>" + esc(w ? w.titulo : h.nombre) + "</b><p>" + esc(bajada.length > 260 ? bajada.slice(0, 257).replace(/\s+\S*$/, "") + "…" : bajada) + "</p>" +
+        "<small>" + h.notas.length + L(" noticias", " stories") + (h.ciudades.length ? " · " + h.ciudades.slice(0, 4).map(function (c) { return esc(c.lugar.ciudad); }).join(", ") : "") + "</small></a>";
+    }).join("") + "</div>";
+  }
   // En cada nota: con qué otras noticias del período está conectada.
   function conexiones(n) {
     var hs = hilosDeNota(n);
@@ -513,7 +557,7 @@ export const CLIENTE = String.raw`
     // Sin filtro, arriba van las notas de la redacción: lo que ellas ya cuentan no se repite abajo.
     var lista = r.hilo ? (hilo ? hilo.notas : []) : propio ? mio : r.ciudad
       ? curadas().filter(function (n) { return n.lugar && n.lugar.ciudad === r.ciudad; })
-      : r.tema
+      : r.tema && r.tema !== "hilos"
         ? base.filter(function (n) { return n.tema === r.tema; })
         : eds.concat(base.filter(function (n) { return !(ED.length && enEdicion(n)); }));
 
@@ -546,11 +590,14 @@ export const CLIENTE = String.raw`
       ORDEN_TEMAS.map(function (t) {
         return '<a href="' + q(t, amp ? "ampliada" : "") + '" aria-pressed="' + (r.tema === t) + '">' + nombreTema(t) + "<sup>" + (cuenta[t] || 0) + "</sup></a>";
       }).join("") +
+      // Hilos va aparte y marcado distinto: no es un tema, son las noticias conectadas entre sí.
+      '<a class="tema-hilos" href="' + q("hilos", "") + '" aria-pressed="' + (r.tema === "hilos" || !!r.hilo) + '"><span class="hilo-ico" aria-hidden="true"></span>' + L("Hilos", "Threads") + "<sup>" + hilosActuales().length + "</sup></a>" +
       (r.ciudad ? '<a class="chip" href="#/">' + esc(r.ciudad) + " &times;</a>" : "") + "</div>";
 
+    if (r.tema === "hilos" && !r.hilo) return h + listaHilos();
     if (r.hilo) {
       if (!hilo) return h + '<div class="vacio">' + L("Ese hilo no aparece en este período. ", "That thread is not in this period. ") + '<a href="#/?p=mes">' + L("Probá en el mes", "Try the month") + "</a></div>";
-      h += cabezaHilo(hilo);
+      h += articuloHilo(hilo);
     }
     if (D.prueba && eds.length) h += avisoPrueba();
     if (!lista.length) return h + '<div class="vacio">' + L("Nada en el recorte para este tema ahora.", "Nothing in the cut for this topic right now.") + "</div>";
@@ -952,7 +999,7 @@ export const CLIENTE = String.raw`
 
     function mostrar(r) {
       var notas = curadas();
-      if (r.vista === "hoy" && r.tema) notas = notas.filter(function (n) { return n.tema === r.tema; });
+      if (r.vista === "hoy" && r.tema && r.tema !== "hilos") notas = notas.filter(function (n) { return n.tema === r.tema; });
       var ciudades = porCiudad(notas);
       g.datos(ciudades, ED.map(function (e) { return e.lugar; }));
 
@@ -982,8 +1029,8 @@ export const CLIENTE = String.raw`
         // Donde se juntan varias noticias del hilo, un anillo: ahí está el nexo.
         h.ciudades.forEach(function (c) { if (c.n >= 2 || h.ciudades.length === 1) nodos.push({ lon: c.lugar.lon, lat: c.lugar.lat, n: c.n }); });
         return { id: h.id, nombre: h.nombre, n: h.notas.length, lineas: ls, nodos: nodos };
-      }), hiloSel, VER_HILOS);
-      var conHilos = VER_HILOS || !!elegido;
+      }), hiloSel, VER_HILOS || r.tema === "hilos");
+      var conHilos = VER_HILOS || !!elegido || r.tema === "hilos";
       var boton = document.getElementById("ver-hilos");
       boton.setAttribute("aria-pressed", String(conHilos));
       document.getElementById("c-hilos").textContent = hs.length || "";
@@ -1009,7 +1056,7 @@ export const CLIENTE = String.raw`
         : sel && sel.ciudad
         ? "<b>" + esc(sel.ciudad) + "</b>"
         : L("Dónde pasa · ", "Where it happens · ") + "<b>" + ciudades.length + "</b>" + (ciudades.length === 1 ? L(" ciudad", " city") : L(" ciudades", " cities"));
-      document.getElementById("rotulo-der").textContent = r.tema ? nombreTema(r.tema) : "";
+      document.getElementById("rotulo-der").textContent = r.tema === "hilos" ? L("Hilos", "Threads") : r.tema ? nombreTema(r.tema) : "";
       if (conHilos) {
         document.getElementById("ciudades").innerHTML = hs.length ? hs.map(function (h) {
           return '<li><a href="' + hrefHilo(h.id) + '"' + (h.id === hiloSel ? ' aria-current="true"' : "") + '><span><span class="hilo-ico" aria-hidden="true"></span>' + esc(h.nombre) + "</span><span>" +

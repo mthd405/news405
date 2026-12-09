@@ -77,6 +77,26 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .ver-hilos sup{font-size:10px;opacity:.7;vertical-align:0}
 .hilo-ico{display:inline-block;width:12px;height:7px;margin-right:7px;vertical-align:1px;background:radial-gradient(circle at 2px 3.5px,var(--rojo) 1.6px,transparent 2px),radial-gradient(circle at 10px 3.5px,var(--rojo) 1.6px,transparent 2px),linear-gradient(var(--rojo),var(--rojo)) 2px 3px/8px 1px no-repeat}
 .meta .hilo-tag{color:var(--dim)}
+/* Hilos: la pestaña va marcada aparte (borde rojo punteado), la lista son tarjetas y cada hilo abre con su artículo. */
+.temas a.tema-hilos{border:1px dashed var(--rojo);margin-left:6px}
+.temas a.tema-hilos[aria-pressed=true]{background:var(--rojo);color:#fff;border-style:solid}
+.temas a.tema-hilos[aria-pressed=true] .hilo-ico{filter:brightness(0) invert(1)}
+.hilos-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1px;background:var(--linea);border:1px solid var(--linea);margin:0 0 32px}
+.hilo-tarjeta{display:flex;flex-direction:column;gap:10px;padding:20px;background:var(--bg);text-decoration:none;color:var(--texto);transition:background .2s}
+.hilo-tarjeta:hover,.hilo-tarjeta:focus-visible{background:var(--bg-2)}
+.hilo-tarjeta b{font-size:21px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
+.hilo-tarjeta p{font-size:14px;line-height:1.45;color:var(--dim);margin:0}
+.hilo-tarjeta small{font-family:var(--mono);font-size:11.5px;color:var(--mute);margin-top:auto}
+.hilo-kicker{font-family:var(--mono);font-size:12px;color:var(--rojo)}
+.hilo-art{max-width:70ch;margin:0 0 36px;padding:0 0 28px;border-bottom:1px solid var(--linea)}
+.hilo-art .hilo-kicker{color:var(--dim);margin:0 0 14px}
+.hilo-art .hilo-kicker b{color:var(--texto)}
+.hilo-art .hilo-kicker .n{color:var(--rojo)}
+.hilo-art h2{font-size:clamp(28px,3.2vw,42px);line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0 0 20px}
+.hilo-art p{font-size:18px;line-height:1.55;color:#cfcfcf;margin:0 0 14px}
+.hilo-art p.atrib{font-family:var(--mono);font-size:11.5px;color:var(--mute);margin:18px 0 0}
+.hilo-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;font-size:14px;color:var(--dim)}
+.hilo-art .ir{margin:0}
 .hilo-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:14px 16px;margin:0 0 22px;border:1px solid var(--linea);border-left:2px solid var(--rojo);border-radius:4px;background:var(--bg-2)}
 .hilo-cab p{font-size:15px;color:var(--dim);max-width:64ch}
 .hilo-cab b{color:var(--texto);font-weight:600}

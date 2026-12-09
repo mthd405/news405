@@ -56,3 +56,122 @@ export const HILOS: Hilo[] = [
   { id: "tipografia", es: "Tipografía", en: "Type", re: P(String.raw`fonts?|typefaces?|tipograf\w+|type foundry`) },
   { id: "argentina", es: "Argentina", en: "Argentina", re: P(String.raw`argentin\w+|buenos aires|f\.inc`) },
 ];
+
+// ---------- Los hilos del período, del lado del servidor, y su artículo ----------
+// La página los arma igual (con las notas de la edición del día además); acá se arman para que un
+// agente escriba el título y el artículo de cada hilo. Se guarda por hilo y por las notas que tiene:
+// si el hilo no cambia, no se vuelve a escribir (y no se vuelve a gastar).
+
+export interface NotaHilo {
+  id: string;
+  titulo: string;
+  fuente: string;
+  fecha?: string;
+  resumen?: string;
+  abstract?: string;
+  cruce?: string;
+  clase: string;
+  puntaje: number;
+  portada?: boolean;
+  ampliada?: boolean;
+  lugar?: { ciudad: string };
+}
+
+export interface HiloArmado {
+  id: string;
+  notas: NotaHilo[];
+}
+
+export interface HiloEscrito {
+  notas: string; // las notas con las que se escribió (ids ordenados): si cambian, se reescribe
+  es: { titulo: string; parrafos: string[] };
+  en: { titulo: string; parrafos: string[] };
+}
+
+export function armarHilos(todas: NotaHilo[]): HiloArmado[] {
+  const curadas = todas.filter((n) => n.portada || n.ampliada);
+  const ids = new Set(curadas.map((n) => n.id));
+  const resto = todas.filter((n) => !ids.has(n.id) && n.clase === "noticia" && n.puntaje >= 2).sort((a, b) => b.puntaje - a.puntaje);
+  const out: Array<HiloArmado & { c: number }> = [];
+  for (const h of HILOS) {
+    const rx = new RegExp(h.re, "i");
+    const toca = (n: NotaHilo) => rx.test(n.titulo + (h.bajada ? " " + (n.resumen ?? "") : ""));
+    const historias = new Set<string>();
+    const sumar = (n: NotaHilo, a: NotaHilo[]) => {
+      const c = n.cruce ?? n.id;
+      if (historias.has(c) || !toca(n)) return;
+      historias.add(c);
+      a.push(n);
+    };
+    const mias: NotaHilo[] = [];
+    const otras: NotaHilo[] = [];
+    curadas.forEach((n) => sumar(n, mias));
+    if (!mias.length || (curadas.length > 10 && mias.length > curadas.length * 0.4)) continue;
+    resto.forEach((n) => otras.length < 4 && sumar(n, otras));
+    if (mias.length < 2 && mias.length + otras.length < 3) continue;
+    mias.sort((a, b) => b.puntaje - a.puntaje);
+    out.push({ id: h.id, notas: [...mias, ...otras].slice(0, 10), c: mias.length });
+  }
+  return out
+    .sort((a, b) => b.c - a.c || b.notas.length - a.notas.length)
+    .slice(0, 18)
+    .map(({ id, notas }) => ({ id, notas }));
+}
+
+// El agente de los hilos: lee las notas de un hilo y escribe un título y un artículo corto que cuenta
+// qué pasó, en orden ("pasó esto, esto y esto"). Solo hechos. Se activa con HILOS_CON_MODELO=1 y usa
+// un modelo chico (HILOS_MODELO); el tope es la cantidad de hilos que escribe por corrida.
+export async function escribirHilos(hilos: HiloArmado[], horas: number, escribir: boolean): Promise<Record<string, HiloEscrito>> {
+  const { leerJSON, escribirJSON } = await import("./store");
+  const clave = `hilos-escritos/${horas}.json`;
+  const guardados = (await leerJSON<Record<string, HiloEscrito>>(clave).catch(() => null)) ?? {};
+  const out: Record<string, HiloEscrito> = {};
+  const firma = (h: HiloArmado) => h.notas.map((n) => n.id).sort().join(",");
+  const pendientes: HiloArmado[] = [];
+  for (const h of hilos) {
+    const g = guardados[h.id];
+    // Si el hilo sumó o perdió alguna nota, se reescribe; mientras tanto se muestra lo anterior.
+    if (g) out[h.id] = g;
+    if (!g || g.notas !== firma(h)) pendientes.push(h);
+  }
+  const activo = escribir && process.env.HILOS_CON_MODELO === "1";
+  if (!activo || !pendientes.length) return out;
+
+  const tope = Number(process.env.HILOS_POR_CORRIDA ?? 8);
+  for (const h of pendientes.slice(0, tope)) {
+    try {
+      out[h.id] = { notas: firma(h), ...(await redactarHilo(h)) };
+    } catch (e) {
+      console.error(`[news_405] no se pudo escribir el hilo ${h.id}`, e);
+    }
+  }
+  await escribirJSON(clave, { ...guardados, ...out }).catch((e) => console.error("[news_405] no se pudo guardar los hilos", e));
+  return out;
+}
+
+async function redactarHilo(h: HiloArmado): Promise<Omit<HiloEscrito, "notas">> {
+  const { generateText, Output } = await import("ai");
+  const { z } = await import("zod");
+  const def = HILOS.find((x) => x.id === h.id);
+  const notas = [...h.notas]
+    .sort((a, b) => Date.parse(a.fecha ?? "0") - Date.parse(b.fecha ?? "0"))
+    .map((n, i) => `${i + 1}. [${(n.fecha ?? "").slice(0, 10)} · ${n.fuente}${n.lugar ? " · " + n.lugar.ciudad : ""}] ${n.titulo}\n${(n.abstract ?? n.resumen ?? "").slice(0, 1200)}`)
+    .join("\n\n");
+  const parrafos = Math.min(5, Math.max(2, Math.ceil(h.notas.length / 2)));
+  const texto = z.object({ titulo: z.string(), parrafos: z.array(z.string()).min(1).max(5) });
+  const { output } = await generateText({
+    model: process.env.HILOS_MODELO ?? "anthropic/claude-haiku-5.5",
+    output: Output.object({ schema: z.object({ es: texto, en: texto }) }),
+    system:
+      "Sos la redacción de news_405, el diario del estudio mthd_405 (diseño, dirección de arte y desarrollo web, Argentina). " +
+      "Te pasan noticias distintas que están conectadas (un hilo) y escribís un artículo corto que cuenta qué pasó, en orden: pasó esto, después esto, después esto. " +
+      "Solo hechos que estén en las notas: nada de opinión, adjetivos de valor, pronósticos ni futurología. Cifras, fechas, nombres y lugares tal cual. " +
+      "Nombrá el medio cuando un dato sale de uno solo. Español rioplatense neutro, frases cortas, sin muletillas. " +
+      "El título: corto (hasta 8 palabras), concreto, que diga qué une a las noticias; sin dos puntos ni signos de pregunta.",
+    prompt:
+      `Hilo: ${def?.es ?? h.id}. Escribí ${parrafos} párrafo${parrafos > 1 ? "s" : ""} (como mucho 5), uno por momento o por tema, de 2 a 4 frases cada uno. ` +
+      `Devolvé el mismo texto en español (es) y en inglés (en).\n\nNotas:\n\n${notas}`,
+    maxOutputTokens: 2500,
+  });
+  return output;
+}

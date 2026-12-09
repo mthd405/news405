@@ -13,6 +13,7 @@ export interface Item {
   puntaje?: number; // votos o puntos (Hacker News, Bluesky)
   primaria?: boolean;
   imagen?: string; // la imagen que trae el feed (o la og:image de la nota, si se buscó)
+  imagenDe?: string; // si la imagen es pobre (el primer cuadro de un video), dónde buscar una mejor: el link del post
   under?: boolean; // lo marca quien lo lee (X); si falta, decide la curaduría por la fuente
   quien?: string; // quién lo publica, cuando la fuente es una persona o una cuenta (X)
   ecos?: string[]; // cuentas de la red del estudio que lo levantaron
