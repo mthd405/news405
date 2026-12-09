@@ -1,5 +1,5 @@
 // El armado del diario: reparte el trabajo de la redacción entre los subagentes de eve y guarda lo que
-// hacen. Lo dispara el schedule de cada hora (agent/schedules/armado.ts).
+// hacen. Lo dispara el schedule, cada 4 horas (agent/schedules/armado.ts).
 //
 //   0. El buscador (Haiku, con búsqueda web) encuentra dónde leer las notas que no se pudieron leer.
 //   1. El editor de notas (Haiku) arma cada nota curada nueva, en castellano y en inglés. El código
@@ -233,7 +233,7 @@ async function guardarHilo(horas: number, id: string, firma: string, r: z.infer<
   await guardarHilos(horas, { [id]: { notas: firma, es: r.es, en: r.en } });
 }
 
-// El jefe solo trabaja si cambió algo en el recorte de hoy o si su orden ya tiene más de 6 horas.
+// El jefe solo trabaja si cambió algo en el recorte de hoy o si su orden ya tiene más de 11 horas.
 async function paraElJefe(huboNuevas: boolean) {
   "use step";
   const { radaresGuardados, aplicarRedaccion } = await import("../lib/radar");
@@ -242,7 +242,7 @@ async function paraElJefe(huboNuevas: boolean) {
   const hoy = (await radaresGuardados()).find((r) => r.horas === 48);
   if (!hoy) return null;
   const previa = await leerOrden();
-  if (!huboNuevas && previa && Date.now() - Date.parse(previa.fecha) < 6 * 3.6e6) return null;
+  if (!huboNuevas && previa && Date.now() - Date.parse(previa.fecha) < 11 * 3.6e6) return null;
   await aplicarRedaccion(hoy.d, 48);
   const cand = hoy.d.notas.filter((n) => n.curada0 === 2).sort((a, b) => (b.puntaje0 ?? b.puntaje) - (a.puntaje0 ?? a.puntaje));
   if (cand.length < 3) return null;
