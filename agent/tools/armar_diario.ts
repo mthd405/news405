@@ -21,7 +21,7 @@ const Version = z.object({
 });
 const NotaSalida = z.object({ alcanza: z.boolean(), es: Version, en: Version });
 const OrdenSalida = z.object({ orden: z.array(z.string()), bajar: z.array(z.object({ id: z.string(), motivo: z.string() })) });
-const TradSalida = z.object({ textos: z.array(z.string()) });
+const TradSalida = z.object({ textos: z.array(z.object({ n: z.number(), en: z.string() })) });
 const HiloTexto = z.object({ titulo: z.string(), parrafos: z.array(z.string()) });
 const HiloSalida = z.object({ es: HiloTexto, en: HiloTexto });
 
@@ -44,7 +44,7 @@ export default defineWorkflowTool({
         lote.map(async (p) => {
           let r = await pedir(ctx, "editor", p.mensaje, NotaSalida);
           let prob = r ? await revisar(r, p.hechos) : ["sin respuesta"];
-          if (r && prob.length && r.alcanza) {
+          if (r && prob.length) {
             const r2 = await pedir(ctx, "editor", `${p.mensaje}\n\nTu versión anterior tenía estos problemas; corregilos:\n- ${prob.join("\n- ")}`, NotaSalida);
             if (r2) {
               r = r2;
@@ -58,14 +58,15 @@ export default defineWorkflowTool({
     }
     await guardarNotas(editadas);
 
-    // 2. El traductor, en tandas de 50 textos.
+    // 2. El traductor, en tandas de 30 textos.
     let traducidos = 0;
-    for (let i = 0; i < t.traducir.length; i += 50) {
-      const tanda = t.traducir.slice(i, i + 50);
+    for (let i = 0; i < t.traducir.length; i += 30) {
+      const tanda = t.traducir.slice(i, i + 30);
       const r = await pedir(ctx, "traductor", tanda.map((s, k) => `${k + 1}. ${s}`).join("\n"), TradSalida);
-      if (r && r.textos.length === tanda.length) {
-        await guardarTrad(Object.fromEntries(tanda.map((s, k) => [s, r.textos[k]])));
-        traducidos += tanda.length;
+      const pares = (r?.textos ?? []).filter((x) => Number.isInteger(x.n) && x.n >= 1 && x.n <= tanda.length && x.en.trim()).map((x) => [tanda[x.n - 1], x.en.trim()] as [string, string]);
+      if (pares.length) {
+        await guardarTrad(Object.fromEntries(pares));
+        traducidos += pares.length;
       }
     }
 
@@ -116,7 +117,7 @@ async function pedir<T extends z.ZodTypeAny>(ctx: Ctx, agente: string, mensaje: 
 
 async function tareas() {
   "use step";
-  const { leerPendientes, leerTraducciones, hechosPara, textosEnCastellano } = await import("../lib/editor");
+  const { leerPendientes, leerEditadas, leerTraducciones, hechosPara, textosEnCastellano } = await import("../lib/editor");
   const { radaresGuardados } = await import("../lib/radar");
   const { armarHilos, hilosPendientes } = await import("../lib/hilos");
   // Apagada hasta que se prenda a propósito: es lo único del diario que gasta modelo.
@@ -124,7 +125,8 @@ async function tareas() {
   const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 40);
 
   // Las notas: primero las del recorte, después las más recientes.
-  const pend = Object.values(await leerPendientes()).sort((a, b) => Number(b.recorte) - Number(a.recorte) || Date.parse(b.visto) - Date.parse(a.visto));
+  const hechasYa = await leerEditadas();
+  const pend = Object.values(await leerPendientes()).filter((p) => hechasYa[p.url]?.firma !== p.firma).sort((a, b) => Number(b.recorte) - Number(a.recorte) || Date.parse(b.visto) - Date.parse(a.visto));
   const notas = pend.slice(0, tope).map((p) => {
     const hechos = hechosPara(p.texto);
     return {
@@ -164,8 +166,9 @@ async function guardarNotas(editadas: Record<string, { firma: string; salida: Sa
   const { guardarEditadas } = await import("../lib/editor");
   const fecha = new Date().toISOString();
   const out: Record<string, NotaEditada> = {};
-  // Una nota que no cumple el formato queda anotada como que no alcanza: no sale y no se vuelve a pagar.
-  for (const [url, e] of Object.entries(editadas)) out[url] = { firma: e.firma, fecha, alcanza: e.ok && e.salida.alcanza, es: e.salida.es, en: e.salida.en };
+  // Una edición que no pasó el control queda anotada (ok: false): no se publica y no se vuelve a pagar; la
+  // nota sale igual, con el formato armado del texto de la fuente.
+  for (const [url, e] of Object.entries(editadas)) out[url] = { firma: e.firma, fecha, alcanza: e.salida.alcanza, ok: e.ok, es: e.salida.es, en: e.salida.en };
   await guardarEditadas(out);
 }
 
@@ -192,20 +195,17 @@ async function paraElJefe(huboNuevas: boolean) {
   const previa = await leerOrden();
   if (!huboNuevas && previa && Date.now() - Date.parse(previa.fecha) < 6 * 3.6e6) return null;
   await aplicarRedaccion(hoy.d, 48);
-  const cand = hoy.d.notas
-    .filter((n) => (n.portada || n.ampliada) && n.editada)
-    .sort((a, b) => Number(!!b.portada) - Number(!!a.portada) || (b.puntaje0 ?? b.puntaje) - (a.puntaje0 ?? a.puntaje))
-    .slice(0, 18);
+  const cand = hoy.d.notas.filter((n) => n.curada0 === 2).sort((a, b) => (b.puntaje0 ?? b.puntaje) - (a.puntaje0 ?? a.puntaje));
   if (cand.length < 3) return null;
   const ids: Record<string, string> = {};
   const lineas = cand.map((n, i) => {
     const id = `n${i + 1}`;
     ids[id] = n.url;
-    const e = n.editada!.es;
+    const e = n.editada?.es ?? { titulo: n.titulo, brief: [(n.abstract ?? n.resumen ?? "").split(/\n\n+/)[0]], hechos: n.puntos ?? [] };
     const medios = n.cruce ? (hoy.d.cruces.find((c) => c.id === n.cruce)?.fuentes.length ?? 1) : 1;
-    return `${id} | ${n.tema} | ${e.titulo} | ${e.brief[0].slice(0, 220)} | ${e.hechos.length} hechos | ${n.largo ?? "?"} caracteres de fuente | ${medios} medio(s) | ${n.confirmacion === "oficial" ? "confirmada por la fuente oficial" : "sin confirmación oficial"} | puntaje ${n.puntaje0 ?? n.puntaje}${n.curada0 === 2 ? " | las reglas la pusieron en el recorte" : ""}`;
+    return `${id} | ${n.tema} | ${e.titulo} | ${(e.brief[0] ?? "").slice(0, 220)} | ${e.hechos.length} hechos | ${n.largo ?? "?"} caracteres de fuente | ${medios} medio(s) | ${n.confirmacion === "oficial" ? "confirmada por la fuente oficial" : "sin confirmación oficial"} | puntaje ${n.puntaje0 ?? n.puntaje}`;
   });
-  return { ids, mensaje: `Candidatas al recorte de hoy (${cand.length}):\n\n${lineas.join("\n")}` };
+  return { ids, mensaje: `Las notas del recorte de hoy (${cand.length}):\n\n${lineas.join("\n")}` };
 }
 
 async function guardarElOrden(r: z.infer<typeof OrdenSalida>, ids: Record<string, string>) {

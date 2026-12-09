@@ -131,11 +131,14 @@ function bajada(e: Record<string, unknown>): string {
   );
 }
 
-// Muchos feeds traen la nota entera (content:encoded). Son los párrafos que publica el propio medio.
+// Muchos feeds traen la nota entera (content:encoded; algunos, como Artsy, en description). Son los
+// párrafos que publica el propio medio: sirven cuando el sitio no deja leer la página.
 function cuerpoDe(e: Record<string, unknown>): string[] | undefined {
-  const html = texto(e["content:encoded"]) || texto(e.content);
+  const html = [e["content:encoded"], e.content, e.description, e.summary].map(texto).find((h) => h.length >= 1200) ?? "";
   if (html.length < 1200) return undefined;
   const parrafos = [...html.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)]
+    // El epígrafe de una obra (título, año<br>artista<br>galería) no es texto de la nota.
+    .filter((m) => !(/<br\s*\/?>/i.test(m[1]) && !/[.!?…"”]\s*$/.test(limpiar(m[1], 1500))))
     .map((m) => limpiar(m[1], 1500))
     .filter((t) => t.length >= 60)
     .slice(0, 12);

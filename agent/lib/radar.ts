@@ -54,6 +54,7 @@ export interface Nota {
   puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
   editada?: { es: Editada; en: Editada }; // la nota armada por el agente editor, en los dos idiomas (ver lib/editor.ts)
   largo?: number; // cuántos caracteres de texto se leyeron de la fuente: una nota de tres renglones baja
+  al_final?: boolean; // poco texto o el jefe la mandó a bajar: va al final de la lista, pero sale
   curada0?: 0 | 1 | 2; // cómo la dejó la curaduría (2 recorte, 1 ampliada, 0 afuera), antes de la redacción
   puntaje0?: number; // el puntaje de la curaduría, antes del orden del jefe de redacción
 }
@@ -196,7 +197,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 20;
+const VERSION_CURADURIA = 21;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
@@ -212,7 +213,8 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
   // La versión va en la clave: cuando cambia la curaduría, lo guardado con la anterior no se sirve.
   const clave = claveRadar(horas);
   const armar = async () => {
-    const d = await radar(horas);
+    // Copia: radar() guarda el suyo en caché y la redacción cambia las notas (formato, orden).
+    const d = structuredClone(await radar(horas));
     // La redacción de agentes: se anotan las notas curadas que el editor todavía no hizo (las edita el
     // armado de cada hora) y se aplica lo que ya hicieron: notas editadas, orden del recorte, traducciones.
     const { anotarPendientes } = await import("./editor");
@@ -240,15 +242,40 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
 // Lo que hizo la redacción de agentes, sobre un radar ya armado. También lo usa el armado para que la
 // página cambie apenas terminan, sin esperar al próximo radar.
 //   - Cada nota editada lleva su versión en los dos idiomas.
-//   - Todas las notas del diario tienen el mismo formato: brief de dos párrafos o más y hechos. La que no
-//     llega (el medio no deja leerla, son tres renglones) no sale. Cuando el editor ya trabaja, tampoco
-//     sale una nota sin editar: estaría en el idioma de la fuente.
-//   - Una nota con poco texto no va al recorte: baja a la ampliada.
-//   - El orden del recorte de hoy lo decide el jefe de redacción.
+//   - Todas las notas tienen el mismo formato, y ninguna se saca por eso: a la que no tiene brief de dos
+//     párrafos o hechos se le arman con las frases del texto de la fuente (textuales), hasta que la edite
+//     el editor de notas.
+//   - Una nota con poco texto (tres renglones) no sale del recorte: queda al final.
+//   - El orden del recorte de hoy lo decide el jefe de redacción; lo que manda a bajar, va al final.
+export const LARGO_MINIMO = 1200;
+export const frasesDe = (t: string) =>
+  t.split(/(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÑ0-9"“¿¡])/).map((x) => x.trim()).filter((x) => x.length > 1);
+
+export function completarFormato(n: Nota): void {
+  const texto = n.abstract ?? n.resumen ?? "";
+  let frases = frasesDe(texto.replace(/\s*\n\n+\s*/g, " "));
+  // Una sola frase con punto y coma: son dos datos, van como dos frases.
+  if (frases.length === 1 && /;\s/.test(frases[0]))
+    frases = frases[0].split(/;\s+/).map((f, i, a) => {
+      const g = f.charAt(0).toUpperCase() + f.slice(1);
+      return i < a.length - 1 && !/[.!?]$/.test(g) ? g + "." : g;
+    });
+  if (!n.abstract || n.abstract.split(/\n\n+/).filter(Boolean).length < 2) {
+    if (frases.length >= 2) {
+      const corte = Math.ceil(frases.length / 2);
+      n.abstract = frases.slice(0, corte).join(" ") + "\n\n" + frases.slice(corte).join(" ");
+    } else if (!n.abstract && texto) n.abstract = texto;
+  }
+  if (!n.puntos || n.puntos.length < 2) {
+    const mas = frases.filter((f) => f.length >= 40 && !(n.puntos ?? []).includes(f)).slice(0, 5);
+    n.puntos = [...(n.puntos ?? []), ...mas].slice(0, 6);
+    if (!n.puntos.length && texto) n.puntos = [texto.slice(0, 400)];
+  }
+}
+
 export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
   const { leerEditadas, leerOrden, leerTraducciones } = await import("./editor");
   const [ed, orden, trad] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones()]);
-  let hay = false;
   for (const n of d.notas) {
     // Se parte siempre de lo que decidió la curaduría: así se puede volver a aplicar sobre lo guardado.
     if (n.curada0 === undefined) n.curada0 = n.portada ? 2 : n.ampliada ? 1 : 0;
@@ -256,53 +283,38 @@ export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
     n.portada = n.curada0 === 2;
     n.ampliada = n.curada0 >= 1;
     n.puntaje = n.puntaje0;
+    delete n.al_final;
     const e = ed[n.url];
-    if (e && e.alcanza !== false) {
-      n.editada = { es: e.es, en: e.en };
-      hay = true;
-    } else delete n.editada;
+    if (e && e.ok !== false && e.es.brief.length && e.es.hechos.length && e.en.brief.length && e.en.hechos.length) n.editada = { es: e.es, en: e.en };
+    else delete n.editada;
+    if ((n.portada || n.ampliada) && !n.editada) completarFormato(n);
   }
-  const parrafos = (t?: string) => (t ? t.split(/\n\n+/).filter(Boolean).length : 0);
-  const completa = (n: Nota) =>
-    n.editada ? n.editada.es.brief.length >= 2 && n.editada.es.hechos.length >= 3 : !hay && parrafos(n.abstract) >= 2 && (n.puntos?.length ?? 0) >= 2;
-  let sacadas = 0;
+  // Al final del recorte: lo de poco texto y lo que el jefe manda a bajar.
+  const AL_FINAL = 1e6;
   for (const n of d.notas) {
-    if (!(n.portada || n.ampliada)) continue;
-    if (!completa(n) || (!!ed[n.url] && ed[n.url].alcanza === false)) {
-      if (n.portada) sacadas++;
-      n.portada = false;
-      n.ampliada = false;
-    } else if (n.portada && (n.largo ?? Infinity) < 1200) {
-      n.portada = false;
-      sacadas++;
+    const largo = n.largo ?? (n.abstract ?? n.resumen ?? "").length;
+    if (n.portada && (largo < LARGO_MINIMO || ed[n.url]?.alcanza === false)) {
+      n.puntaje -= AL_FINAL;
+      n.al_final = true;
     }
   }
-  // El jefe de redacción: su orden vale para el recorte de hoy mientras sea reciente.
   if (orden && horas <= 48 && Date.now() - Date.parse(orden.fecha) < 8 * 3.6e6) {
     const porUrl = new Map(d.notas.map((n) => [n.url, n]));
-    for (const b of orden.bajar) {
-      const n = porUrl.get(b.url);
-      if (n?.portada) {
-        n.portada = false;
-        sacadas++;
-      }
-    }
     const tope = Math.max(...d.notas.map((n) => n.puntaje)) + 1;
     orden.orden.forEach((u, i) => {
       const n = porUrl.get(u);
-      if (n && (n.portada || n.ampliada) && completa(n)) {
-        if (!n.portada) sacadas--;
-        n.portada = true;
-        n.ampliada = true;
-        n.puntaje = tope + orden.orden.length - i;
-      }
+      // Solo reordena el recorte: no suma notas de la ampliada ni saca ninguna.
+      if (n?.portada && !n.al_final) n.puntaje = tope + orden.orden.length - i;
     });
+    for (const b of orden.bajar) {
+      const n = porUrl.get(b.url);
+      if (n?.portada && !n.al_final) {
+        n.puntaje -= AL_FINAL;
+        n.al_final = true;
+      }
+    }
   }
-  // Lo que salió del recorte se completa con lo mejor de la ampliada que sí tiene el formato.
-  if (sacadas > 0) {
-    const resto = d.notas.filter((n) => n.ampliada && !n.portada && completa(n) && (n.largo ?? Infinity) >= 1200).sort((a, b) => b.puntaje - a.puntaje);
-    for (const n of resto.slice(0, sacadas)) n.portada = true;
-  }
+  d.notas.sort((a, b) => b.puntaje - a.puntaje);
   // Los datos en castellano, en inglés: lo fijo (ciudades, países, dueños de los medios) y lo que tradujo
   // el agente traductor. Lo que sale de una fórmula ("sede de Google") lo traduce la página.
   const { traduccionesFijas } = await import("./traducciones-fijas");

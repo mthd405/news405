@@ -13,6 +13,7 @@ export interface NotaEditada {
   firma: string; // cambia si cambia el texto leído: entonces se vuelve a editar
   fecha: string;
   alcanza: boolean; // si el texto daba para el formato completo
+  ok?: boolean; // si pasó el control de formato e idioma: si no, no se publica (y no se vuelve a pagar)
   es: Editada;
   en: Editada;
 }
@@ -100,7 +101,8 @@ export async function guardarTraducciones(nuevas: Record<string, string>): Promi
 
 // ---------- Controles del formato, en código ----------
 // El editor tiene instrucciones claras, pero lo que sale se revisa igual: si no cumple, se le pide que
-// la rehaga una vez; si igual no cumple, la nota no sale en el diario.
+// la rehaga una vez; si igual no cumple, no se publica esa edición: la nota sale con el formato armado
+// del texto de la fuente.
 
 const PALABRAS_ES = /\b(el|la|los|las|de|del|que|para|con|una|por|sus|según|también|empresa)\b/gi;
 const PALABRAS_EN = /\b(the|of|and|to|with|for|its|their|which|company|also|from)\b/gi;
@@ -115,8 +117,9 @@ export function problemas(e: { es: Editada; en: Editada }, hechosPedidos: number
   const p: string[] = [];
   for (const l of ["es", "en"] as const) {
     const v = e[l];
-    if (v.brief.length < 2) p.push(`${l}: el brief tiene que tener al menos dos párrafos`);
-    if (v.hechos.length < Math.min(4, hechosPedidos)) p.push(`${l}: faltan hechos (pedí ${hechosPedidos})`);
+    if (!v.titulo.trim()) p.push(`${l}: falta el título`);
+    if (v.brief.length < 2) p.push(`${l}: el brief tiene que tener dos párrafos, aunque sean cortos`);
+    if (v.hechos.length < Math.max(2, hechosPedidos - 2)) p.push(`${l}: faltan hechos (pedí ${hechosPedidos})`);
     if (v.hechos.length > 8) p.push(`${l}: como mucho 8 hechos`);
     const otro = l === "es" ? "en" : "es";
     const malos = [v.titulo, ...v.brief, ...v.hechos].filter((s) => idioma(s) === otro);
@@ -128,7 +131,7 @@ export function problemas(e: { es: Editada; en: Editada }, hechosPedidos: number
 // Cuántos hechos pedir según el largo del texto de la fuente.
 export function hechosPara(texto: string): number {
   const n = texto.length;
-  return n > 6000 ? 8 : n > 4000 ? 7 : n > 2500 ? 6 : n > 1500 ? 5 : 4;
+  return n > 6000 ? 8 : n > 4000 ? 7 : n > 2500 ? 6 : n > 1500 ? 5 : n > 700 ? 4 : 3;
 }
 
 // ---------- Lo que hay que traducir ----------

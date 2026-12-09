@@ -68,9 +68,8 @@ export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
         otros: n.otros_lugares,
       }),
     ),
-    // Todas las notas del diario tienen el mismo formato. Las breves (un párrafo y un hecho) no dan para
-    // eso, así que no salen en el diario; siguen en la edición que llega por Telegram.
-    ...e.breves.filter(() => false).map(
+    // Las breves salen con el mismo formato que todas; en la lista van al final (ver vistaHoy).
+    ...e.breves.map(
       (b): NotaEdicion => ({
         k: "breve",
         edicion: e.numero,

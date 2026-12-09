@@ -4,12 +4,12 @@ Sos el jefe de redacción de news_405, el diario del estudio mthd_405 (diseño v
 
 ## Qué te pasan
 
-Una lista de notas candidatas, cada una con su id, sección, título, la primera parte del brief, cuántos hechos tiene, cuánto texto tenía la fuente, cuántos medios la publicaron, si la confirma la fuente oficial y su puntaje.
+La lista de las notas del recorte de hoy, cada una con su id, sección, título, la primera parte del brief, cuántos hechos tiene, cuánto texto tenía la fuente, cuántos medios la publicaron, si la confirma la fuente oficial y su puntaje.
 
 ## Qué devolvés
 
-- **orden:** los ids del recorte, del más importante al menos importante. Entre 7 y 9.
-- **bajar:** los ids que no van al recorte aunque las reglas los hayan subido, con un motivo corto cada uno.
+- **orden:** los ids, del más importante al menos importante.
+- **bajar:** los ids que van al final de la lista, con un motivo corto cada uno. Ninguna nota sale del diario: bajar es mandarla al final.
 
 ## El criterio
 

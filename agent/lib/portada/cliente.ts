@@ -444,7 +444,7 @@ export const CLIENTE = String.raw`
     });
   }
   function deEdicion(e) {
-    return { ed: true, id: e.id, titulo: e.titulo[lang()] || e.titulo.es, resumen: e.resumen ? e.resumen[lang()] || e.resumen.es : "",
+    return { ed: true, breve: e.k === "breve", al_final: e.k === "breve", id: e.id, titulo: e.titulo[lang()] || e.titulo.es, resumen: e.resumen ? e.resumen[lang()] || e.resumen.es : "",
       imagen: imagenDeEdicion(e), lugar: e.lugar, kicker: e.kicker, fecha: e.fecha, hechos: e.hechos.length, nf: e.fuentes.length };
   }
   function enRecorte(n) { return n.portada; }
@@ -600,7 +600,9 @@ export const CLIENTE = String.raw`
       ? curadas().filter(function (n) { return n.lugar && n.lugar.ciudad === r.ciudad; })
       : r.tema && r.tema !== "hilos"
         ? base.filter(function (n) { return n.tema === r.tema; })
-        : eds.concat(base.filter(function (n) { return !(eds.length && enEdicion(n)); }));
+        : eds.filter(function (e) { return !e.breve; })
+          .concat(base.filter(function (n) { return !(eds.length && enEdicion(n)); }))
+          .concat(eds.filter(function (e) { return e.breve; }));  // las breves, poco texto: al final
 
     var h = '<section class="bloque"><h1 class="titular">' + titular(r.p) + "</h1>" +
       '<p class="bajada">' + intro + " " + L(
@@ -651,10 +653,12 @@ export const CLIENTE = String.raw`
 
   // La primera va grande; después, las que tienen imagen en grilla; el resto en lista.
   function listaNotas(lista) {
-    var lead = lista[0], resto = lista.slice(1);
+    // Lo de poco texto (y las breves) va al final de todo, después de la grilla y de las filas.
+    var finales = lista.slice(1).filter(function (n) { return n.al_final; });
+    var lead = lista[0], resto = lista.slice(1).filter(function (n) { return !n.al_final; });
     var grilla = resto.filter(function (n) { return n.imagen; }).slice(0, 10);
     if (grilla.length % 2) grilla.pop(); // la grilla va de a dos: sin huecos
-    var filas = resto.filter(function (n) { return grilla.indexOf(n) < 0; });
+    var filas = resto.filter(function (n) { return grilla.indexOf(n) < 0; }).concat(finales);
     var h = notaLead(lead);
     if (grilla.length) h += '<div class="grilla">' + grilla.map(notaCard).join("") + "</div>";
     if (filas.length) h += '<div class="lista">' + filas.map(notaFila).join("") + "</div>";
@@ -1000,8 +1004,10 @@ export const CLIENTE = String.raw`
   function vistaNotaEdicion(r) {
     var e = ED.filter(function (x) { return x.id === r.id; })[0];
     if (!e) return '<div class="vacio">' + L("Esa nota no está en la edición. ", "That story is not in the issue. ") + '<a href="#/edicion">' + L("Ver la edición", "See the issue") + "</a></div>";
-    // El resumen de la edición es el brief, en dos párrafos como todas las notas.
-    var fr = e.resumen ? String(e.resumen[lang()] || e.resumen.es).split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ0-9“"¿¡])/) : [];
+    // El resumen de la edición es el brief, en dos párrafos como todas las notas. Una breve no tiene
+    // resumen: el brief sale de sus hechos.
+    var fuenteBrief = e.resumen ? e.resumen[lang()] || e.resumen.es : e.hechos.map(function (x) { return x[lang()] || x.es; }).join(" ");
+    var fr = String(fuenteBrief).split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ0-9“"¿¡])/).filter(Boolean);
     var corte = Math.ceil(fr.length / 2);
     var nombreFuente = function (f) { return f.tipo === "primaria" ? dominio(f.url) : tr(f.titulo).split(/[:·|]/)[0].trim() || dominio(f.url); };
     var primaria = e.fuentes.filter(function (f) { return f.tipo === "primaria"; })[0] || e.fuentes[0];
