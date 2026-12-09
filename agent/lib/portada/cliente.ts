@@ -210,20 +210,25 @@ export const CLIENTE = String.raw`
   }
 
   // ----------------------------------------------------------------------
-  // Elegir con ejemplos (v1): hasta 12 titulares de lo curado, uno por interés distinto, para que haya
-  // de todo. De los que tocás salen tus intereses y las fuentes que preferís.
+  // Elegir con ejemplos (v1): 20 titulares de lo curado. Primero uno por interés distinto, para que haya
+  // de todo; después, los mejores que quedan, sin repetir fuente más de dos veces. Se eligen 3 o más.
+  // De los que tocás salen tus intereses y las fuentes que preferís.
   // ----------------------------------------------------------------------
+  var EJEMPLOS = 20, MINIMO = 3;
   function ejemplos() {
     if (!R) return null;
     var cands = ED.map(deEdicion).concat(R.notas.filter(function (n) { return enAmpliada(n) && n.puntaje >= 5; }))
       .filter(function (n) { return !(ED.length && !n.ed && enEdicion(n)); });
-    var out = [], usados = {};
+    var out = [], usados = {}, porFuente = {}, cruces = {};
+    var rango = function (a, b) { return (b.ed ? 99 : b.puntaje) - (a.ed ? 99 : a.puntaje); };
+    var libre = function (x) { return !usados[x.id] && (porFuente[x.fuente] || 0) < 2 && !(x.cruce && cruces[x.cruce]); };
+    var suma = function (x) { usados[x.id] = 1; porFuente[x.fuente] = (porFuente[x.fuente] || 0) + 1; if (x.cruce) cruces[x.cruce] = 1; out.push(x); };
     IN.finos.forEach(function (c) {
-      if (out.length >= 12) return;
-      var n = cands.filter(function (x) { return !usados[x.id] && categoriasDe(x).indexOf(c.id) >= 0; })
-        .sort(function (a, b) { return (b.ed ? 99 : b.puntaje) - (a.ed ? 99 : a.puntaje); })[0];
-      if (n) { usados[n.id] = 1; out.push(n); }
+      if (out.length >= EJEMPLOS) return;
+      var n = cands.filter(function (x) { return libre(x) && categoriasDe(x).indexOf(c.id) >= 0; }).sort(rango)[0];
+      if (n) suma(n);
     });
+    cands.slice().sort(rango).forEach(function (x) { if (out.length < EJEMPLOS && libre(x) && categoriasDe(x).length) suma(x); });
     return out;
   }
   function leerEjemplos(ids) {
@@ -269,7 +274,7 @@ export const CLIENTE = String.raw`
       if (!BV.ejemplos) BV.ejemplos = ejemplos();
       var n = BV.elegidos.length;
       h += '<h2 id="bv-t">' + L("¿Cuáles te hubiera gustado leer?", "Which ones would you have read?") + "</h2>" +
-        '<p class="bv-sub">' + L("Son noticias de estos días. Tocá las que te interesan: con tres alcanza.", "These are from the last few days. Tap the ones you like: three is enough.") + "</p>" +
+        '<p class="bv-sub">' + L("Son noticias de estos días. Tocá tres o más.", "These are from the last few days. Tap three or more.") + "</p>" +
         (BV.ejemplos ? '<div class="bv-ejemplos">' + BV.ejemplos.map(function (x) {
           var on = BV.elegidos.indexOf(x.id) >= 0;
           return '<button type="button" class="bv-ej" data-ej="' + esc(x.id) + '" aria-pressed="' + on + '">' + imagen(x.imagen) +
@@ -277,7 +282,7 @@ export const CLIENTE = String.raw`
         }).join("") + "</div>" : '<div class="cargando">' + L("Buscando ejemplos…", "Finding examples…") + "</div>") +
         '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" elegidas", " picked") + "</span>" +
         '<button type="button" class="bv-sec" data-bv="cerrar">' + L("Ahora no", "Not now") + "</button>" +
-        '<button type="button" class="bv-ok" data-bv="listo"' + (n < 2 ? " disabled" : "") + ">" + L("Armar mi recorte", "Build my cut") + "</button></div>";
+        '<button type="button" class="bv-ok" data-bv="listo"' + (n < MINIMO ? " disabled" : "") + ">" + L("Armar mi recorte", "Build my cut") + "</button></div>";
     }
     caja.innerHTML = h + "</div>";
     if (!caja.contains(document.activeElement) || document.activeElement === document.body) caja.querySelector(".bv-panel").focus({ preventScroll: true });
@@ -291,7 +296,7 @@ export const CLIENTE = String.raw`
       b.setAttribute("aria-pressed", String(i < 0));
       var cuenta = document.querySelector(".bv-cuenta"), ok = document.querySelector('[data-bv="listo"]');
       if (cuenta) cuenta.textContent = BV.elegidos.length + L(" elegidas", " picked");
-      if (ok) ok.disabled = BV.elegidos.length < 2;
+      if (ok) ok.disabled = BV.elegidos.length < MINIMO;
     } else if (b.dataset.bv === "listo") {
       var e = leerEjemplos(BV.elegidos);
       guardarPerfil({ v: 1, elegidos: BV.elegidos.slice(), cats: e.cats, dichos: e.dichos, fuentes: e.fuentes, ejemplos: e.ejemplos, lugares: [] });

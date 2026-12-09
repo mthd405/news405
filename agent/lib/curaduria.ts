@@ -106,7 +106,7 @@ const VETADOS = /\b(banksy|objkt(com)?)\b/i;
 const DESCARTES: RegExp[] = [
   /\bvevo\b.*\bshut/i, // el cierre de Vevo
   /\bnigeria\b.*\bdesign system/i, // el sistema de diseño del gobierno de Nigeria
-  /\bleckey\b.*\b(represent|biennale)/i, // quién representa al Reino Unido en Venecia
+  /\bleckey\b.*\b(rep|represent\w*|biennale|venice)\b/i, // quién representa al Reino Unido en Venecia
   /\brenault\b.*\blogo\b/i, // no hay anuncio de logo nuevo en diciembre de 2026; el de Landor es de 2021
 ];
 

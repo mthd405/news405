@@ -1,13 +1,14 @@
-// El globo de la portada, sin librerías de mapas: una esfera en proyección ortográfica dibujada con
-// trama (dither ordenado de Bayer 4×4) de grano fino, con luz de arriba a la izquierda.
+// El globo de la portada, sin librerías de mapas: una esfera en proyección ortográfica dibujada como un
+// semitono de imprenta (puntos redondos en una grilla fija de pantalla), con luz de arriba a la izquierda.
 //
 // Cómo se dibuja:
 //   1. Los continentes y las fronteras salen de world-atlas (Natural Earth, dominio público). Se
 //      rasterizan una sola vez en una máscara equirectangular: un byte por píxel (0 agua, 1 tierra,
 //      2 frontera).
-//   2. Cada cuadro recorre la esfera celda por celda (una celda = 1 px de pantalla), mira qué lugar cae
-//      ahí en la máscara y prende o apaga la celda según la luz y la trama. La geometría por píxel se
-//      precalcula (ver prepararTabla), así que girar cuesta poco.
+//   2. La pantalla se divide en celdas de 3 o 4 px. Cada cuadro mira qué lugar cae en el centro de cada celda
+//      y dibuja ahí un punto: grande y claro en tierra iluminada, chico y oscuro en sombra, apenas un
+//      grano en el agua. Se dibuja a la resolución real de la pantalla, con borde suavizado. La geometría
+//      por píxel se precalcula (ver prepararTabla), así que girar cuesta poco.
 //   3. Arriba se dibujan, nítidos, los puntos de noticias, la edición, la selección y los arcos.
 //
 // Es JavaScript plano dentro de String.raw (sin comillas invertidas ni "$" seguido de llave). Define
@@ -17,13 +18,13 @@ export const GLOBO = String.raw`
 function crearGlobo(o) {
   "use strict";
   var DATOS = "https://cdn.jsdelivr.net/npm/world-atlas@2/";
-  var CELDA = 1;                       // px de pantalla por celda de trama
   var ZOOM_MAX = 6;
-  var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(function (v) { return (v + 0.5) / 16; });
   var LUZ = normalizar([-0.5, 0.55, 0.68]);
-  // Colores de la trama (ABGR, para escribir directo en el buffer).
-  var C_TIERRA = abgr(226, 226, 222), C_TIERRA_SOMBRA = abgr(70, 70, 68), C_AGUA = abgr(48, 48, 48);
-  var C_FRONTERA = abgr(120, 120, 118), C_BORDE = abgr(90, 90, 90);
+  var BANDAS = 24, NIVELES = 4;        // tonos de luz y pasos del borde suavizado de cada punto
+  // Paletas (ABGR, para escribir directo en el buffer): [banda de luz * (NIVELES + 1) + nivel].
+  var P_TIERRA = paleta(function (l) { return 88 + 160 * l; }, 1, 0.985);
+  var P_FRONTERA = paleta(function (l) { return 50 + 70 * l; }, 1, 1);
+  var P_AGUA = paleta(function (l) { return 46 + 52 * l; }, 1, 1);
   var R0 = 0.44;                       // radio del globo, en fracción del lado
 
   var caja = o.contenedor, quieto = o.quieto, movil = o.movil;
@@ -33,14 +34,24 @@ function crearGlobo(o) {
   caja.appendChild(lienzo);
 
   var estado = { lon: -30, lat: 18, k: 1 };
-  var lado = 0, dpr = 1, N = 0, img = null, px = null;
+  var lado = 0, dpr = 1, N = 0, CEL = 4, img = null, px = null;
   var mascara = null, MW = 0, MH = 0;
   var ciudades = [], edicion = [], sel = null, arcos = [], resaltada = null;
   var blancos = [];                    // puntos dibujados, para saber qué se toca
-  var tocado = -1e9, vuelo = null, cuadroPedido = false, ultimo = 0;
+  var tocado = -1e9, vuelo = null, cuadroPedido = false, ultimo = 0, pintado = 0;
 
   function normalizar(v) { var m = Math.hypot(v[0], v[1], v[2]); return [v[0] / m, v[1] / m, v[2] / m]; }
   function abgr(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
+  // Una paleta por tipo de punto: para cada banda de luz, el gris del punto mezclado con el negro del
+  // fondo según cuánto cubre el píxel (nivel 0 = vacío).
+  function paleta(gris, fr, fb) {
+    var p = new Uint32Array(BANDAS * (NIVELES + 1));
+    for (var b = 0; b < BANDAS; b++) for (var n = 0; n <= NIVELES; n++) {
+      var g = gris((b + 0.5) / BANDAS) * n / NIVELES;
+      p[b * (NIVELES + 1) + n] = n ? abgr(Math.round(g * fr), Math.round(g), Math.round(g * fb)) : 0;
+    }
+    return p;
+  }
   var RAD = Math.PI / 180;
 
   // ---------- tamaño ----------
@@ -48,11 +59,13 @@ function crearGlobo(o) {
     var w = Math.floor(caja.clientWidth);
     if (!w || w === lado) return;
     lado = w; dpr = Math.min(window.devicePixelRatio || 1, 2);
-    lienzo.width = lienzo.height = Math.round(lado * dpr);
+    N = Math.round(lado * dpr);
+    CEL = dpr < 1.5 ? 4 : Math.round(3 * dpr);   // en pantallas comunes, celdas de 4 px; en retina, de 3
+    lienzo.width = lienzo.height = N;
     lienzo.style.width = lienzo.style.height = lado + "px";
-    N = Math.floor(lado / CELDA);
     trama.width = trama.height = N;
     img = tctx.createImageData(N, N);
+    tabla = null;
     px = new Uint32Array(img.data.buffer);
     pedir();
   }
@@ -149,58 +162,88 @@ function crearGlobo(o) {
     if (vuelo) animarVuelo(t);
     else if (gira) estado.lon += dt * (sel ? 0.002 : 0.004);
     if (!lado) return;
+    // Girando solo, alcanza con 30 cuadros por segundo.
+    if (!vuelo && !arrastre && !quieto && t - pintado < 30) { pedir(); return; }
+    pintado = t;
     pintarTrama();
     pintarEncima();
     if (vuelo || !quieto) pedir();
   }
 
-  // La geometría de cada píxel (qué latitud cae ahí, cuánta luz recibe, qué umbral de trama le toca)
-  // depende de la latitud del centro, del zoom y del tamaño, no de la longitud. Se calcula una vez y,
-  // mientras el globo solo gira, cada cuadro apenas desplaza la longitud y mira la máscara.
+  // La geometría depende de la latitud del centro, del zoom y del tamaño, no de la longitud. Se calcula
+  // una vez: para cada celda, qué latitud cae en su centro, cuánta luz recibe y el radio de su punto en
+  // tierra y en agua; para cada píxel, a qué celda pertenece y a qué distancia está de su centro.
+  // Mientras el globo solo gira, cada cuadro apenas desplaza la longitud y mira la máscara.
   var tabla = null;
   function prepararTabla() {
-    var clave = N + "|" + estado.lat + "|" + estado.k + "|" + MW;
+    var clave = N + "|" + CEL + "|" + estado.lat + "|" + estado.k + "|" + MW;
     if (tabla && tabla.clave === clave) return tabla;
     var r = N * R0 * estado.k, c = N / 2, f0 = estado.lat * RAD, s0 = Math.sin(f0), c0 = Math.cos(f0);
-    var borde = Math.min(1, 1.6 / r) * 2, ancho = MW || 1, alto = MH || 1;
-    var cap = Math.ceil(Math.PI * r * r) + 4 * N;
-    var t = { clave: clave, n: 0, pix: new Int32Array(cap), u: new Float32Array(cap), fila: new Int32Array(cap), tierra: new Uint32Array(cap), agua: new Uint32Array(cap) };
-    var y0 = Math.max(0, Math.floor(c - r - 2)), y1 = Math.min(N, Math.ceil(c + r + 2));
+    var ancho = MW || 1, alto = MH || 1, C = CEL, cols = Math.ceil(N / C);
+    var mapa = new Int32Array(cols * cols).fill(-1);
+    var nc = 0, u = new Float32Array(cols * cols), fila = new Int32Array(cols * cols), banda = new Uint8Array(cols * cols);
+    var rt = new Float32Array(cols * cols), ra = new Float32Array(cols * cols), mm = new Uint8Array(cols * cols);
+    for (var cy = 0; cy < cols; cy++) for (var cx = 0; cx < cols; cx++) {
+      var nx = ((cx + 0.5) * C - c) / r, ny = (c - (cy + 0.5) * C) / r, r2 = nx * nx + ny * ny;
+      if (r2 > 1) continue;
+      var z = Math.sqrt(1 - r2), luz = Math.max(0, nx * LUZ[0] + ny * LUZ[1] + z * LUZ[2]);
+      var lat = Math.asin(z * s0 + ny * c0) / RAD, k = nc++;
+      mapa[cy * cols + cx] = k;
+      u[k] = Math.atan2(nx, z * c0 - ny * s0) / RAD / 360 * ancho;
+      fila[k] = Math.min(alto - 1, Math.floor((90 - lat) / 180 * alto)) * ancho;
+      banda[k] = Math.min(BANDAS - 1, Math.floor(luz * BANDAS));
+      // Los puntos se achican hacia el borde de la esfera, como en un semitono impreso sobre una bola.
+      var borde = Math.min(1, z * 3);
+      rt[k] = 0.43 * C * Math.sqrt(Math.min(1, 0.22 + 0.85 * luz)) * (0.55 + 0.45 * borde);
+      ra[k] = C * (0.05 + 0.1 * luz) * borde;
+    }
+    var maxR = 0.5 * C + 1, cap = Math.min(N * N, Math.ceil(Math.PI * (r + C) * (r + C)) + 4 * N);
+    var t = { clave: clave, nuevo: true, nc: nc, u: u, fila: fila, banda: banda, rt: rt, ra: ra, m: mm,
+      np: 0, pix: new Int32Array(cap), cel: new Int32Array(cap), d: new Float32Array(cap) };
+    var y0 = Math.max(0, Math.floor(c - r - C)), y1 = Math.min(N, Math.ceil(c + r + C));
     for (var y = y0; y < y1; y++) {
-      var ny = (c - y - 0.5) / r, by = (y & 3) << 2;
+      var fy = Math.floor(y / C), dy = y + 0.5 - (fy + 0.5) * C;
       for (var x = 0; x < N; x++) {
-        var nx = (x + 0.5 - c) / r, r2 = nx * nx + ny * ny;
-        if (r2 > 1) continue;
-        var i = t.n++, z = Math.sqrt(1 - r2);
-        var luz = Math.max(0, nx * LUZ[0] + ny * LUZ[1] + z * LUZ[2]), umbral = BAYER[by | (x & 3)];
-        var lat = Math.asin(z * s0 + ny * c0) / RAD, my = Math.min(alto - 1, Math.floor((90 - lat) / 180 * alto));
-        t.pix[i] = y * N + x;
-        t.u[i] = Math.atan2(nx, z * c0 - ny * s0) / RAD / 360 * ancho;
-        t.fila[i] = my * ancho;
-        if (r2 > 1 - borde) { t.tierra[i] = t.agua[i] = C_BORDE; continue; }   // el contorno de la esfera
-        t.tierra[i] = 0.18 + luz * 0.95 > umbral ? C_TIERRA : 0.06 + luz * 0.5 > umbral ? C_TIERRA_SOMBRA : 0;
-        t.agua[i] = luz * 0.22 > umbral ? C_AGUA : 0;
+        var fx = Math.floor(x / C), kk = mapa[fy * cols + fx];
+        if (kk < 0) continue;
+        var dx = x + 0.5 - (fx + 0.5) * C, d = Math.sqrt(dx * dx + dy * dy);
+        if (d > maxR || t.np >= cap) continue;
+        var i = t.np++;
+        t.pix[i] = y * N + x; t.cel[i] = kk; t.d[i] = d;
       }
     }
     return (tabla = t);
   }
 
   function pintarTrama() {
-    var t = prepararTabla(), verFronteras = estado.k > 1.35;
-    px.fill(0);
-    if (!mascara) for (var j = 0; j < t.n; j++) px[t.pix[j]] = t.agua[j];
-    else {
+    var t = prepararTabla(), verFronteras = estado.k > 1.35, k, i;
+    if (t.nuevo) { px.fill(0); t.nuevo = false; }
+    if (mascara) {
       var corrida = (estado.lon + 180) / 360 * MW, mod = MW - 1;
-      for (var i = 0; i < t.n; i++) {
-        var m = mascara[t.fila[i] + (((t.u[i] + corrida) | 0) & mod)];
-        px[t.pix[i]] = m === 0 ? t.agua[i] : m === 2 && verFronteras && t.tierra[i] !== C_BORDE ? C_FRONTERA : t.tierra[i];
-      }
+      for (k = 0; k < t.nc; k++) t.m[k] = mascara[t.fila[k] + (((t.u[k] + corrida) | 0) & mod)];
+    }
+    var paso = NIVELES + 1;
+    for (i = 0; i < t.np; i++) {
+      k = t.cel[i];
+      var m = t.m[k], cub = (m === 0 ? t.ra[k] : t.rt[k]) - t.d[i] + 0.5;
+      if (cub <= 0) { px[t.pix[i]] = 0; continue; }
+      var nivel = cub >= 1 ? NIVELES : 1 + ((cub * (NIVELES - 1)) | 0);
+      var pal = m === 0 ? P_AGUA : m === 2 && verFronteras ? P_FRONTERA : P_TIERRA;
+      px[t.pix[i]] = pal[t.banda[k] * paso + nivel];
     }
     tctx.putImageData(img, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, lienzo.width, lienzo.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(trama, 0, 0, N * CELDA * dpr, N * CELDA * dpr);
+
+    // Atmósfera: un halo apenas visible y el contorno en una línea fina.
+    var r = N * R0 * estado.k, c = N / 2;
+    var halo = ctx.createRadialGradient(c, c, r * 0.98, c, c, r * 1.1);
+    halo.addColorStop(0, "rgba(255,255,255,0.09)"); halo.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(c, c, r * 1.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(trama, 0, 0);
+    ctx.lineWidth = dpr; ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    ctx.beginPath(); ctx.arc(c, c, r + dpr * 0.5, 0, Math.PI * 2); ctx.stroke();
   }
 
   function cuadrado(x, y, s, relleno, borde, ancho) {
@@ -226,34 +269,50 @@ function crearGlobo(o) {
     });
     ctx.setLineDash([]);
 
-    // Noticias por ciudad: cuadrados que crecen con la cantidad. Blancos si alguna llegó a portada.
-    var rotulos = [];
+    // Noticias por ciudad: cuadrados que crecen con la cantidad, separados del semitono por un filo negro.
+    // Blancos si alguna llegó a portada, grises si no. Los de la edición llevan un filete rojo.
+    var rotulos = [], marcas = [], deEdicion = {};
+    edicion.forEach(function (e, i) { deEdicion[e.lat.toFixed(1) + "," + e.lon.toFixed(1)] = i; });
+    var conEdicion = function (c) { return deEdicion[c.lat.toFixed(1) + "," + c.lon.toFixed(1)]; };
     ciudades.forEach(function (c) {
       var q = proyectar(c.lon, c.lat); if (!q) return;
-      var s = Math.min(14, 4 + 2.2 * Math.sqrt(c.n)), activa = c.ciudad === resaltada;
-      cuadrado(q.x, q.y, s, c.p ? "#f2f2f2" : "#8c8c8c", activa ? "#ff2400" : "#000", activa ? 2 : 1);
-      blancos.push({ x: q.x, y: q.y, r: s / 2 + 5, tipo: "ciudad", d: c });
-      if (c.n >= 2 || activa) rotulos.push({ x: q.x + s / 2 + 5, y: q.y, t: c.ciudad + "  " + c.n, peso: c.n + (activa ? 1000 : 0), activa: activa });
+      var s = Math.round(Math.min(13, 5 + 1.8 * Math.sqrt(c.n))), activa = c.ciudad === resaltada, ed = conEdicion(c) !== undefined;
+      cuadrado(q.x, q.y, s + 4, "#000");
+      cuadrado(q.x, q.y, s, activa || ed ? "#ff2400" : c.p ? "#f4f4f2" : "#8c8c8c");
+      if (ed) cuadrado(q.x, q.y, s + 8, null, "#ff2400", 1);
+      marcas.push([q.x - s / 2 - 4, q.y - s / 2 - 4, q.x + s / 2 + 4, q.y + s / 2 + 4]);
+      blancos.push({ x: q.x, y: q.y, r: s / 2 + 6, tipo: "ciudad", d: c });
+      if (c.n >= 2 || activa || ed) rotulos.push({ x: q.x + s / 2 + (ed ? 9 : 6), y: q.y, nombre: c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
     });
+    // Las notas de la edición en un lugar sin otras noticias: solo el cuadrado rojo con su filete.
     edicion.forEach(function (e, i) {
       var q = proyectar(e.lon, e.lat); if (!q) return;
-      cuadrado(q.x + 6, q.y - 6, 6, "#ff2400", "#000", 1);
-      blancos.push({ x: q.x + 6, y: q.y - 6, r: 9, tipo: "edicion", d: e, i: i });
+      blancos.push({ x: q.x, y: q.y, r: 10, tipo: "edicion", d: e, i: i });
+      var suelta = !ciudades.some(function (c) { return conEdicion(c) === i; });
+      if (suelta) { cuadrado(q.x, q.y, 10, "#000"); cuadrado(q.x, q.y, 6, "#ff2400"); cuadrado(q.x, q.y, 14, null, "#ff2400", 1); }
     });
-    if (sel) { var q = proyectar(sel.lon, sel.lat); if (q) cuadrado(q.x, q.y, 22, null, "#ff2400", 1.5); }
+    if (sel) { var q = proyectar(sel.lon, sel.lat); if (q) cuadrado(q.x, q.y, 26, null, "#ff2400", 1.5); }
 
-    // Rótulos sin pisarse: primero los de más noticias.
+    // Rótulos sin pisarse entre sí ni con los marcadores: primero los de más noticias. El nombre en
+    // gris claro y la cantidad en gris, con un halo negro para leerse sobre el semitono.
     ctx.font = "500 10.5px " + o.fuente;
     ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    var ocupado = [], maximo = estado.k < 1.5 ? 6 : 30;
+    var ocupado = marcas.slice(), puestos = 0, maximo = estado.k < 1.5 ? 6 : 30;
     rotulos.sort(function (a, b) { return b.peso - a.peso; }).forEach(function (r) {
-      if (ocupado.length >= maximo) return;
-      var w = ctx.measureText(r.t).width, caja = [r.x - 2, r.y - 8, r.x + w + 2, r.y + 8];
+      if (puestos >= maximo) return;
+      var w1 = ctx.measureText(r.nombre).width, w = w1 + 6 + ctx.measureText(r.n).width, caja = [r.x - 2, r.y - 7, r.x + w + 2, r.y + 7];
       if (caja[2] > lado - 4) return;
-      for (var i = 0; i < ocupado.length; i++) { var b = ocupado[i]; if (caja[0] < b[2] && caja[2] > b[0] && caja[1] < b[3] && caja[3] > b[1]) return; }
-      ocupado.push(caja);
-      ctx.lineWidth = 3; ctx.strokeStyle = "#000"; ctx.strokeText(r.t, r.x, r.y);
-      ctx.fillStyle = r.activa ? "#ff2400" : "#d6d6d6"; ctx.fillText(r.t, r.x, r.y);
+      for (var i = 0; i < ocupado.length; i++) {
+        var b = ocupado[i];
+        // El marcador propio no cuenta.
+        if (b[2] < r.x && r.x - b[2] < 10 && b[1] < r.y && b[3] > r.y) continue;
+        if (caja[0] < b[2] && caja[2] > b[0] && caja[1] < b[3] && caja[3] > b[1]) return;
+      }
+      ocupado.push(caja); puestos++;
+      ctx.lineWidth = 4; ctx.strokeStyle = "#000";
+      ctx.strokeText(r.nombre, r.x, r.y); ctx.strokeText(r.n, r.x + w1 + 6, r.y);
+      ctx.fillStyle = r.activa || r.ed ? "#ff2400" : "#e6e6e4"; ctx.fillText(r.nombre, r.x, r.y);
+      ctx.fillStyle = r.activa || r.ed ? "#ff7a5c" : "#7a7a78"; ctx.fillText(r.n, r.x + w1 + 6, r.y);
     });
   }
 
