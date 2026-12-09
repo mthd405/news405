@@ -1,6 +1,7 @@
 // El armado del diario: reparte el trabajo de la redacción entre los subagentes de eve y guarda lo que
 // hacen. Lo dispara el schedule de cada hora (agent/schedules/armado.ts).
 //
+//   0. El buscador (Haiku, con búsqueda web) encuentra dónde leer las notas que no se pudieron leer.
 //   1. El editor de notas (Haiku) arma cada nota curada nueva, en castellano y en inglés. El código
 //      revisa el formato y el idioma; si no cumple, se la pide de nuevo una vez.
 //   2. El traductor (Haiku) pasa al inglés los datos que están escritos solo en castellano.
@@ -19,6 +20,7 @@ const Version = z.object({
   hechos: z.array(z.string()),
   involucrados: z.array(z.object({ nombre: z.string(), rol: z.string() })),
 });
+const BuscaSalida = z.object({ urls: z.array(z.string()) });
 const NotaSalida = z.object({ alcanza: z.boolean(), es: Version, en: Version });
 const OrdenSalida = z.object({ orden: z.array(z.string()), bajar: z.array(z.object({ id: z.string(), motivo: z.string() })) });
 const TradSalida = z.object({ textos: z.array(z.object({ n: z.number(), en: z.string() })) });
@@ -35,6 +37,13 @@ export default defineWorkflowTool({
   async execute(_input, ctx) {
     "use workflow";
     const t = await tareas();
+
+    // 0. El buscador, para las notas con poco texto: encuentra la fuente original u otro medio.
+    let encontradas = 0;
+    for (const b of t.buscar) {
+      const r = await pedir(ctx, "buscador", b.mensaje, BuscaSalida);
+      if (await leerLoEncontrado(b.url, b.largo, r?.urls ?? [])) encontradas++;
+    }
 
     // 1. El editor de notas, de a cinco por vez.
     const editadas: Record<string, { firma: string; salida: Salida; ok: boolean }> = {};
@@ -93,6 +102,8 @@ export default defineWorkflowTool({
 
     await reaplicar();
     return {
+      notas_buscadas: t.buscar.length,
+      textos_encontrados: encontradas,
       notas_editadas: Object.values(editadas).filter((e) => e.ok).length,
       notas_que_no_alcanzan: Object.values(editadas).filter((e) => !e.ok).length,
       notas_pendientes: t.quedan,
@@ -121,7 +132,7 @@ async function tareas() {
   const { radaresGuardados } = await import("../lib/radar");
   const { armarHilos, hilosPendientes } = await import("../lib/hilos");
   // Apagada hasta que se prenda a propósito: es lo único del diario que gasta modelo.
-  if (process.env.REDACCION_CON_MODELO !== "1") return { notas: [], quedan: 0, traducir: [] as string[], hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
+  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
   const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 40);
 
   // Las notas: primero las del recorte, después las más recientes.
@@ -139,6 +150,24 @@ async function tareas() {
 
   // Lo que hay que traducir: lo que se sirve en los radares y en las ediciones.
   const radares = await radaresGuardados();
+
+  // Las notas curadas con poco texto que el buscador todavía no buscó (o buscó hace más de una semana
+  // sin encontrar): primero las del recorte.
+  const { leerBuscadas } = await import("../lib/editor");
+  const buscadas = await leerBuscadas();
+  const vistas = new Set<string>();
+  const buscar = radares
+    .flatMap((r) => r.d.notas)
+    .filter((n) => (n.portada || n.ampliada) && (n.largo ?? 0) < 1200)
+    .filter((n) => !vistas.has(n.url) && vistas.add(n.url))
+    .filter((n) => { const b = buscadas[n.url]; return !b || (!b.texto && Date.now() - Date.parse(b.fecha) > 7 * 864e5); })
+    .sort((a, b) => Number(!!b.portada) - Number(!!a.portada))
+    .slice(0, Number(process.env.BUSCADOR_POR_CORRIDA ?? 10))
+    .map((n) => ({
+      url: n.url,
+      largo: n.largo ?? 0,
+      mensaje: `Título: ${n.titulo}\nMedio: ${n.fuente}\nFecha: ${n.fecha ?? "?"}\nLink: ${n.url}${n.enlace ? `\nLink que cita: ${n.enlace}` : ""}\nLo que se sabe: ${(n.abstract ?? n.resumen ?? "").replace(/\s+/g, " ").slice(0, 600)}`,
+    }));
   const { numerosDeEdiciones, leerEdicion } = await import("../lib/redaccion");
   const { EDICION_DEL_DIA } = await import("../lib/edicion-del-dia");
   const eds = await Promise.all((await numerosDeEdiciones()).map((n) => leerEdicion(n).catch(() => null)));
@@ -152,7 +181,27 @@ async function tareas() {
   const hilos: Array<{ horas: number; id: string; firma: string; mensaje: string }> = [];
   for (const { horas, d } of radares) for (const h of await hilosPendientes(armarHilos(d.notas), horas)) hilos.push({ horas, ...h });
 
-  return { notas, quedan: Math.max(0, pend.length - notas.length), traducir, hilos: hilos.slice(0, Number(process.env.HILOS_POR_CORRIDA ?? 8)) };
+  return { buscar, notas, quedan: Math.max(0, pend.length - notas.length), traducir, hilos: hilos.slice(0, Number(process.env.HILOS_POR_CORRIDA ?? 8)) };
+}
+
+// Lee los links del buscador como cualquier página. Se queda con el primero que tenga más texto que lo que
+// ya había; lo anota igual si no encontró nada, para no volver a buscarlo enseguida.
+async function leerLoEncontrado(url: string, largo: number, urls: string[]) {
+  "use step";
+  const { citasDe } = await import("../lib/citas");
+  const { guardarBuscadas } = await import("../lib/editor");
+  const sitio = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  let texto: { url: string; sitio: string; parrafos: string[] } | undefined;
+  for (const u of urls.filter((u) => /^https?:\/\//.test(u) && sitio(u) && sitio(u) !== sitio(url)).slice(0, 4)) {
+    const c = await citasDe(u).catch(() => undefined);
+    const ps = c?.parrafos ?? [];
+    if (ps.length >= 2 && ps.join(" ").length > Math.max(600, largo)) {
+      texto = { url: u, sitio: sitio(u), parrafos: ps.slice(0, 12) };
+      break;
+    }
+  }
+  await guardarBuscadas({ [url]: { fecha: new Date().toISOString(), ...(texto ? { texto } : {}) } });
+  return !!texto;
 }
 
 async function revisar(r: { es: Editada; en: Editada }, hechos: number) {

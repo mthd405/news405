@@ -197,7 +197,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 22;
+const VERSION_CURADURIA = 23;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
@@ -432,6 +432,17 @@ async function armarRadar(horas: number): Promise<Radar> {
     const c = leidas[k];
     if (!c) leidas[k] = { dominios: [], leida: false, parrafos: cu };
     else if (!c.parrafos?.length) leidas[k] = { ...c, parrafos: cu };
+  });
+  // Lo que encontró el buscador (agent/subagents/buscador) para las notas que no se pudieron leer: la
+  // fuente original o la misma noticia en otro medio. Va si de la página y del feed salió poco.
+  const { leerBuscadas } = await import("./editor");
+  const buscadas = await leerBuscadas().catch(() => ({}) as Awaited<ReturnType<typeof leerBuscadas>>);
+  aLeer.forEach((n, k) => {
+    const alt = buscadas[n.url]?.texto;
+    const c = leidas[k];
+    if (!alt || (c?.parrafos ?? []).join(" ").length >= alt.parrafos.join(" ").length) return;
+    leidas[k] = { ...(c ?? { dominios: [], leida: false }), parrafos: alt.parrafos };
+    n.brief_de = alt.sitio;
   });
 
   // Imágenes pobres: un post de X con video trae el primer cuadro (un "Introducing" sobre negro). Si el

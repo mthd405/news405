@@ -34,7 +34,15 @@ export interface Orden {
   bajar: Array<{ url: string; motivo: string }>;
 }
 
+// Lo que encontró el buscador para una nota que no se pudo leer. Sin "texto": buscó y no hubo suerte (no
+// se vuelve a buscar hasta que pase una semana).
+export interface Buscada {
+  fecha: string;
+  texto?: { url: string; sitio: string; parrafos: string[] };
+}
+
 export const CLAVES = {
+  buscadas: "editor/buscadas.json",
   pendientes: "editor/pendientes.json",
   notas: "editor/notas-v1.json",
   orden: "editor/orden.json",
@@ -59,6 +67,13 @@ async function escribir(clave: string, v: unknown): Promise<void> {
 export const leerEditadas = () => leer<Record<string, NotaEditada>>(CLAVES.notas, {});
 export const leerPendientes = () => leer<Record<string, Pendiente>>(CLAVES.pendientes, {});
 export const leerOrden = () => leer<Orden | null>(CLAVES.orden, null);
+export const leerBuscadas = () => leer<Record<string, Buscada>>(CLAVES.buscadas, {});
+export async function guardarBuscadas(nuevas: Record<string, Buscada>): Promise<void> {
+  if (!Object.keys(nuevas).length) return;
+  const limite = Date.now() - 30 * 864e5;
+  const todo = Object.fromEntries(Object.entries({ ...(await leerBuscadas()), ...nuevas }).filter(([, v]) => Date.parse(v.fecha) > limite));
+  await escribir(CLAVES.buscadas, todo);
+}
 export const leerTraducciones = () => leer<Record<string, string>>(CLAVES.traducciones, {});
 
 // Al armar el radar: anota las notas curadas que el editor todavía no hizo (o cuyo texto cambió).
