@@ -47,7 +47,9 @@ export interface Nota {
   citas?: Citas["dominios"];
   citas_leidas?: boolean;
   abstract?: string; // el brief: la bajada del medio y las primeras frases de la nota (párrafos separados por una línea en blanco)
-  brief_de?: string; // si el medio no dejó leer la nota, de qué otro medio del cruce salen las frases del brief
+  brief_de?: string; // de dónde salen las frases del brief, si no es de la nota misma (el blog de un post de X, otro medio del cruce)
+  enlace?: string; // en un post de X: la nota de verdad (el blog, el changelog, el repo), del post o del hilo del autor
+  primaria?: { url: string; sitio: string }; // la fuente original: lo que publicó quien lo hizo, para seguir leyendo
   puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
 }
 
@@ -107,19 +109,43 @@ const LOGOS: Array<{ fuente: RegExp; sitio: RegExp; imagen: string }> = [
   { fuente: /^X @v0$/i, sitio: /^https?:[/][/](www[.])?v0[.](app|dev)[/]/i, imagen: "https://pbs.twimg.com/profile_images/1955397769138667520/XoWT5Huy_400x400.jpg" },
 ];
 
-// El primer link de un post de X que no sea de X (la tarjeta, o el link del texto), vía FxTwitter (gratis).
+// Un post de X casi nunca es la noticia: es el aviso. La nota de verdad (el blog, el changelog, el repo)
+// está en la tarjeta del post, en un link del texto o, si el post no trae ninguno, en la respuesta del
+// mismo autor en el hilo ("More details: blog.comfy.org/…"). Vía FxTwitter, gratis y sin sesión.
+const NO_ES_NOTA = /^https?:\/\/(www\.)?(x\.com|twitter\.com|t\.co|pic\.x\.com|pbs\.twimg\.com)(\/|$)/i;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type PostFx = any;
+function linkDe(t: PostFx): string | undefined {
+  const card = t?.embed_card?.url ?? t?.card?.url;
+  if (typeof card === "string" && !NO_ES_NOTA.test(card)) return card;
+  for (const f of t?.raw_text?.facets ?? []) {
+    const u = f?.type === "url" ? f.replacement ?? f.original : undefined;
+    if (typeof u === "string" && !NO_ES_NOTA.test(u)) return u;
+  }
+  const enTexto = String(t?.text ?? "").match(/https?:\/\/\S+/g)?.find((u) => !NO_ES_NOTA.test(u));
+  return enTexto?.replace(/[).,!?]+$/, "");
+}
 async function linkDelPost(url: string): Promise<string | undefined> {
   const m = url.match(/x\.com\/([^/]+)\/status\/(\d+)/);
   if (!m) return undefined;
   try {
-    const r = await fetch(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`, { signal: AbortSignal.timeout(6000) });
+    const r = await fetch(`https://api.fxtwitter.com/2/conversation/${m[2]}`, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) return undefined;
-    const t = (await r.json())?.tweet;
-    return t?.embed_card?.url ?? String(t?.text ?? "").match(/https?:\/\/(?!x\.com|t\.co|twitter\.com)\S+/)?.[0];
+    const d: PostFx = await r.json();
+    const autor = m[1].toLowerCase();
+    const delAutor = (x: PostFx) => String(x?.author?.screen_name ?? "").toLowerCase() === autor;
+    for (const t of [d?.status, ...(d?.thread ?? []), ...(d?.replies ?? []).filter(delAutor)]) {
+      const u = linkDe(t);
+      if (u) return u;
+    }
   } catch {
-    return undefined;
+    // sin link: queda el post
   }
+  return undefined;
 }
+const sitioDe = (u: string) => {
+  try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
+};
 
 // Los releases de GitHub traen el avatar del dueño a 60 px; la tarjeta del repo se ve mucho mejor.
 function mejorImagen(it: Item): string | undefined {
@@ -164,7 +190,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 13;
+const VERSION_CURADURIA = 15;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
@@ -268,16 +294,31 @@ async function armarRadar(horas: number): Promise<Radar> {
   const cruces = temas.slice(0, 12);
   const rastros = await deA(cruces, 4, (t) => rastrear(t).catch(() => undefined));
   const aLeer = notas
-    .filter((n) => (n.portada || n.ampliada) && !n.fuente.startsWith("GitHub ") && n.fuente !== "Hacker News")
+    .filter((n) => (n.portada || n.ampliada) && !n.fuente.startsWith("GitHub "))
     .slice(0, horas > 200 ? 80 : horas > 48 ? 60 : 44);
-  const leidas = await deA(aLeer, 8, (n) => citasDe(n.url).catch(() => undefined));
+  // De un post de X se lee la nota a la que lleva (el blog, el changelog), no el post.
+  await deA(aLeer.filter((n) => n.fuente.startsWith("X ")), 6, async (n) => {
+    const link = n.imagen_de ?? (await linkDelPost(n.url));
+    if (link) n.enlace = link;
+  });
+  const leidas = await deA(aLeer, 8, (n) => citasDe(n.enlace ?? n.url).catch(() => undefined));
+  // Si el sitio no deja leer la página pero el feed trae la nota entera, el brief sale del feed: es el
+  // texto que publica el mismo medio.
+  const cuerpos = new Map(unicos.filter((it) => it.cuerpo).map((it) => [it.url, it.cuerpo!]));
+  aLeer.forEach((n, k) => {
+    const cu = cuerpos.get(n.url);
+    if (!cu || n.enlace) return;
+    const c = leidas[k];
+    if (!c) leidas[k] = { dominios: [], leida: false, parrafos: cu };
+    else if (!c.parrafos?.length) leidas[k] = { ...c, parrafos: cu };
+  });
 
   // Imágenes pobres: un post de X con video trae el primer cuadro (un "Introducing" sobre negro). Si el
   // post linkea a un sitio, se usa la imagen de ese sitio.
   // Las notas viejas (del historial) no traen ese link: se le pregunta a FxTwitter por el post.
   const VIDEO = /(amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/;
   await deA(notas.filter((n) => (n.portada || n.ampliada) && (n.imagen_de || (n.imagen && VIDEO.test(n.imagen)))), 6, async (n) => {
-    const link = n.imagen_de ?? (await linkDelPost(n.url));
+    const link = n.enlace ?? n.imagen_de ?? (await linkDelPost(n.url));
     const c = link ? await citasDe(link).catch(() => undefined) : undefined;
     if (c?.imagen) n.imagen = c.imagen;
   });
@@ -304,12 +345,33 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (!c.parrafos?.length && prestados[k]) { c.parrafos = prestados[k]!.parrafos; n.brief_de = prestados[k]!.fuente; }
     n.citas = c.dominios.slice(0, 6);
     n.citas_leidas = c.leida;
-    const r = resumir(n.titulo, n.resumen, c.parrafos);
+    // Si se leyó el blog de un post de X, el brief sale entero del blog (el texto del post queda en la bajada).
+    const delEnlace = Boolean(n.enlace && (c.parrafos?.length ?? 0) >= 2);
+    if (n.enlace) n.primaria = { url: n.enlace, sitio: sitioDe(n.enlace) };
+    if (delEnlace) n.brief_de = n.primaria!.sitio;
+    const r = resumir(n.titulo, delEnlace ? undefined : n.resumen, c.parrafos);
     n.abstract = r.abstract;
     if (r.puntos.length) n.puntos = r.puntos;
     n.imagen ??= c.imagen;
-    const oficial = n.confirmacion === "oficial" ? undefined : citaOficial(c, n.titulo);
+    const citada = citaOficial(c, n.titulo);
+    const oficial = n.confirmacion === "oficial" ? undefined : citada;
     if (oficial) Object.assign(n, { confirmacion: "oficial", oficial });
+    // La fuente original de una nota de un medio: la página oficial que cita.
+    const urlOficial = citada && c.dominios.find((d) => d.dominio === citada)?.url;
+    if (!n.primaria && urlOficial) n.primaria = { url: urlOficial, sitio: citada! };
+  });
+
+  // Un brief de un solo párrafo no alcanza para entender la noticia: si hay fuente original y no es lo
+  // que ya se leyó, se lee esa y el brief sale de ahí (con su nombre).
+  const parrafosDe = (t?: string) => (t ? t.split("\n\n").length : 0);
+  await deA(aLeer.filter((n) => n.primaria && n.primaria.url !== (n.enlace ?? n.url) && parrafosDe(n.abstract) < 2), 6, async (n) => {
+    const c = await citasDe(n.primaria!.url).catch(() => undefined);
+    if (!c?.parrafos?.length) return;
+    const r = resumir(n.titulo, n.resumen, c.parrafos);
+    if (parrafosDe(r.abstract) <= parrafosDe(n.abstract)) return;
+    n.abstract = r.abstract;
+    if (r.puntos.length) n.puntos = r.puntos;
+    n.brief_de = n.primaria!.sitio;
   });
 
   // Un cruce donde todos citan lo mismo es una sola fuente repetida, salvo que esa fuente sea la oficial.

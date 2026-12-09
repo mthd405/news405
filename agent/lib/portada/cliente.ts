@@ -36,13 +36,21 @@ export const CLIENTE = String.raw`
   function bi(t) { return t ? esc(t[lang()] || t.es) : ""; }
   function negritas(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
   function biNeg(t) { return t ? negritas(t[lang()] || t.es) : ""; }
+  // Hasta 24 horas, "hace X h"; después "ayer" y "hace N días" (días de Buenos Aires); pasada la semana, la fecha.
+  var MESES = { es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
   function hace(iso) {
-    var m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-    if (!iso || isNaN(m)) return "";
+    var t = Date.parse(iso);
+    if (!iso || isNaN(t)) return "";
+    var m = Math.max(1, Math.round((Date.now() - t) / 60000));
     if (m < 60) return L("hace " + m + " min", m + " min ago");
     var h = Math.round(m / 60);
-    if (h < 48) return L("hace " + h + " h", h + " h ago");
-    return L("hace " + Math.round(h / 24) + " días", Math.round(h / 24) + " days ago");
+    if (h < 24) return L("hace " + h + " h", h + " h ago");
+    var dia = function (x) { return Math.floor((x - 3 * 3600000) / 86400000); };
+    var d = dia(Date.now()) - dia(t);
+    if (d <= 1) return L("ayer", "yesterday");
+    if (d < 7) return L("hace " + d + " días", d + " days ago");
+    var f = new Date(t - 3 * 3600000), anio = f.getUTCFullYear() !== new Date().getUTCFullYear() ? " " + f.getUTCFullYear() : "";
+    return L(f.getUTCDate() + " " + MESES.es[f.getUTCMonth()] + anio, MESES.en[f.getUTCMonth()] + " " + f.getUTCDate() + anio);
   }
   function duracion(min) { return min < 60 ? min + " min" : Math.round(min / 6) / 10 + " h"; }
   function dominio(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
@@ -78,7 +86,9 @@ export const CLIENTE = String.raw`
   // Un dominio es "oficial" para una nota si su nombre aparece en el título (cohere.com en "Cohere…").
   function esOficial(dom, titulo) {
     var t = String(titulo).toLowerCase().replace(/[^a-z0-9]/g, "");
-    var nombre = dom.split(".")[0].replace(/[^a-z0-9]/g, "");
+    var PRE = ["www", "blog", "blogs", "docs", "news", "newsroom", "press", "help", "support", "developer", "developers", "changelog", "about", "engineering", "community", "research", "ai", "labs", "store", "shop", "app", "en", "es"];
+    var partes = dom.split(".");
+    var nombre = (partes.filter(function (p, i) { return i < partes.length - 1 && PRE.indexOf(p) < 0; })[0] || partes[0]).replace(/[^a-z0-9]/g, "");
     return nombre.length >= 4 && t.indexOf(nombre) >= 0;
   }
 
@@ -328,7 +338,7 @@ export const CLIENTE = String.raw`
 
   var VISTAS = {
     hoy: vistaHoy, n: vistaNota, cruces: vistaCruces, c: vistaCruce,
-    edicion: vistaEdicion, e: vistaNotaEdicion, fuentes: vistaFuentes, buscar: vistaBuscar
+    edicion: vistaEdicion, e: vistaNotaEdicion, fuentes: vistaFuentes
   };
   var SECCION = { hoy: "hoy", n: "hoy", cruces: "cruces", c: "cruces", edicion: "edicion", e: "edicion", fuentes: "fuentes" };
 
@@ -342,8 +352,6 @@ export const CLIENTE = String.raw`
     }
     var vista = VISTAS[r.vista] || vistaHoy;
     if (["hoy", "cruces", "edicion", "fuentes"].indexOf(r.vista) >= 0) ultimaLista = location.hash || "#/";
-    var lupa = document.getElementById("buscar");
-    if (r.vista === "buscar") lupa.setAttribute("aria-current", "page"); else lupa.removeAttribute("aria-current");
     document.querySelectorAll("#nav a[data-ruta]").forEach(function (a) {
       if (a.dataset.ruta === SECCION[r.vista]) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -358,7 +366,6 @@ export const CLIENTE = String.raw`
       Array.prototype.forEach.call($vista.querySelectorAll(":scope>*, .grilla>*, .filas>*"), function (el) { el.style.setProperty("--i", Math.min(i++, 14)); });
     } else $vista.classList.remove("entra");
     globo.mostrar(r);
-    if (r.vista === "buscar") { var q = document.getElementById("q"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
     if (subir) window.scrollTo(0, movil && r.vista.length === 1 ? $vista.offsetTop - 52 : 0);
   }
   var ultimaFirma = "";
@@ -665,7 +672,8 @@ export const CLIENTE = String.raw`
       "<h3>" + esc(n.titulo) + "</h3>" + pieNota(n) + "</div>" + imagen(n.imagen) + "</a>";
   }
 
-  // ---------- buscar: por título, fuente, empresa o ciudad, en todo lo que ya se leyó ----------
+  // ---------- buscar: en la cabecera, sin salir de la página. Busca por título, fuente, empresa o ciudad
+  // en todo lo que ya se leyó (hoy, la semana y el mes) y muestra las notas en una lista chica abajo.
   function sinTildes(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function buscarNotas(q) {
     var palabras = sinTildes(q).split(/\s+/).filter(function (w) { return w.length >= 2; });
@@ -681,30 +689,40 @@ export const CLIENTE = String.raw`
       return palabras.every(function (w) { return t.indexOf(w) >= 0; });
     }).sort(function (a, b) { return rango(b) - rango(a) || String(b.fecha || "").localeCompare(String(a.fecha || "")); });
   }
-  function resultados(q) {
-    if (sinTildes(q).trim().length < 2) return '<p class="bajada">' + L("Escribí al menos dos letras. Busca en todo lo que leímos en el último mes.", "Type at least two letters. It searches everything we read in the last month.") + "</p>";
+  var $bq = document.getElementById("bq"), $bres = document.getElementById("bres"), bSel = -1;
+  function filaBusqueda(n) {
+    return '<a class="bres-fila" role="option" href="' + hrefNota(n) + '"><b>' + esc(n.titulo) + "</b><small>" +
+      esc(n.ed ? L("Redacción news_405", "news_405 newsroom") : n.fuente.replace(/^X /, "")) + (n.fecha ? " · " + esc(hace(n.fecha)) : "") + "</small></a>";
+  }
+  function pintarBusqueda() {
+    var q = $bq.value;
+    bSel = -1;
+    if (sinTildes(q).trim().length < 2) { $bres.hidden = true; $bres.innerHTML = ""; return; }
     var res = buscarNotas(q);
-    if (!res.length) return '<div class="vacio"><b>' + L("Nada con eso.", "Nothing matches.") + "</b> " + L("Probá con otra palabra, el nombre de la empresa o de la ciudad.", "Try another word, a company or a city.") + "</div>";
-    return '<p class="bajada">' + res.length + L(res.length === 1 ? " noticia" : " noticias", res.length === 1 ? " story" : " stories") + (res.length > 40 ? L(", las 40 más relevantes", ", the 40 most relevant") : "") + '.</p><div class="lista">' + res.slice(0, 40).map(notaFila).join("") + "</div>";
+    $bres.innerHTML = res.length
+      ? res.slice(0, 8).map(filaBusqueda).join("") + (res.length > 8 ? '<p class="bres-mas">' + L("Y " + (res.length - 8) + " más. Sumá otra palabra para afinar.", "And " + (res.length - 8) + " more. Add a word to narrow it.") + "</p>" : "")
+      : '<p class="bres-mas">' + L("Nada con eso. Probá con una empresa o una ciudad.", "Nothing matches. Try a company or a city.") + "</p>";
+    $bres.hidden = false;
   }
-  function vistaBuscar(r) {
-    return '<section class="bloque"><label class="buscador">' + LUPA + '<input id="q" type="search" autocomplete="off" spellcheck="false" value="' + esc(r.q) + '" placeholder="' +
-      L("Buscar una noticia", "Search a story") + '" aria-label="' + L("Buscar una noticia", "Search a story") + '"></label></section><div id="q-res">' + resultados(r.q) + "</div>";
-  }
-  var LUPA = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>';
-  // Escribir actualiza la lista sin rearmar la página (el foco queda en el campo); el link se puede compartir.
-  $vista.addEventListener("input", function (ev) {
-    if (ev.target.id !== "q") return;
-    var q = ev.target.value;
-    history.replaceState(null, "", "#/buscar" + (q ? "?q=" + encodeURIComponent(q) : ""));
-    document.getElementById("q-res").innerHTML = resultados(q);
+  function cerrarBusqueda() { $bres.hidden = true; bSel = -1; }
+  $bq.addEventListener("input", pintarBusqueda);
+  $bq.addEventListener("focus", function () { if ($bq.value) pintarBusqueda(); });
+  $bq.addEventListener("keydown", function (ev) {
+    var filas = $bres.querySelectorAll(".bres-fila");
+    if (ev.key === "Escape") { cerrarBusqueda(); $bq.blur(); return; }
+    if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && filas.length) {
+      ev.preventDefault();
+      bSel = (bSel + (ev.key === "ArrowDown" ? 1 : -1) + filas.length) % filas.length;
+      filas.forEach(function (f, i) { f.classList.toggle("sel", i === bSel); });
+      return;
+    }
+    if (ev.key === "Enter" && filas.length) { location.hash = filas[bSel >= 0 ? bSel : 0].getAttribute("href"); cerrarBusqueda(); $bq.blur(); }
   });
-  $vista.addEventListener("keydown", function (ev) {
-    if (ev.target.id === "q" && ev.key === "Escape") location.hash = ultimaLista;
-  });
+  $bres.addEventListener("click", function (ev) { if (ev.target.closest(".bres-fila")) { cerrarBusqueda(); $bq.blur(); } });
+  document.addEventListener("pointerdown", function (ev) { if (!ev.target.closest("#buscar")) cerrarBusqueda(); });
   document.addEventListener("keydown", function (ev) {
     var t = ev.target, escribe = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
-    if (ev.key === "/" && !escribe && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); location.hash = "#/buscar"; }
+    if (ev.key === "/" && !escribe && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); $bq.focus(); }
   });
 
   function avisoPrueba() {
@@ -761,16 +779,14 @@ export const CLIENTE = String.raw`
     var abs = n.abstract || n.resumen;
     if (abs) h += '<div class="brief">' + String(abs).split(/\n\n+/).map(function (x) { return '<p class="resumen">' + esc(x) + "</p>"; }).join("") + "</div>";
     if (n.puntos && n.puntos.length) h += '<ul class="puntos">' + n.puntos.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
-    if (abs || (n.puntos && n.puntos.length)) h += '<p class="atrib">' + L("Brief con frases textuales de la nota de ", "Brief quoting the story by ") + esc(n.brief_de || n.fuente) + L(", en su idioma original.", ", in its original language.") + "</p>";
-    h += '<div class="publicado">' + (cruce ? publicaron(cruce) : '<p class="nota-h">' + L("Lo publicó ", "Published by ") + "<b>" + esc(n.fuente) + "</b>, " + hace(n.fecha) + ".</p>") +
-      '<a class="ir" href="' + esc(n.url) + '" target="_blank" rel="noopener">' + L("Leer la nota completa en ", "Read the full story on ") + esc(n.fuente) + " &nearr;</a></div>";
-    h += conexiones(n);
+    var corto = !n.puntos && String(abs || "").split(/\n\n+/).length < 2;
+    if (corto && n.citas_leidas === false) h += '<p class="atrib">' + L("El medio no deja leer la nota a lectores automáticos: esta es la bajada que publica. La nota completa está en el link.", "The outlet blocks automated readers: this is the summary it publishes. The full story is at the link.") + "</p>";
+    else if (abs || (n.puntos && n.puntos.length)) h += '<p class="atrib">' + L("Brief con frases textuales de ", "Brief quoting ") + esc(n.brief_de || n.fuente.replace(/^X /, "")) + L(", en su idioma original.", ", in its original language.") + "</p>";
+    // El botón lleva a la nota completa: la fuente original si la hay (el blog, no el post de X).
+    var completa = n.primaria || { url: n.url, sitio: n.fuente.replace(/^X /, "") };
+    h += '<div class="publicado"><a class="ir" href="' + esc(completa.url) + '" target="_blank" rel="noopener">' + L("Leer la nota completa en ", "Read the full story on ") + esc(completa.sitio) + " &nearr;</a></div>";
+    h += fuentesNota(n, cruce);
     h += veredicto(n, cruce);
-
-    h += "<h2>" + L("El rastro", "The trail") + '</h2><p class="nota-h">' + L(
-      "Abrimos cada nota y anotamos a quién cita. Si todos citan lo mismo, es una sola fuente repetida. En rojo, lo que citan varios; en blanco, la fuente oficial.",
-      "We open each story and note whom it cites. If they all cite the same thing, it is one source repeated. In red, what several cite; in white, the official source.") + "</p>";
-    h += cruce ? rastroCruce(cruce) : rastroSolo(n);
 
     var fuentes = cruce ? cruce.fuentes : [n.fuente];
     h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" +
@@ -785,6 +801,28 @@ export const CLIENTE = String.raw`
 
     if (cruce) h += '<a class="ir sec" href="#/c/' + cruce.id + '">' + L("Ver el cruce", "See the cross-check") + "</a>";
     return h + "</article>";
+  }
+
+  // Las fuentes de la nota, para seguir leyendo: la original (quien lo hizo), la nota o el post, los
+  // otros medios que la publicaron (y quién primero) y a quién cita lo que leímos.
+  function fuentesNota(n, cruce) {
+    var filas = [], vistos = {};
+    var fila = function (rol, url, nombre, extra) {
+      if (!url || vistos[url]) return;
+      vistos[url] = 1;
+      filas.push('<li><span class="rol">' + rol + '</span><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(nombre) + " &nearr;</a>" + (extra ? "<small>" + esc(extra) + "</small>" : "") + "</li>");
+    };
+    var esX = n.fuente.indexOf("X ") === 0, primero = cruce && cruce.primero.url;
+    if (n.primaria) fila(L("Fuente original", "Original source"), n.primaria.url, n.primaria.sitio, "");
+    fila(esX ? L("Post en X", "Post on X") : L("La nota", "The story"), n.url, n.fuente.replace(/^X /, ""), hace(n.fecha) + (primero === n.url ? L(" · la publicó primero", " · first to publish") : ""));
+    if (cruce) cruce.items.forEach(function (it) {
+      fila(it.url === primero ? L("La publicó primero", "First to publish") : L("También la publicó", "Also published by"), it.url, it.fuente, hace(it.fecha));
+    });
+    var leido = n.brief_de && n.primaria && n.brief_de === n.primaria.sitio ? n.primaria.sitio : n.fuente.replace(/^X /, "");
+    var cita = (n.citas || []).filter(function (c) { return !vistos[c.url] && !(n.primaria && c.dominio === n.primaria.sitio); }).slice(0, 6);
+    var h = "<h2>" + L("Fuentes", "Sources") + '</h2><p class="nota-h">' + L("De dónde sale la noticia, para seguir leyendo.", "Where the story comes from, to keep reading.") + '</p><ul class="fuentes-nota">' + filas.join("") + "</ul>";
+    if (cita.length) h += '<p class="nota-h">' + esc(leido) + L(" cita a ", " cites ") + cita.map(function (c) { return '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.dominio) + "</a>"; }).join(", ") + ".</p>";
+    return h;
   }
 
   // Quién lo publicó primero y quién después, cada uno con el link a su nota.
@@ -896,7 +934,7 @@ export const CLIENTE = String.raw`
     c.items.forEach(function (it) { var x = NOTA[idDeUrl(it.url)]; if (!img && x && x.imagen) img = x.imagen; });
     var h = '<article class="lectura">' + volver() + '<div class="meta"><span>' + c.fuentes.length + L(" medios", " outlets") + "</span><span>" + hace(c.primero.fecha) + "</span></div>" +
       "<h1>" + esc(c.primero.titulo) + "</h1>" + imagen(img) + veredicto(n, c);
-    h += "<h2>" + L("El rastro", "The trail") + "</h2>" + rastroCruce(c);
+    h += "<h2>" + L("A quién cita cada medio", "Whom each outlet cites") + "</h2>" + rastroCruce(c);
     h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" + duenos(c.fuentes);
     return h + "</article>";
   }
@@ -929,7 +967,7 @@ export const CLIENTE = String.raw`
       var tipo = { primaria: L("fuente primaria", "primary source"), medio: L("medio", "outlet"), redes: L("redes", "social"), comunidad: L("comunidad", "community") }[f.tipo] || f.tipo;
       return '<li><div><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.titulo) + "</a><small>" + tipo + " · " + esc(dominio(f.url)) + (f.interes ? " · " + esc(f.interes) : "") + "</small></div></li>";
     }).join("") + "</ol>";
-    h += conexiones(deEdicion(e));
+
     h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h"><b>' + esc(e.lugar.ciudad) + ", " + esc(e.lugar.pais) + "</b>: " + esc(e.lugar.motivo) + ".</p>";
     return h + "</article>";
   }

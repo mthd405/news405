@@ -154,10 +154,18 @@ function parrafosDe(cuerpo: string): string[] {
 
 // ¿La nota cita a la fuente oficial? Se considera oficial un dominio cuyo nombre aparece en el
 // título (cohere.com en "Cohere lanza…", commodore.net en "Commodore vuelve…").
+// El nombre del sitio sin los prefijos de sección: blog.comfy.org es "comfy", docs.figma.com es "figma".
+const PREFIJOS = new Set(["www", "blog", "blogs", "docs", "news", "newsroom", "press", "help", "support", "developer", "developers",
+  "changelog", "about", "engineering", "community", "research", "ai", "labs", "store", "shop", "app", "en", "es"]);
+export function nombreDeSitio(dominio: string): string {
+  const partes = dominio.split(".");
+  return (partes.find((p, i) => i < partes.length - 1 && !PREFIJOS.has(p)) ?? partes[0]).replace(/[^a-z0-9]/g, "");
+}
+
 export function citaOficial(c: Citas, titulo: string): string | undefined {
   const t = titulo.toLowerCase().replace(/[^a-z0-9]/g, "");
   return c.dominios.find((d) => {
-    const nombre = d.dominio.split(".")[0].replace(/[^a-z0-9]/g, "");
+    const nombre = nombreDeSitio(d.dominio);
     return nombre.length >= 4 && t.includes(nombre);
   })?.dominio;
 }

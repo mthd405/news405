@@ -27,22 +27,39 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 img{display:block;max-width:100%}
 :focus-visible{outline:2px solid var(--texto);outline-offset:2px}
 /* ---------- buscar ---------- */
-/* La lupa va al centro de la cabecera, en el espacio libre entre las secciones y la hora. */
-#buscar{flex:1;min-width:0;display:flex;justify-content:center;color:var(--mute);font-family:var(--mono);font-size:12px}
-.buscar-campo{display:flex;align-items:center;gap:10px;width:min(100%,300px);height:30px;padding:0 10px 0 12px;
-  border:1px solid var(--linea);border-radius:15px;transition:border-color .2s,color .2s}
-.buscar-campo span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.buscar-campo kbd{font:inherit;font-size:11px;border:1px solid var(--linea);border-radius:4px;padding:0 5px;line-height:16px}
-#buscar:hover .buscar-campo,#buscar[aria-current] .buscar-campo{border-color:var(--dim);color:var(--texto)}
-@media (max-width:900px){#buscar{flex:0 0 auto;margin-left:auto}.buscar-campo{width:auto;border:0;padding:0}.buscar-campo span,.buscar-campo kbd{display:none}}
-.buscador{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--linea);padding-bottom:14px;color:var(--mute)}
-.buscador:focus-within{border-bottom-color:var(--texto);color:var(--texto)}
-.buscador svg{width:clamp(22px,2.4vw,34px);height:auto;flex:none}
-.buscador input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--texto);font:inherit;font-weight:600;
-  font-size:clamp(30px,3.6vw,52px);line-height:1;letter-spacing:-.04em}
-.buscador input::placeholder{color:var(--mute)}
-.buscador input::-webkit-search-cancel-button{-webkit-appearance:none}
-#q-res .bajada{margin:18px 0 8px}
+/* Un campo en la cabecera, del mismo tono que las secciones: la lupa y el texto, sin caja. Los resultados
+   se despliegan abajo, en chico, sin salir de la página. */
+.buscar{position:relative;flex:1;min-width:0;display:flex;justify-content:center;font-family:var(--mono);font-size:12px}
+.buscar-campo{display:flex;align-items:center;gap:9px;width:min(100%,260px);color:var(--mute);cursor:text}
+.buscar-campo svg{flex:none;width:13px;height:13px}
+.buscar-campo input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--texto);font:inherit;padding:4px 0;border-bottom:1px solid transparent}
+.buscar-campo input::placeholder{color:var(--mute)}
+.buscar-campo input::-webkit-search-cancel-button{-webkit-appearance:none}
+.buscar-campo:hover,.buscar-campo:focus-within{color:var(--texto)}
+.buscar-campo input:focus{border-bottom-color:var(--linea-2)}
+.buscar-res{position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);width:min(440px,92vw);max-height:70vh;overflow:auto;
+  background:var(--bg);border:1px solid var(--linea);box-shadow:0 18px 40px rgba(0,0,0,.6);z-index:40}
+.bres-fila{display:block;padding:10px 14px;border-bottom:1px solid var(--linea)}
+.bres-fila b{display:block;font-family:var(--sans,inherit);font-weight:500;font-size:13px;line-height:1.3;color:var(--texto)}
+.bres-fila small{display:block;margin-top:3px;font-size:11px;color:var(--mute)}
+.bres-fila:hover,.bres-fila.sel{background:var(--bg-2)}
+.bres-mas{padding:10px 14px;font-size:11px;color:var(--mute);margin:0}
+@media (max-width:900px){
+  .buscar{flex:0 0 auto;margin-left:auto;position:static}
+  .buscar-campo{width:auto}
+  .buscar-campo input{width:0;padding:0}
+  .buscar:focus-within .buscar-campo{position:absolute;left:var(--pad);right:var(--pad);top:0;height:var(--cabeza);background:var(--bg);z-index:41}
+  .buscar:focus-within .buscar-campo input{width:auto;flex:1}
+  .buscar-res{left:0;right:0;transform:none;width:auto;top:var(--cabeza)}
+}
+/* ---------- las fuentes de una nota ---------- */
+.fuentes-nota{list-style:none;margin:10px 0 14px;padding:0;border-top:1px solid var(--linea)}
+.fuentes-nota li{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--linea)}
+.fuentes-nota .rol{font-family:var(--mono);font-size:11px;color:var(--mute)}
+.fuentes-nota a{color:var(--texto);overflow-wrap:anywhere}
+.fuentes-nota a:hover{text-decoration:underline}
+.fuentes-nota small{font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap}
+@media (max-width:600px){.fuentes-nota li{grid-template-columns:minmax(0,1fr)}}
 ::selection{background:rgba(255,36,0,.35)}
 html[data-lang="es"] .l-en,html[data-lang="en"] .l-es{display:none}
 

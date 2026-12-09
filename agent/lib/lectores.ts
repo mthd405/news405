@@ -17,6 +17,7 @@ export interface Item {
   under?: boolean; // lo marca quien lo lee (X); si falta, decide la curaduría por la fuente
   quien?: string; // quién lo publica, cuando la fuente es una persona o una cuenta (X)
   ecos?: string[]; // cuentas de la red del estudio que lo levantaron
+  cuerpo?: string[]; // la nota en párrafos, si el feed la trae entera: sirve cuando el sitio no deja leer la página (no va al historial)
 }
 
 export interface Lectura {
@@ -121,6 +122,17 @@ function bajada(e: Record<string, unknown>): string {
   );
 }
 
+// Muchos feeds traen la nota entera (content:encoded). Son los párrafos que publica el propio medio.
+function cuerpoDe(e: Record<string, unknown>): string[] | undefined {
+  const html = texto(e["content:encoded"]) || texto(e.content);
+  if (html.length < 1200) return undefined;
+  const parrafos = [...html.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)]
+    .map((m) => limpiar(m[1], 1500))
+    .filter((t) => t.length >= 60)
+    .slice(0, 12);
+  return parrafos.length >= 2 ? parrafos : undefined;
+}
+
 // RSS 2.0 y Atom.
 export async function leerFeed(
   nombre: string,
@@ -153,6 +165,7 @@ export async function leerFeed(
       puntaje: opciones.puntaje,
       primaria: opciones.primaria,
       imagen: imagenDe(e),
+      cuerpo: cuerpoDe(e),
     });
     if (items.length >= (opciones.max ?? 15)) break;
   }
