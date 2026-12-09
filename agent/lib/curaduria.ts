@@ -34,7 +34,7 @@ type Senal = [RegExp, string];
 // 1. Señales de que pasó algo concreto.
 const NOTICIA: Senal[] = [
   [/\b(dies|died|dead at|obituary)\b/i, "murió alguien"],
-  [/\b(appoint(s|ed)?|nam(e|es|ed) .{0,40}(director|ceo|curator|head|editor)s?|co-directors?|directorship|takes the helm|to (lead|head|run) the|hires|steps? down|resigns?|fired|ousted|new (director|ceo|curator))\b/i, "cambio de cargo"],
+  [/\b(appoint(s|ed)?|nam(e|es|ed) .{0,40}(director|ceo|curator|head|editor)s?|co-directors?|directorship|takes the helm|to (lead|head|run) the|hires|steps? down|resigns?|fired|ousted|new (director|ceo|curator)|leadership team|adds senior)\b/i, "cambio de cargo"],
   [/\b(sells?|sold|auction(s|ed)?|record price|hammer price|sotheby'?s|christie'?s|phillips)\b/i, "venta o subasta"],
   [/\b(acquir(es|ed|ing)|buys|bought|merger|merges|takeover|deal to|agrees to buy)\b/i, "compra o fusión"],
   [/\b(raises?|funding|valuation|series [a-e]\b|ipo|seed round)\b/i, "inversión o valuación"],
@@ -44,6 +44,7 @@ const NOTICIA: Senal[] = [
   [/\b(bans|banned|ban on|regulat(es|ion|ors?)|new law|bill|european commission|policy)\b/i, "regulación"],
   [/\b(strike|boycott|open letter|walk ?out|layoffs?|lays off|cuts? (jobs|staff)|union)\b/i, "conflicto laboral o del sector"],
   [/\b(wins?|won|award(s|ed)?|prize|shortlist(ed)?)\b/i, "premio"],
+  [/\b(will represent|to represent|selected (for|to represent)|chosen to represent)\b/i, "lanzamiento o anuncio"],
   [/\b(report|study|data|survey|finds|found that)\b/i, "dato o estudio"],
   // Castellano (fuentes de Argentina y El País)
   [/\b(murió|muere|falleció|designad[oa]|nombrad[oa]|renunci[aó]|asume|despidos)\b/i, "cambio de cargo o muerte"],
@@ -63,6 +64,8 @@ const COLOR: Senal[] = [
   [/\b(designs?|completes?|creates?|transforms?|renovates?)\b.{0,60}\b(house|home|apartment|villa|cabin|residence|interiors?|showroom|office|store)\b/i, "proyecto de arquitectura o interior"],
   [/^(thank you hn|ask hn|tell hn)\b|^(i|my|we)\b/i, "post personal"],
   [/\?\s*$|^(could|can|should|will|would|is|are|does|do|did|has|have|was|were)\b/i, "pregunta u opinión: no es un hecho"],
+  [/\b(may|might|could) (launch|arrive|come|ship|release|debut)|\b(reportedly|rumou?red|rumou?rs?|leak(ed|s)?|is said to|tipped to)\b/i, "rumor o especulación: no es un hecho"],
+  [/\b(ceremony|lecture|panel|keynote) (video|recording|livestream)\b/i, "video de un evento que ya pasó"],
   [/\b(op-?ed|commentary|column|viewpoint|perspective|the case for|the case against|we need to|why we should)\b/i, "opinión"],
   [/^[“"«]/, "título que es una cita"],
   [/\b(lowest price|best price|on sale|deals?|discount|% off|black friday|cyber monday|gift(s|ing)? (guide|ideas)|takeaway|recipe|desserts?|cakes?|cookies|yule log|panettone|holiday season)\b/i, "oferta o consumo"],
@@ -122,7 +125,6 @@ const AFUERA: Senal[] = [
 // La arquitectura es parte del diseño, pero pesa como cualquier otro tema: no suma extra.
 const DISENO = new Set(["diseño", "moda y diseño de producto", "dirección de arte"]);
 const ARQ = "toca al oficio: arquitectura y ciudad";
-export const MAX_ARQ = 2; // en el recorte, máximo de notas de arquitectura
 
 // Fuentes chicas o independientes: lo que publican cuenta como under. No suman puntaje: se les
 // guarda lugar en el recorte para que no todo sea lo que dicen las empresas y los medios grandes.
@@ -132,11 +134,24 @@ const UNDER = new Set(["Hacker News", "Sidebar", "Codrops", "Creative Boom", "Na
 const esUnder = (it: Item) =>
   it.under ?? (UNDER.has(it.fuente) || it.fuente.startsWith("Bluesky"));
 
-// El recorte y la curaduría ampliada.
-export const RECORTE = 18;
-export const AMPLIADA = 40;
-export const CUPO: Record<Tema, number> = { diseño: 7, tech: 6, arte: 3, cultura: 2 };
-export const UNDER_MIN = 4; // lugares del recorte guardados para el under
+// El recorte y la curaduría ampliada, por período. El recorte no es un número fijo: `ideal` es a lo
+// que apunta (si hay poco bueno, quedan menos) y solo una nota excepcional (UMBRAL + EXTRA) lo
+// estira hasta `max`. El cupo por tema reparte el ideal: diseño primero.
+export interface Tamano {
+  ideal: number;
+  max: number;
+  ampliada: number;
+  under: number; // lugares guardados para el under
+  arq: number; // máximo de arquitectura
+  cupo: Record<Tema, number>;
+}
+export const TAMANOS: Record<"hoy" | "semana" | "mes", Tamano> = {
+  hoy: { ideal: 9, max: 15, ampliada: 24, under: 2, arq: 1, cupo: { diseño: 4, tech: 3, arte: 2, cultura: 1 } },
+  semana: { ideal: 14, max: 20, ampliada: 36, under: 3, arq: 2, cupo: { diseño: 6, tech: 5, arte: 3, cultura: 2 } },
+  mes: { ideal: 24, max: 30, ampliada: 50, under: 4, arq: 3, cupo: { diseño: 9, tech: 8, arte: 5, cultura: 3 } },
+};
+export const tamanoDe = (horas: number): Tamano => (horas > 200 ? TAMANOS.mes : horas > 48 ? TAMANOS.semana : TAMANOS.hoy);
+export const EXTRA = 3; // puntos sobre el umbral para pasar el ideal
 export const POR_FUENTE = 2; // en el recorte, máximo por fuente
 export const POR_FUENTE_AMPLIADA = 4;
 export const UMBRAL = 5.5; // para entrar al recorte: mejor menos notas que relleno
@@ -250,7 +265,8 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
 
 // Arma el recorte y la ampliada sobre notas ya ordenadas por puntaje. Marca cada una y devuelve
 // por qué quedó afuera la que pasaba el umbral pero no entró.
-export function recortar<N extends { tema: Tema; fuente: string; puntaje: number; under: boolean; cruce?: string; razones: string[]; portada: boolean; ampliada?: boolean }>(notas: N[]): void {
+export function recortar<N extends { tema: Tema; fuente: string; puntaje: number; under: boolean; cruce?: string; razones: string[]; portada: boolean; ampliada?: boolean }>(notas: N[], horas = 48): void {
+  const T = tamanoDe(horas);
   const cruces = new Set<string>();
   const porTema = new Map<Tema, number>();
   const porFuente = new Map<string, number>();
@@ -265,25 +281,28 @@ export function recortar<N extends { tema: Tema; fuente: string; puntaje: number
     if (x.razones.includes(ARQ)) arq++;
   };
   let arq = 0;
-  const libre = (x: N, umbral: number, maxFuente: number, maxArq = MAX_ARQ) =>
+  const libre = (x: N, umbral: number, maxFuente: number, maxArq = T.arq) =>
     !x.portada && x.puntaje >= umbral && !(x.cruce && cruces.has(x.cruce)) && (porFuente.get(x.fuente) ?? 0) < maxFuente &&
     !(x.razones.includes(ARQ) && arq >= maxArq);
   for (const x of notas) x.portada = false;
 
   // Primero el under, para que tenga su lugar; después por tema con cupo; después lo que sobre.
-  for (const x of notas) if (n < UNDER_MIN && x.under && libre(x, UMBRAL, POR_FUENTE) && (porTema.get(x.tema) ?? 0) < CUPO[x.tema]) entra(x);
+  for (const x of notas) if (n < T.under && x.under && libre(x, UMBRAL, POR_FUENTE) && (porTema.get(x.tema) ?? 0) < T.cupo[x.tema]) entra(x);
   for (const x of notas) {
-    if (n >= RECORTE || !libre(x, UMBRAL, POR_FUENTE)) continue;
-    if ((porTema.get(x.tema) ?? 0) >= CUPO[x.tema]) { x.razones.push("− se llenó el cupo del tema"); continue; }
+    if (n >= T.ideal || !libre(x, UMBRAL, POR_FUENTE)) continue;
+    if ((porTema.get(x.tema) ?? 0) >= T.cupo[x.tema]) { x.razones.push("− se llenó el cupo del tema"); continue; }
     entra(x);
   }
-  for (const x of notas) if (n < RECORTE && libre(x, UMBRAL + 1, POR_FUENTE)) entra(x);
+  // Si un tema no llenó su cupo, lo fuerte de otro tema ocupa ese lugar (sin pasar el ideal).
+  for (const x of notas) if (n < T.ideal && libre(x, UMBRAL + 1, POR_FUENTE)) entra(x);
+  // Pasar el ideal, hasta el máximo, solo con lo excepcional.
+  for (const x of notas) if (n < T.max && libre(x, UMBRAL + EXTRA, POR_FUENTE)) { entra(x); x.razones.push("excepcional: pasa el ideal del recorte"); }
 
   // La ampliada: las que siguen, con más lugar por fuente.
   let a = 0;
   for (const x of notas) {
-    if (a >= AMPLIADA - RECORTE) break;
-    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA, MAX_ARQ + 3)) continue;
+    if (n + a >= T.ampliada) break;
+    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA, T.arq + 3)) continue;
     x.ampliada = true;
     a++;
     if (x.razones.includes(ARQ)) arq++;

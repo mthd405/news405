@@ -111,7 +111,6 @@ const sol = (clase: string) => LOGO.replace(/<svg[^>]*>/, `<svg class="${clase}"
 export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boolean }): string {
   // Los datos van como JSON dentro de la página; `<` escapado para que nada cierre el <script>.
   const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO }).replace(/</g, "\\u003c");
-  const sufijo = opciones.prueba ? "?prueba=1" : "";
   return `<!doctype html>
 <html lang="es" data-lang="es">
 <head>
@@ -129,7 +128,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <header class="cabeza">
   <div class="marca">
     <a href="${ESTUDIO.web}" target="_blank" rel="noopener" aria-label="mthd_405, el estudio">${sol("sol")}</a>
-    <a class="nombre" href="${BASE}${sufijo}#/">news_405</a>
+    <a class="nombre" href="${BASE}#/">news_405</a>
   </div>
   <nav class="nav" aria-label="Secciones" id="nav">
     <a href="#/" data-ruta="hoy"><span class="l-es">Hoy</span><span class="l-en">Today</span><sup id="c-hoy"></sup></a>

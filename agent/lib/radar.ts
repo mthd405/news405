@@ -208,9 +208,9 @@ async function armarRadar(horas: number): Promise<Radar> {
     };
   });
   notas.sort((a, b) => b.puntaje - a.puntaje);
-  // El recorte (18) y la ampliada (40): una nota por cruce, cupo por tema, máximo por fuente y
-  // lugar para el under. Ver recortar() en curaduria.ts.
-  recortar(notas);
+  // El recorte y la ampliada, con el tamaño del período (hoy ~9, semana ~14, mes ~24): una nota por
+  // cruce, cupo por tema, máximo por fuente y lugar para el under. Ver recortar() en curaduria.ts.
+  recortar(notas, horas);
 
   // El rastro: se abren las notas de los cruces más calientes y las de portada. citasDe recuerda lo
   // leído, así que cada nota se pide una sola vez aunque esté en un cruce y en portada.

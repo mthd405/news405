@@ -277,9 +277,9 @@ export const CLIENTE = String.raw`
       '<div class="lista">' + ED.map(function (e) { return filaEdicion(e); }).join("") + "</div>";
   }
   function avisoPrueba() {
-    return '<p class="prueba"><b>' + L("Edición de prueba.", "Test issue.") + "</b> " +
-      L("La armó la redacción de agentes para probar el diseño: los datos están verificados en las fuentes, pero el equipo todavía no la aprobó.",
-        "The agent newsroom put it together to test the design: the facts are checked against the sources, but the team has not approved it yet.") + "</p>";
+    return '<p class="prueba"><b>' + L("Borrador.", "Draft.") + "</b> " +
+      L("Lo armó la redacción y el equipo todavía no lo aprobó: esta vista es solo para revisarlo.",
+        "The newsroom put it together and the team has not approved it yet: this view is only for review.") + "</p>";
   }
   function imagenDeEdicion(e) {
     if (!R) return null;
