@@ -140,7 +140,10 @@ function textoPlano(html: string): string {
     .replace(/&mdash;|&#8212;/g, "—")
     .replace(/&ndash;|&#8211;/g, "–")
     .replace(/&hellip;|&#8230;/g, "…")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
     .replace(/&[a-z]+;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();

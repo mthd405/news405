@@ -795,9 +795,9 @@ export const CLIENTE = String.raw`
         n.ecos.map(function (h) { return '<a href="https://x.com/' + esc(h) + '" target="_blank" rel="noopener">@' + esc(h) + "</a>"; }).join(", ") + ".</p>" : "") +
       (function () { var resto = fuentes.filter(function (f) { return !(n.quien && f === n.fuente); }); return resto.length ? duenos(resto) : ""; })();
 
-    h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h">' + (n.lugar
-      ? L("En el mapa en <b>" + esc(n.lugar.ciudad) + ", " + esc(n.lugar.pais) + "</b>: " + esc(n.motivo_lugar) + ". Lo ubicó el sistema, no una persona.", "On the map in <b>" + esc(n.lugar.ciudad) + "</b>: " + esc(n.motivo_lugar) + ". Placed by the system, not by a person.")
-      : L("Sin lugar: el título no nombra un lugar ni una empresa conocida.", "No place: the headline names no place or known company.")) + "</p>";
+    // Si la noticia no tiene lugar, no hay sección: no hace falta explicar que falta.
+    if (n.lugar) h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h">' +
+      L("En el mapa en <b>" + esc(n.lugar.ciudad) + ", " + esc(n.lugar.pais) + "</b>: " + esc(n.motivo_lugar) + ". Lo ubicó el sistema, no una persona.", "On the map in <b>" + esc(n.lugar.ciudad) + "</b>: " + esc(n.motivo_lugar) + ". Placed by the system, not by a person.") + "</p>";
 
     if (cruce) h += '<a class="ir sec" href="#/c/' + cruce.id + '">' + L("Ver el cruce", "See the cross-check") + "</a>";
     return h + "</article>";
@@ -1262,7 +1262,12 @@ export const CLIENTE = String.raw`
       RS[per] = d; PIDIENDO[per] = false;
       // Con el período a la vista ya cargado, se piden los otros dos: cambiar a la semana o al mes es instantáneo.
       Object.keys(HORAS).forEach(function (p) { if (!RS[p] && !PIDIENDO[p]) cargar(p); });
-      if (per !== PERIODO) return;
+      if (per !== PERIODO) {
+        // Llega otro período de fondo: sus notas leídas suman al índice. Si se está leyendo una nota o un
+        // cruce, se vuelve a pintar (una nota de la semana abierta desde un link trae su brief).
+        if (R) { usar(R); if (/^#\/(n|c)\//.test(location.hash)) pintar(false); }
+        return;
+      }
       usar(d);
       pintar(false);
       listo();
@@ -1288,7 +1293,12 @@ export const CLIENTE = String.raw`
       x.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
       x.cruces.forEach(function (c) { CRUCE[c.id] = c; });
     });
-    d.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
+    // La misma nota puede estar leída en un período (tiene brief) y no en otro: queda la versión leída.
+    d.notas.forEach(function (n) {
+      var v = NOTA[n.id];
+      if (!v || n.abstract || !v.abstract) NOTA[n.id] = n;
+      ID_POR_URL[n.url] = n.id;
+    });
     d.cruces.forEach(function (c) { CRUCE[c.id] = c; });
     document.getElementById("c-hoy").textContent = d.notas.filter(function (n) { return n.portada; }).length;
     document.getElementById("c-cruces").textContent = d.cruces.length;

@@ -109,6 +109,9 @@ export const CIUDADES: Record<string, Lugar> = {
 // Cómo aparecen las ciudades en títulos en inglés o en español.
 const NOMBRES_CIUDAD: Record<string, string> = {
   Doha: "Doha", Qatar: "Doha", Catar: "Doha", Antwerp: "Antwerp", Amberes: "Antwerp",
+  "Art Basel Miami": "Miami", "Miami Beach": "Miami", Dakar: "Dakar", Philadelphia: "Filadelfia", Filadelfia: "Filadelfia",
+  "Kennedy Center": "Washington", "Lincoln Memorial": "Washington", "White House": "Washington", "Casa Blanca": "Washington",
+  Yale: "New Haven", Arizona: "Phoenix", Phoenix: "Phoenix",
   "San Francisco": "San Francisco", "Bay Area": "San Francisco", "Silicon Valley": "Palo Alto",
   "Los Angeles": "Los Ángeles", "Los Ángeles": "Los Ángeles", Seattle: "Seattle", Austin: "Austin",
   Chicago: "Chicago", "New York": "Nueva York", "Nueva York": "Nueva York", NYC: "Nueva York", Brooklyn: "Nueva York",
@@ -147,6 +150,7 @@ const NOMBRES_CIUDAD: Record<string, string> = {
 
 // Empresas, estudios e instituciones → su sede.
 const SEDES: Record<string, string> = {
+  ComfyUI: "San Francisco", "Comfy Agent": "San Francisco", Kodak: "Rochester", "New Museum": "Nueva York", GameStop: "Grapevine",
   Vercel: "San Francisco", "Next.js": "San Francisco", v0: "San Francisco", OpenAI: "San Francisco", ChatGPT: "San Francisco",
   Sora: "San Francisco", Codex: "San Francisco", Anthropic: "San Francisco", Claude: "San Francisco", Figma: "San Francisco",
   GitHub: "San Francisco", Stripe: "San Francisco", Airbnb: "San Francisco", Uber: "San Francisco", Discord: "San Francisco",
@@ -189,6 +193,12 @@ const EXTRA: Record<string, Lugar> = {
   Doha: { ciudad: "Doha", pais: "Catar", lat: 25.29, lon: 51.53 },
   "São Paulo": { ciudad: "São Paulo", pais: "Brasil", lat: -23.55, lon: -46.63 },
   Antwerp: { ciudad: "Amberes", pais: "Bélgica", lat: 51.22, lon: 4.4 },
+  Dakar: { ciudad: "Dakar", pais: "Senegal", lat: 14.72, lon: -17.47 },
+  Filadelfia: { ciudad: "Filadelfia", pais: "EE.UU.", lat: 39.95, lon: -75.17 },
+  "New Haven": { ciudad: "New Haven", pais: "EE.UU.", lat: 41.31, lon: -72.92 },
+  Rochester: { ciudad: "Rochester", pais: "EE.UU.", lat: 43.16, lon: -77.61 },
+  Phoenix: { ciudad: "Phoenix", pais: "EE.UU.", lat: 33.45, lon: -112.07 },
+  Grapevine: { ciudad: "Grapevine", pais: "EE.UU.", lat: 32.93, lon: -97.08 },
 };
 Object.assign(CIUDADES, EXTRA);
 

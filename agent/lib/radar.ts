@@ -12,8 +12,8 @@
 import { filtrar } from "./antislop";
 import { citaOficial, citasDe, rastrear, type Citas, type Rastro } from "./citas";
 import { cruzar, type Tema as Cruce } from "./cruces";
-import { curar, recortar } from "./curaduria";
-import { resumir } from "./resumen";
+import { curar, recortar, esCripto, POR_FUENTE } from "./curaduria";
+import { resumir, repetidas } from "./resumen";
 import { duenoDe, type Dueno } from "./duenos";
 import { FEEDS, REPOS, type Tema } from "./fuentes";
 import { leerTodo, type Item } from "./lectores";
@@ -190,7 +190,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 15;
+const VERSION_CURADURIA = 18;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
@@ -295,7 +295,7 @@ async function armarRadar(horas: number): Promise<Radar> {
   const rastros = await deA(cruces, 4, (t) => rastrear(t).catch(() => undefined));
   const aLeer = notas
     .filter((n) => (n.portada || n.ampliada) && !n.fuente.startsWith("GitHub "))
-    .slice(0, horas > 200 ? 80 : horas > 48 ? 60 : 44);
+    .slice(0, horas > 200 ? 96 : horas > 48 ? 64 : 44);
   // De un post de X se lee la nota a la que lleva (el blog, el changelog), no el post.
   await deA(aLeer.filter((n) => n.fuente.startsWith("X ")), 6, async (n) => {
     const link = n.imagen_de ?? (await linkDelPost(n.url));
@@ -339,6 +339,16 @@ async function armarRadar(horas: number): Promise<Radar> {
     return undefined;
   });
 
+  // Lo que un sitio repite en todas sus páginas (el pie de cada changelog) no es de ninguna noticia.
+  const porSitio = new Map<string, string[][]>();
+  aLeer.forEach((n, k) => {
+    const ps = leidas[k]?.parrafos;
+    if (!ps?.length) return;
+    const s = sitioDe(n.enlace ?? n.url);
+    porSitio.set(s, [...(porSitio.get(s) ?? []), ps]);
+  });
+  const plantilla = new Map([...porSitio].map(([s, pp]) => [s, repetidas(pp)]));
+
   aLeer.forEach((n, k) => {
     const c = leidas[k];
     if (!c) return;
@@ -349,7 +359,7 @@ async function armarRadar(horas: number): Promise<Radar> {
     const delEnlace = Boolean(n.enlace && (c.parrafos?.length ?? 0) >= 2);
     if (n.enlace) n.primaria = { url: n.enlace, sitio: sitioDe(n.enlace) };
     if (delEnlace) n.brief_de = n.primaria!.sitio;
-    const r = resumir(n.titulo, delEnlace ? undefined : n.resumen, c.parrafos);
+    const r = resumir(n.titulo, delEnlace ? undefined : n.resumen, c.parrafos, plantilla.get(sitioDe(n.enlace ?? n.url)));
     n.abstract = r.abstract;
     if (r.puntos.length) n.puntos = r.puntos;
     n.imagen ??= c.imagen;
@@ -373,6 +383,24 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (r.puntos.length) n.puntos = r.puntos;
     n.brief_de = n.primaria!.sitio;
   });
+
+  // El recorte es para entender la noticia sin salir del diario. Una nota de un medio que no se deja
+  // leer (queda la bajada sola) le deja su lugar a la mejor de la ampliada del mismo tema que sí se
+  // leyó; pasa a la ampliada, con su aviso. Los posts de X se quedan: ahí el post es la noticia.
+  const leible = (n: Nota) => parrafosDe(n.abstract) >= 2;
+  for (const n of notas.filter((x) => x.portada && !leible(x) && !x.fuente.startsWith("X "))) {
+    const r = notas.find(
+      (x) =>
+        x.ampliada && !x.portada && x.tema === n.tema && leible(x) &&
+        !(x.cruce && notas.some((y) => y.portada && y.cruce === x.cruce)) &&
+        notas.filter((y) => y.portada && y.fuente === x.fuente).length < POR_FUENTE &&
+        !(esCripto(x) && !esCripto(n)),
+    );
+    if (!r) continue;
+    n.portada = false;
+    n.ampliada = true;
+    r.portada = true;
+  }
 
   // Un cruce donde todos citan lo mismo es una sola fuente repetida, salvo que esa fuente sea la oficial.
   cruces.forEach((t, k) => {
