@@ -284,7 +284,9 @@ function crearGlobo(o) {
       var color = activo ? "#ff2400" : apagado ? "rgba(255,255,255,0.16)" : h.id === hiloEncima ? "#fff" : tenue ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.8)";
       h.lineas.forEach(function (linea) {
         if (linea.length < 2) return;
-        var alto = 0.03 + 0.16 * angulo(linea[0], linea[linea.length - 1]) / Math.PI, pts = [];
+        // Los hilos largos (San Francisco–Dubái pasa por el polo) van pegados al globo: con más altura
+        // salían de la esfera y se veían como círculos deformes alrededor de los polos.
+        var alto = Math.min(0.055, 0.02 + 0.1 * angulo(linea[0], linea[linea.length - 1]) / Math.PI), pts = [];
         ctx.beginPath();
         var antes = null;
         linea.forEach(function (p, i) {

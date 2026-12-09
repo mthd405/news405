@@ -656,9 +656,9 @@ export const CLIENTE = String.raw`
 
     var h = '<article class="lectura">' + volver() + metaNota(n) + "<h1>" + esc(n.titulo) + "</h1>" + imagen(n.imagen, "oficial");
     var abs = n.abstract || n.resumen;
-    if (abs) h += '<p class="resumen">' + esc(abs) + "</p>";
+    if (abs) h += '<div class="brief">' + String(abs).split(/\n\n+/).map(function (x) { return '<p class="resumen">' + esc(x) + "</p>"; }).join("") + "</div>";
     if (n.puntos && n.puntos.length) h += '<ul class="puntos">' + n.puntos.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
-    if (abs || (n.puntos && n.puntos.length)) h += '<p class="atrib">' + L("Resumen con frases textuales de la nota de ", "Summary quoting the story by ") + esc(n.fuente) + L(", en su idioma original.", ", in its original language.") + "</p>";
+    if (abs || (n.puntos && n.puntos.length)) h += '<p class="atrib">' + L("Brief con frases textuales de la nota de ", "Brief quoting the story by ") + esc(n.brief_de || n.fuente) + L(", en su idioma original.", ", in its original language.") + "</p>";
     h += '<div class="publicado">' + (cruce ? publicaron(cruce) : '<p class="nota-h">' + L("Lo publicó ", "Published by ") + "<b>" + esc(n.fuente) + "</b>, " + hace(n.fecha) + ".</p>") +
       '<a class="ir" href="' + esc(n.url) + '" target="_blank" rel="noopener">' + L("Leer la nota completa en ", "Read the full story on ") + esc(n.fuente) + " &nearr;</a></div>";
     h += conexiones(n);

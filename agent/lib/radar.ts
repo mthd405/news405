@@ -45,7 +45,8 @@ export interface Nota {
   oficial?: string; // dominio oficial que la confirma (la fuente misma o el que cita)
   citas?: Citas["dominios"];
   citas_leidas?: boolean;
-  abstract?: string; // el resumen corto: la bajada del medio o el primer párrafo
+  abstract?: string; // el brief: la bajada del medio y las primeras frases de la nota (párrafos separados por una línea en blanco)
+  brief_de?: string; // si el medio no dejó leer la nota, de qué otro medio del cruce salen las frases del brief
   puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
 }
 
@@ -100,13 +101,13 @@ export function ubicarItem(it: Item): { lugar: Lugar; motivo: string } | null {
 }
 
 // Corre `fn` sobre la lista con a lo sumo `n` tareas a la vez.
-async function deA<T, R>(lista: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+async function deA<T, R>(lista: T[], n: number, fn: (x: T, k: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(lista.length);
   let i = 0;
   const trabajador = async () => {
     while (i < lista.length) {
       const k = i++;
-      out[k] = await fn(lista[k]);
+      out[k] = await fn(lista[k], k);
     }
   };
   await Promise.all(Array.from({ length: Math.min(n, lista.length) }, trabajador));
@@ -136,7 +137,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 4;
+const VERSION_CURADURIA = 5;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
@@ -239,9 +240,20 @@ async function armarRadar(horas: number): Promise<Radar> {
     .slice(0, horas > 200 ? 80 : horas > 48 ? 60 : 44);
   const leidas = await deA(aLeer, 8, (n) => citasDe(n.url).catch(() => undefined));
 
+  // Si el medio no deja leer la nota (403, muro), el brief sale de la misma noticia en otro medio del cruce.
+  const prestados = await deA(aLeer, 6, async (n, k) => {
+    if (leidas[k]?.parrafos?.length || !n.cruce) return undefined;
+    for (const o of notas.filter((x) => x.cruce === n.cruce && x.url !== n.url).slice(0, 4)) {
+      const c = await citasDe(o.url).catch(() => undefined);
+      if (c?.parrafos && c.parrafos.length >= 2) return { fuente: o.fuente, parrafos: c.parrafos };
+    }
+    return undefined;
+  });
+
   aLeer.forEach((n, k) => {
     const c = leidas[k];
     if (!c) return;
+    if (!c.parrafos?.length && prestados[k]) { c.parrafos = prestados[k]!.parrafos; n.brief_de = prestados[k]!.fuente; }
     n.citas = c.dominios.slice(0, 6);
     n.citas_leidas = c.leida;
     const r = resumir(n.titulo, n.resumen, c.parrafos);

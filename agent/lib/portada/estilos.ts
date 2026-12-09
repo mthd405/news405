@@ -283,6 +283,7 @@ body.con-dialogo{overflow:hidden}
 .lectura h1{font-weight:600;font-size:clamp(30px,3.8vw,52px);line-height:1;letter-spacing:-.04em;margin:12px 0 18px;max-width:22ch}
 .lectura .img{aspect-ratio:16/9;border-radius:4px;margin:6px 0 22px}
 .lectura .resumen{font-size:18px;line-height:1.5;color:#cfcfcf;max-width:62ch}
+.lectura .brief{margin:18px 0}.lectura .brief .resumen{margin:0}.lectura .brief .resumen+.resumen{margin-top:14px;font-size:17px;color:#b8b8b8}
 .lectura .atrib{font-family:var(--mono);font-size:12px;color:var(--mute);margin-bottom:6px}
 .lectura .puntos{list-style:none;margin:18px 0 8px;max-width:62ch;display:grid;gap:10px}
 .lectura .puntos li{position:relative;padding-left:20px;font-size:15.5px;line-height:1.55;color:var(--dim)}
@@ -389,7 +390,14 @@ body.con-dialogo{overflow:hidden}
 /* Pantalla de carga: el sol de mthd_405 girando hasta que llegan las noticias. */
 .carga{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);transition:opacity .4s ease,visibility .4s}
 .carga{gap:16px;align-content:center}
-.carga .carga-sol{width:48px;height:48px;fill:var(--texto);animation:gira 1.2s cubic-bezier(.6,.1,.4,.9) infinite}
+/* El sol brilla: detrás hay una copia desenfocada que late. Solo cambia opacidad y escala, así la mueve
+   la placa de video y no se traba mientras la página arma las noticias. */
+.carga .carga-luz{position:relative;display:block;width:52px;height:52px}
+.carga .carga-sol,.carga .carga-halo{position:absolute;inset:0;display:block;width:100%;height:100%;fill:var(--texto)}
+.carga .carga-halo{filter:blur(9px);opacity:.15;will-change:opacity,transform;animation:brillo 1.6s ease-in-out infinite}
+.carga .carga-sol{animation:late 1.6s ease-in-out infinite}
+@keyframes brillo{50%{opacity:.95;transform:scale(1.35)}}
+@keyframes late{50%{opacity:.82}}
 .carga .carga-marca{font-weight:600;font-size:15px;letter-spacing:-.01em;color:var(--texto)}
 .carga .carga-barra{width:120px;height:1px;background:var(--linea);overflow:hidden}
 .carga .carga-barra i{display:block;height:100%;width:40%;background:var(--rojo);animation:barra 1s ease-in-out infinite}
@@ -407,5 +415,7 @@ body.con-dialogo{overflow:hidden}
 .lectura>*:nth-child(2){animation-delay:40ms}.lectura>*:nth-child(3){animation-delay:80ms}.lectura>*:nth-child(4){animation-delay:120ms}.lectura>*:nth-child(5){animation-delay:160ms}.lectura>*:nth-child(6){animation-delay:200ms}.lectura>*:nth-child(n+7){animation-delay:240ms}
 .lectura .puntos li{animation:entra .5s cubic-bezier(.2,.7,.2,1) both}
 .lectura .puntos li:nth-child(2){animation-delay:260ms}.lectura .puntos li:nth-child(3){animation-delay:320ms}.lectura .puntos li:nth-child(4){animation-delay:380ms}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
+  /* El sol de la carga es lo único que se mueve igual (más lento): sin eso no se sabe que está cargando. */
+  .carga .carga-halo{animation:brillo 2.4s ease-in-out infinite!important}}
 `;

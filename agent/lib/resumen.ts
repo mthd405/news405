@@ -2,9 +2,10 @@
 // primero que se lee es esto; después, quién la publicó primero, quién la levantó y el link a la nota
 // completa.
 //
-// El abstract es la bajada del medio (o, si no tiene, el primer párrafo). El punteo son hasta cuatro
-// frases textuales de la nota, las que más dicen: con cifras, con los nombres del título, de arriba.
-// Van en el idioma original y marcadas como textuales.
+// El abstract es un brief de uno o dos párrafos: la bajada del medio (o, si no tiene, el primer
+// párrafo) y, a continuación, las primeras frases de la nota que cuentan hechos, en orden, hasta unas
+// 900 letras. El punteo son hasta cuatro frases más, las que más dicen y no están en el brief: con
+// cifras, con los nombres del título, de arriba. Todo textual, en el idioma original.
 
 const VACIAS = new Set(
   "the a an and or of to in on for with from by at as is are was were be its it this that new how why what who when your our their says said will can has have had more than into over after about".split(" "),
@@ -33,9 +34,35 @@ function corta(t: string, max: number): string {
   return (fin > max * 0.6 ? c.slice(0, fin + 1) : c.replace(/\s+\S*$/, "") + "…").trim();
 }
 
+// Una frase sirve si es texto de la nota y no un resto de la página (menús, widgets, código, créditos).
+function limpia(f: string): boolean {
+  if (f.length < 50 || f.length > 260) return false;
+  // Restos de widgets y menús: palabras pegadas ("FinanceGoogle"), casilleros, pocos espacios.
+  if ((f.match(/\p{Ll}\p{Lu}|\d\p{Lu}\p{Ll}/gu) ?? []).length >= 2 || /_{2,}|·\S|\|/.test(f)) return false;
+  if ((f.match(/\s/g) ?? []).length < f.length / 9) return false;
+  if (/opens in a new window|originally (shared|published)|can be read here|npx |npm |```|subscribe|newsletter|sign up|cookies?\b|all rights reserved|click here|read more/i.test(f)) return false;
+  if (!/[.!…”"’)]$/.test(f)) return false;
+  return true;
+}
+
 export function resumir(titulo: string, bajada: string | undefined, parrafos: string[] = []): { abstract?: string; puntos: string[] } {
   const b = (bajada ?? "").trim();
-  const abstract = b.length >= 60 ? corta(b, 320) : parrafos[0] ? corta(parrafos[0], 320) : b || undefined;
+  const primero = b.length >= 60 ? corta(b, 360) : parrafos[0] ? corta(parrafos[0], 360) : b || undefined;
+  // El brief sigue con las frases de arriba de la nota, en orden: las que cuentan, no las que opinan.
+  const usadas = new Set<string>();
+  const segundo: string[] = [];
+  let largo = (primero ?? "").length;
+  for (const par of parrafos) {
+    if (largo >= 900) break;
+    for (const f of frases(par)) {
+      if (largo >= 900 || segundo.length >= 5) break;
+      if (!limpia(f) || /^[“"‘']|\?$/.test(f) || /\b(said|says|told|according to|dijo|según|I think|we think)\b/i.test(f)) continue;
+      if (primero && (primero.includes(f.slice(0, 40)) || f.includes(primero.slice(0, 40)))) continue;
+      if (largo + f.length > 1000) continue;
+      segundo.push(f); usadas.add(f); largo += f.length + 1;
+    }
+  }
+  const abstract = primero ? (segundo.length ? primero + "\n\n" + segundo.join(" ") : primero) : segundo.join(" ") || undefined;
   const delTitulo = terminos(titulo);
   const yaDicho = terminos(abstract ?? "");
 
@@ -44,13 +71,8 @@ export function resumir(titulo: string, bajada: string | undefined, parrafos: st
   for (const par of parrafos) {
     for (const f of frases(par)) {
       pos++;
-      if (f.length < 50 || f.length > 260) continue;
-      // Restos de widgets y menús: palabras pegadas ("FinanceGoogle"), casilleros, pocos espacios.
-      if ((f.match(/\p{Ll}\p{Lu}|\d\p{Lu}\p{Ll}/gu) ?? []).length >= 2 || /_{2,}|·\S|\|/.test(f)) continue;
-      if ((f.match(/\s/g) ?? []).length < f.length / 9) continue;
-      if (/opens in a new window|originally (shared|published)|can be read here|npx |npm |```/i.test(f)) continue;
-      if (!/[.!…”"’)]$/.test(f)) continue;
-      if (abstract && (abstract.includes(f.slice(0, 40)) || f.includes(abstract.slice(0, 40)))) continue;
+      if (!limpia(f) || usadas.has(f)) continue;
+      if (primero && (primero.includes(f.slice(0, 40)) || f.includes(primero.slice(0, 40)))) continue;
       // Las citas textuales largas y las preguntas no resumen: dicen lo que opina alguien.
       if (/^[“"‘']|\?$/.test(f)) continue;
       const ts = terminos(f);

@@ -54,7 +54,7 @@ async function leerHTML(url: string, ms = 8000): Promise<string | null> {
   try {
     const r = await fetch(url, { headers: { "user-agent": UA, accept: "text/html" }, signal: ctrl.signal, redirect: "follow" });
     if (!r.ok || !(r.headers.get("content-type") ?? "").includes("html")) return null;
-    return (await r.text()).slice(0, 600_000);
+    return (await r.text()).slice(0, 2_000_000);
   } catch {
     return null;
   } finally {
@@ -113,7 +113,15 @@ async function leerCitas(url: string): Promise<Citas> {
     .map(([d, c]) => ({ dominio: d, url: c.url, veces: c.veces }))
     .sort((a, b) => b.veces - a.veces)
     .slice(0, 10);
-  return { dominios, leida: true, imagen: ogImagen(html), parrafos: parrafosDe(cuerpo) };
+  // Para el brief: de todos los <article> (más <main>), el que más texto tiene en párrafos. El primero
+  // muchas veces es una tarjeta de "relacionadas", no la nota.
+  const textoDe = (h: string) => parrafosDe(h).reduce((s, p) => s + p.length, 0);
+  const candidatos = [...html.matchAll(/<article[\s\S]*?<\/article>/gi)].map((m) => m[0]);
+  const main = html.match(/<main[\s\S]*?<\/main>/i)?.[0];
+  if (main) candidatos.push(main);
+  const mejor = candidatos.sort((a, b) => textoDe(b) - textoDe(a))[0];
+  const parrafos = mejor && textoDe(mejor) > 400 ? parrafosDe(mejor) : parrafosDe(html.replace(/<(header|nav|footer|aside)[\s\S]*?<\/>/gi, ""));
+  return { dominios, leida: true, imagen: ogImagen(html), parrafos };
 }
 
 // Los párrafos del cuerpo, en texto plano, para armar el resumen punteado (ver lib/resumen.ts).
