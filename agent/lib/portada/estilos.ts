@@ -26,6 +26,18 @@ a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 img{display:block;max-width:100%}
 :focus-visible{outline:2px solid var(--texto);outline-offset:2px}
+/* ---------- buscar ---------- */
+#buscar{display:flex;align-items:center;color:var(--dim);padding:0 2px}
+#buscar:hover{color:var(--texto)}
+@media (min-width:901px){#buscar{padding-left:16px}}
+.buscador{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--linea);padding-bottom:14px;color:var(--mute)}
+.buscador:focus-within{border-bottom-color:var(--texto);color:var(--texto)}
+.buscador svg{width:clamp(22px,2.4vw,34px);height:auto;flex:none}
+.buscador input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--texto);font:inherit;font-weight:600;
+  font-size:clamp(30px,3.6vw,52px);line-height:1;letter-spacing:-.04em}
+.buscador input::placeholder{color:var(--mute)}
+.buscador input::-webkit-search-cancel-button{-webkit-appearance:none}
+#q-res .bajada{margin:18px 0 8px}
 ::selection{background:rgba(255,36,0,.35)}
 html[data-lang="es"] .l-en,html[data-lang="en"] .l-es{display:none}
 

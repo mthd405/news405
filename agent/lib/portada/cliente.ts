@@ -323,12 +323,12 @@ export const CLIENTE = String.raw`
     var partes = h.split("?");
     var p = partes[0].split("/").filter(Boolean);
     var q = new URLSearchParams(partes[1] || "");
-    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), hilo: q.get("hilo"), mas: q.get("mas") === "1", ver: q.get("ver"), general: q.get("modo") === "general", p: HORAS[q.get("p")] ? q.get("p") : "hoy" };
+    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), hilo: q.get("hilo"), mas: q.get("mas") === "1", ver: q.get("ver"), general: q.get("modo") === "general", q: q.get("q") || "", p: HORAS[q.get("p")] ? q.get("p") : "hoy" };
   }
 
   var VISTAS = {
     hoy: vistaHoy, n: vistaNota, cruces: vistaCruces, c: vistaCruce,
-    edicion: vistaEdicion, e: vistaNotaEdicion, fuentes: vistaFuentes
+    edicion: vistaEdicion, e: vistaNotaEdicion, fuentes: vistaFuentes, buscar: vistaBuscar
   };
   var SECCION = { hoy: "hoy", n: "hoy", cruces: "cruces", c: "cruces", edicion: "edicion", e: "edicion", fuentes: "fuentes" };
 
@@ -356,6 +356,7 @@ export const CLIENTE = String.raw`
       Array.prototype.forEach.call($vista.querySelectorAll(":scope>*, .grilla>*, .filas>*"), function (el) { el.style.setProperty("--i", Math.min(i++, 14)); });
     } else $vista.classList.remove("entra");
     globo.mostrar(r);
+    if (r.vista === "buscar") { var q = document.getElementById("q"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
     if (subir) window.scrollTo(0, movil && r.vista.length === 1 ? $vista.offsetTop - 52 : 0);
   }
   var ultimaFirma = "";
@@ -403,6 +404,15 @@ export const CLIENTE = String.raw`
 
   // Las notas de la redacción (la edición) van en el mismo formato que las del recorte: abren la
   // nota completa, con el resumen, los hechos y las fuentes contrastadas.
+  // Las notas de la redacción van en el período en que salieron: en hoy, las de las últimas 48 horas;
+  // en la semana y el mes, las de esos días. La fecha es el día de Buenos Aires: cuenta hasta que termina.
+  function edsDe(per) {
+    var ms = HORAS[per] * 3600000;
+    return ED.filter(function (e) {
+      var f = String(e.fecha || ""), t = Date.parse(f.length <= 10 ? f + "T23:59:59-03:00" : f);
+      return isNaN(t) ? per === "hoy" : Date.now() - t <= ms;
+    });
+  }
   function deEdicion(e) {
     return { ed: true, id: e.id, titulo: e.titulo[lang()] || e.titulo.es, resumen: e.resumen ? e.resumen[lang()] || e.resumen.es : "",
       imagen: imagenDeEdicion(e), lugar: e.lugar, kicker: e.kicker, fecha: e.fecha, hechos: e.hechos.length, nf: e.fuentes.length };
@@ -419,7 +429,7 @@ export const CLIENTE = String.raw`
   var VER_HILOS = false;
   try { VER_HILOS = sessionStorage.getItem("news405-hilos") === "1"; } catch (e) {}
   function notasDelPeriodo() {
-    var eds = PERIODO === "hoy" ? ED.map(deEdicion) : [];
+    var eds = edsDe(PERIODO).map(deEdicion);
     return eds.concat(curadas().filter(function (n) { return !(eds.length && enEdicion(n)); }));
   }
   var _hilos = { R: undefined, per: "", lang: "", val: [] };
@@ -534,8 +544,7 @@ export const CLIENTE = String.raw`
 
   function vistaHoy(r) {
     var amp = r.ver === "ampliada", semana = r.p !== "hoy";
-    // La edición es del día: en la semana y el mes va solo el radar del período.
-    var eds = !r.tema && !r.ciudad && !r.hilo && !semana ? ED.map(deEdicion) : [];
+    var eds = !r.tema && !r.ciudad && !r.hilo ? edsDe(r.p).map(deEdicion) : [];
     var intro = L("Noticias curadas de diseño, startups, arte y cultura, ordenadas por relevancia: primero lo que mueve a todo el oficio, después lo que lanzan estudios e independientes. Solo hechos.",
       "Curated news on design, startups, art and culture, ranked by relevance: first what moves the whole craft, then what studios and independent makers launch. Facts only.");
     // La edición viene en la página; el radar tarda unos segundos. Mientras tanto se lee la edición.
@@ -549,7 +558,7 @@ export const CLIENTE = String.raw`
     // Para vos: con temas elegidos, el recorte (sin filtro, sin ampliada) se arma con ellos.
     var propio = perfilActivo() && !amp && !r.tema && !r.ciudad && !r.hilo && !r.general;
     var hilo = r.hilo ? hilosActuales().filter(function (x) { return x.id === r.hilo; })[0] : null;
-    var mio = propio ? recortePropio(semana ? [] : ED.map(deEdicion)) : null;
+    var mio = propio ? recortePropio(edsDe(r.p).map(deEdicion)) : null;
     if (!propio) R.notas.forEach(function (n) { n._por = null; });
     var cuenta = {};
     base.forEach(function (n) { cuenta[n.tema] = (cuenta[n.tema] || 0) + 1; });
@@ -559,7 +568,7 @@ export const CLIENTE = String.raw`
       ? curadas().filter(function (n) { return n.lugar && n.lugar.ciudad === r.ciudad; })
       : r.tema && r.tema !== "hilos"
         ? base.filter(function (n) { return n.tema === r.tema; })
-        : eds.concat(base.filter(function (n) { return !(ED.length && enEdicion(n)); }));
+        : eds.concat(base.filter(function (n) { return !(eds.length && enEdicion(n)); }));
 
     var h = '<section class="bloque"><h1 class="titular">' + titular(r.p) + "</h1>" +
       '<p class="bajada">' + intro + " " + L(
@@ -653,6 +662,48 @@ export const CLIENTE = String.raw`
     return '<a class="fila' + (n.imagen ? "" : " sin-img") + '" href="' + hrefNota(n) + '"' + atrCiudad(n) + "><div>" + metaNota(n) +
       "<h3>" + esc(n.titulo) + "</h3>" + pieNota(n) + "</div>" + imagen(n.imagen) + "</a>";
   }
+
+  // ---------- buscar: por título, fuente, empresa o ciudad, en todo lo que ya se leyó ----------
+  function sinTildes(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function buscarNotas(q) {
+    var palabras = sinTildes(q).split(/\s+/).filter(function (w) { return w.length >= 2; });
+    if (!palabras.length) return [];
+    var vistas = {}, pool = ED.map(deEdicion);
+    pool.forEach(function (n) { vistas[n.id] = 1; });
+    [RS.hoy, RS.semana, RS.mes].forEach(function (x) {
+      if (x) x.notas.forEach(function (n) { if (!vistas[n.id] && n.clase !== "color") { vistas[n.id] = 1; pool.push(n); } });
+    });
+    var rango = function (n) { return n.ed ? 3 : n.portada ? 2 : n.ampliada ? 1 : 0; };
+    return pool.filter(function (n) {
+      var t = sinTildes([n.titulo, n.fuente, n.kicker, n.lugar && n.lugar.ciudad].join(" "));
+      return palabras.every(function (w) { return t.indexOf(w) >= 0; });
+    }).sort(function (a, b) { return rango(b) - rango(a) || String(b.fecha || "").localeCompare(String(a.fecha || "")); });
+  }
+  function resultados(q) {
+    if (sinTildes(q).trim().length < 2) return '<p class="bajada">' + L("Escribí al menos dos letras. Busca en todo lo que leímos en el último mes.", "Type at least two letters. It searches everything we read in the last month.") + "</p>";
+    var res = buscarNotas(q);
+    if (!res.length) return '<div class="vacio"><b>' + L("Nada con eso.", "Nothing matches.") + "</b> " + L("Probá con otra palabra, el nombre de la empresa o de la ciudad.", "Try another word, a company or a city.") + "</div>";
+    return '<p class="bajada">' + res.length + L(res.length === 1 ? " noticia" : " noticias", res.length === 1 ? " story" : " stories") + (res.length > 40 ? L(", las 40 más relevantes", ", the 40 most relevant") : "") + '.</p><div class="lista">' + res.slice(0, 40).map(notaFila).join("") + "</div>";
+  }
+  function vistaBuscar(r) {
+    return '<section class="bloque"><label class="buscador">' + LUPA + '<input id="q" type="search" autocomplete="off" spellcheck="false" value="' + esc(r.q) + '" placeholder="' +
+      L("Buscar una noticia", "Search a story") + '" aria-label="' + L("Buscar una noticia", "Search a story") + '"></label></section><div id="q-res">' + resultados(r.q) + "</div>";
+  }
+  var LUPA = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>';
+  // Escribir actualiza la lista sin rearmar la página (el foco queda en el campo); el link se puede compartir.
+  $vista.addEventListener("input", function (ev) {
+    if (ev.target.id !== "q") return;
+    var q = ev.target.value;
+    history.replaceState(null, "", "#/buscar" + (q ? "?q=" + encodeURIComponent(q) : ""));
+    document.getElementById("q-res").innerHTML = resultados(q);
+  });
+  $vista.addEventListener("keydown", function (ev) {
+    if (ev.target.id === "q" && ev.key === "Escape") location.hash = ultimaLista;
+  });
+  document.addEventListener("keydown", function (ev) {
+    var t = ev.target, escribe = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    if (ev.key === "/" && !escribe && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); location.hash = "#/buscar"; }
+  });
 
   function avisoPrueba() {
     return '<p class="prueba"><b>' + L("Borrador.", "Draft.") + "</b> " +

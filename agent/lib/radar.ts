@@ -103,6 +103,10 @@ export function ubicarItem(it: Item): { lugar: Lugar; motivo: string } | null {
   return ubicarTexto(it.titulo) ?? sedeDeFuente(it) ?? bajada;
 }
 
+const LOGOS: Array<{ fuente: RegExp; sitio: RegExp; imagen: string }> = [
+  { fuente: /^X @v0$/i, sitio: /^https?:[/][/](www[.])?v0[.](app|dev)[/]/i, imagen: "https://pbs.twimg.com/profile_images/1955397769138667520/XoWT5Huy_400x400.jpg" },
+];
+
 // El primer link de un post de X que no sea de X (la tarjeta, o el link del texto), vía FxTwitter (gratis).
 async function linkDelPost(url: string): Promise<string | undefined> {
   const m = url.match(/x\.com\/([^/]+)\/status\/(\d+)/);
@@ -160,7 +164,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 12;
+const VERSION_CURADURIA = 13;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
@@ -278,6 +282,11 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (c?.imagen) n.imagen = c.imagen;
   });
   for (const n of notas) delete n.imagen_de;
+  // Marcas cuya portada es solo un texto ("Introducing…"): va el logo. Se suma acá cuando aparece otra.
+  for (const n of notas) {
+    const logo = LOGOS.find((l) => l.fuente.test(n.fuente) || l.sitio.test(n.url));
+    if (logo) n.imagen = logo.imagen;
+  }
 
   // Si el medio no deja leer la nota (403, muro), el brief sale de la misma noticia en otro medio del cruce.
   const prestados = await deA(aLeer, 6, async (n, k) => {

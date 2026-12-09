@@ -141,6 +141,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
   <div class="der">
     <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
     <button id="perfil" type="button"><span class="l-es">Tus intereses</span><span class="l-en">Your interests</span></button>
+    <a id="buscar" href="#/buscar" aria-label="Buscar una noticia" title="Buscar (/)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
     <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
   </div>
 </header>
