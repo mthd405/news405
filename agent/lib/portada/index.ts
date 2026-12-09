@@ -139,6 +139,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
   </nav>
   <div class="der">
     <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
+    <button id="perfil" type="button"><span class="l-es">Tus temas</span><span class="l-en">Your topics</span></button>
     <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
   </div>
 </header>
