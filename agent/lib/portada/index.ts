@@ -136,9 +136,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
   <nav class="nav" aria-label="Secciones" id="nav">
     <a href="#/" data-ruta="hoy"><span class="l-es">Hoy</span><span class="l-en">Today</span><sup id="c-hoy"></sup></a>
     <a href="#/cruces" data-ruta="cruces"><span class="l-es">Cruces</span><span class="l-en">Cross-checks</span><sup id="c-cruces"></sup></a>
-    <a href="#/edicion" data-ruta="edicion"><span class="l-es">Edición</span><span class="l-en">Issue</span><sup id="c-edicion"></sup></a>
     <a href="#/fuentes" data-ruta="fuentes"><span class="l-es">Fuentes</span><span class="l-en">Sources</span><sup id="c-fuentes"></sup></a>
-    <a href="${BASE}/redaccion"><span class="l-es">Redacción</span><span class="l-en">Newsroom</span></a>
   </nav>
   <div class="der">
     <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>

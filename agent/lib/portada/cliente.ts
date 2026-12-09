@@ -337,8 +337,8 @@ export const CLIENTE = String.raw`
     // Cambiar entre hoy, la semana y el mes cambia el radar; si todavía no llegó, se pide.
     if (r.vista === "hoy" && r.p !== PERIODO) {
       PERIODO = r.p;
-      R = RS[PERIODO] || null;
-      if (!R) { mostrarCarga(); if (!PIDIENDO[PERIODO]) cargar(PERIODO); }
+      if (RS[PERIODO]) { usar(RS[PERIODO]); listo(); }
+      else { R = null; mostrarCarga(); if (!PIDIENDO[PERIODO]) cargar(PERIODO); }
     }
     var vista = VISTAS[r.vista] || vistaHoy;
     if (["hoy", "cruces", "edicion", "fuentes"].indexOf(r.vista) >= 0) ultimaLista = location.hash || "#/";
@@ -605,7 +605,6 @@ export const CLIENTE = String.raw`
     var cortada = amp && !r.mas && !r.hilo && lista.length > 40;
     h += listaNotas(cortada ? lista.slice(0, 40) : lista);
     if (cortada) h += '<div class="ver-mas"><a class="ir sec" href="' + esc(location.hash) + '&amp;mas=1">' + L("Ver las " + lista.length + " de la ampliada", "See all " + lista.length + " in the extended selection") + "</a></div>";
-    if (!r.ciudad && !propio && !r.hilo) h += loQueNoEntro(r.tema);
     return h;
   }
 
@@ -655,22 +654,38 @@ export const CLIENTE = String.raw`
       "<h3>" + esc(n.titulo) + "</h3>" + pieNota(n) + "</div>" + imagen(n.imagen) + "</a>";
   }
 
-  function tiraEdicion() {
-    var num = ED[0].edicion;
-    return '<div class="seccion"><h2>' + L("Edición ", "Issue ") + tres(num) + (D.prueba ? L(" · prueba", " · test") : "") + "</h2><p>" +
-      L("Lo que eligió y verificó la redacción, con los hechos y sus fuentes.", "What the newsroom picked and checked, with the facts and their sources.") + "</p></div>" +
-      (D.prueba ? avisoPrueba() : "") +
-      '<div class="lista">' + ED.map(function (e) { return filaEdicion(e); }).join("") + "</div>";
-  }
   function avisoPrueba() {
     return '<p class="prueba"><b>' + L("Borrador.", "Draft.") + "</b> " +
       L("Lo armó la redacción y el equipo todavía no lo aprobó: esta vista es solo para revisarlo.",
         "The newsroom put it together and the team has not approved it yet: this view is only for review.") + "</p>";
   }
+  // Se calcula una vez por radar: se repintaba en cada cambio de ruta recorriendo las ~1100 notas.
+  var IMG_POR_URL = null;
   function imagenDeEdicion(e) {
     if (!R) return null;
-    for (var i = 0; i < e.fuentes.length; i++) {
-      for (var j = 0; j < R.notas.length; j++) if (R.notas[j].url === e.fuentes[i].url && R.notas[j].imagen) return R.notas[j].imagen;
+    if (!IMG_POR_URL || IMG_POR_URL.r !== R) IMG_POR_URL = { r: R, ed: {} };
+    if (!(e.id in IMG_POR_URL.ed)) IMG_POR_URL.ed[e.id] = buscarImagenDeEdicion(e);
+    return IMG_POR_URL.ed[e.id];
+  }
+  function buscarImagenDeEdicion(e) {
+    // 1) una nota del radar con el mismo link (sin www, query ni barra final), o de su mismo cruce
+    var limpio = function (u) { return String(u || "").replace(/^https?:[/][/](www[.])?/, "").replace(/[?#].*$/, "").replace(/[/]$/, ""); };
+    var links = {}, cruces = {};
+    e.fuentes.forEach(function (f) { links[limpio(f.url)] = 1; });
+    for (var j = 0; j < R.notas.length; j++) {
+      var n = R.notas[j];
+      if (!links[limpio(n.url)]) continue;
+      if (n.imagen) return n.imagen;
+      if (n.cruce) cruces[n.cruce] = 1;
+    }
+    var delCruce = R.notas.filter(function (n) { return n.cruce && cruces[n.cruce] && n.imagen; })[0];
+    if (delCruce) return delCruce.imagen;
+    // 2) si no, la nota del radar que nombra lo mismo que el kicker ("google · nano banana 3 · imagen")
+    var cosa = String(e.kicker || "").split(" · ")[1];
+    if (cosa && cosa.length >= 4) {
+      var c = cosa.toLowerCase();
+      var parecida = R.notas.filter(function (n) { return n.imagen && n.titulo.toLowerCase().indexOf(c) >= 0; }).sort(function (a, b) { return b.puntaje - a.puntaje; })[0];
+      if (parecida) return parecida.imagen;
     }
     return null;
   }
@@ -680,18 +695,6 @@ export const CLIENTE = String.raw`
       '<div class="meta"><span class="ed">' + esc(e.kicker) + "</span><span>" + esc(e.lugar.ciudad) + "</span></div>" +
       "<h3>" + bi(e.titulo) + '</h3><span class="conf oficial">' + e.hechos.length + L(" hechos, ", " facts, ") + e.fuentes.length + L(" fuentes", " sources") + "</span></div>" +
       imagen(img) + "</a>";
-  }
-
-  function loQueNoEntro(tema) {
-    var afuera = R.notas.filter(function (n) { return !n.portada && !n.ampliada && (!tema || n.tema === tema); });
-    var h = '<details class="afuera"><summary>' + L(
-      "<b>" + afuera.length + " noticias</b> pasaron el filtro pero no entraron al recorte ni a la curaduría ampliada, y el filtro tiró <b>" + R.descartados.total + "</b> más. Ver cuáles y por qué.",
-      "<b>" + afuera.length + " stories</b> passed the filter but did not make the front page, and the filter dropped <b>" + R.descartados.total + "</b> more. See which and why.") + "</summary>";
-    h += afuera.slice(0, 120).map(function (n) {
-      return '<div class="chica"><span class="p">' + n.puntaje.toFixed(1) + '</span><div><a href="#/n/' + n.id + '">' + esc(n.titulo) + "</a>" +
-        '<div class="r">' + esc(n.fuente) + " · " + (n.razones.length ? esc(n.razones.join(", ")) : L("sin señales de noticia", "no news signals")) + "</div></div></div>";
-    }).join("");
-    return h + "</details>";
   }
 
   // ---------- una nota del radar: el rastro ----------
@@ -722,10 +725,6 @@ export const CLIENTE = String.raw`
       (n.ecos && n.ecos.length ? '<p class="nota-h">' + L("Lo levantaron en la red del estudio: ", "Picked up in the studio's network: ") +
         n.ecos.map(function (h) { return '<a href="https://x.com/' + esc(h) + '" target="_blank" rel="noopener">@' + esc(h) + "</a>"; }).join(", ") + ".</p>" : "") +
       (function () { var resto = fuentes.filter(function (f) { return !(n.quien && f === n.fuente); }); return resto.length ? duenos(resto) : ""; })();
-
-    h += "<h2>" + (n.portada ? L("Por qué está en el recorte", "Why it is in the cut") : n.ampliada ? L("Por qué está en la curaduría ampliada", "Why it is in the extended selection") : L("Por qué quedó afuera", "Why it was left out")) + "</h2>" +
-      '<p class="nota-h">' + L("Puntaje " + n.puntaje.toFixed(1) + " (entra desde 4,4). Sale de reglas fijas, sin modelo:", "Score " + n.puntaje.toFixed(1) + " (cut-off 4.4). From fixed rules, no model:") + "</p>" +
-      '<div class="razones">' + (n.razones.length ? n.razones.map(function (x) { return '<span class="' + (x.charAt(0) === "−" ? "menos" : "") + '">' + esc(x) + "</span>"; }).join("") : "<span>" + L("sin señales", "no signals") + "</span>") + "</div>";
 
     h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h">' + (n.lugar
       ? L("En el mapa en <b>" + esc(n.lugar.ciudad) + ", " + esc(n.lugar.pais) + "</b>: " + esc(n.motivo_lugar) + ". Lo ubicó el sistema, no una persona.", "On the map in <b>" + esc(n.lugar.ciudad) + "</b>: " + esc(n.motivo_lugar) + ". Placed by the system, not by a person.")
@@ -887,29 +886,19 @@ export const CLIENTE = String.raw`
     if (!R) return esperando();
     var h = '<section class="bloque"><h1 class="titular">' + L("Criterio y fuentes", "Criteria and sources") + '</h1>' +
       '<p class="bajada criterio">' + esc(D.criterio[lang()]) + '</p><p class="bajada">' + L(
-      "Todo lo que leemos, gratis y público: medios, blogs oficiales de empresas, releases de GitHub y Hacker News. Para cada fuente, cuánto trajo, cuánto pasó el filtro, cuánto llegó a portada y quién está detrás.",
-      "Everything we read, free and public: outlets, official company blogs, GitHub releases and Hacker News. For each source, how much it brought, how much passed the filter, how much made the front page and who is behind it.") + "</p></section>";
-    h += '<div class="desborde"><table class="tabla"><thead><tr><th>' + L("Fuente", "Source") + "</th><th>" + L("Tema", "Topic") + '</th><th style="text-align:right">' + L("Leídas", "Read") + '</th><th style="text-align:right">' + L("Pasaron", "Passed") + '</th><th style="text-align:right">' + L("Portada", "Front page") + "</th></tr></thead><tbody>" +
+      "Todo lo que leemos, gratis y público: medios, blogs oficiales de empresas, releases de GitHub y Hacker News. Para cada fuente, de qué tema es y quién está detrás.",
+      "Everything we read, free and public: outlets, official company blogs, GitHub releases and Hacker News. For each source, its topic and who is behind it.") + "</p></section>";
+    h += '<div class="desborde"><table class="tabla"><thead><tr><th>' + L("Fuente", "Source") + "</th><th>" + L("Tema", "Topic") + "</th></tr></thead><tbody>" +
       R.fuentes.map(function (f) {
         var d = R.duenos[f.nombre];
-        return "<tr><td>" + esc(f.nombre) + (d ? "<small>" + esc(d.dueno.split(/[.(]/)[0]) + (d.interes ? " · " + L("ver interés", "see interest") : "") + "</small>" : "") + "</td><td>" + nombreTema(f.tema) +
-          '</td><td class="n">' + f.leidas + '</td><td class="n">' + f.pasaron + '</td><td class="n">' + f.en_portada + "</td></tr>";
+        return "<tr><td>" + esc(f.nombre) + (d ? "<small>" + esc(d.dueno.split(/[.(]/)[0]) + "</small>" : "") + "</td><td>" + nombreTema(f.tema) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
-    var motivos = Object.keys(R.descartados.porMotivo).sort(function (a, b) { return R.descartados.porMotivo[b] - R.descartados.porMotivo[a]; });
-    h += '<div class="seccion"><h2>' + L("Lo que tiró el filtro", "What the filter dropped") + "</h2><p>" + L("Reglas fijas, sin modelo. Cada descarte queda anotado con su motivo.", "Fixed rules, no model. Every drop is logged with its reason.") + "</p></div>" +
-      '<div class="desborde"><table class="tabla"><tbody>' + motivos.map(function (m) {
-        var ej = R.descartados.muestra.filter(function (x) { return x.motivo === m; }).slice(0, 2);
-        return "<tr><td>" + esc(m) + ej.map(function (x) { return '<small><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.titulo) + "</a> · " + esc(x.fuente) + "</small>"; }).join("") + '</td><td class="n">' + R.descartados.porMotivo[m] + "</td></tr>";
-      }).join("") + "</tbody></table></div>";
-    if (R.errores.length) h += '<div class="vacio">' + L("No se pudieron leer ahora: ", "Could not be read right now: ") + esc(R.errores.map(function (e) { return e.fuente + " (" + e.error + ")"; }).join(", ")) + ".</div>";
     return h;
   }
 
   // Clicks en los filtros de tema y resaltado de la ciudad al pasar por una nota.
   $vista.addEventListener("click", function (ev) {
-    if (ev.target.closest("[data-perfil]")) { abrirBienvenida(); return; }
-    var b = ev.target.closest("[data-tema]");
-    if (b) location.hash = b.dataset.tema ? "#/?tema=" + encodeURIComponent(b.dataset.tema) : "#/";
+    if (ev.target.closest("[data-perfil]")) abrirBienvenida();
   });
   $vista.addEventListener("mouseover", function (ev) {
     var a = ev.target.closest("[data-ciudad]");
@@ -1183,14 +1172,7 @@ export const CLIENTE = String.raw`
       // Con el período a la vista ya cargado, se piden los otros dos: cambiar a la semana o al mes es instantáneo.
       Object.keys(HORAS).forEach(function (p) { if (!RS[p] && !PIDIENDO[p]) cargar(p); });
       if (per !== PERIODO) return;
-      R = d;
-      R.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
-      R.cruces.forEach(function (c) { CRUCE[c.id] = c; });
-      document.getElementById("c-hoy").textContent = R.notas.filter(function (n) { return n.portada; }).length;
-      document.getElementById("c-cruces").textContent = R.cruces.length;
-      document.getElementById("c-edicion").textContent = ED.length || "";
-      document.getElementById("c-fuentes").textContent = R.fuentes.length;
-      husos();
+      usar(d);
       pintar(false);
       listo();
       if (BV && BV.v === 1 && !BV.ejemplos) pintarBienvenida();
@@ -1202,6 +1184,25 @@ export const CLIENTE = String.raw`
         L("Puede ser un corte momentáneo. ", "It may be a brief outage. ") + '<button class="ir sec" id="reintentar">' + L("Probar de nuevo", "Try again") + "</button></div>";
       document.getElementById("reintentar").onclick = function () { $vista.innerHTML = esperando(); cargar(per); };
     });
+  }
+
+  // Cambia el radar a la vista y rehace los índices por id (una nota o un cruce de la semana no tiene
+  // que buscarse en los del día). Lo que ya se cargó de otros períodos queda de respaldo para links viejos.
+  function usar(d) {
+    R = d;
+    NOTA = {}; CRUCE = {}; ID_POR_URL = {};
+    Object.keys(RS).forEach(function (p) {
+      var x = RS[p];
+      if (!x || x === d) return;
+      x.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
+      x.cruces.forEach(function (c) { CRUCE[c.id] = c; });
+    });
+    d.notas.forEach(function (n) { NOTA[n.id] = n; ID_POR_URL[n.url] = n.id; });
+    d.cruces.forEach(function (c) { CRUCE[c.id] = c; });
+    document.getElementById("c-hoy").textContent = d.notas.filter(function (n) { return n.portada; }).length;
+    document.getElementById("c-cruces").textContent = d.cruces.length;
+    document.getElementById("c-fuentes").textContent = d.fuentes.length;
+    husos();
   }
 
   // La pantalla de carga tapa la página hasta que está entera (las noticias del período, con el recorte y
@@ -1219,8 +1220,8 @@ export const CLIENTE = String.raw`
     setTimeout(sacarCarga, Math.max(0, 500 - (Date.now() - T_CARGA)));
   }
   plazo = setTimeout(sacarCarga, 20000);
-  pintar(false);
   PERIODO = rutaActual().p;
+  pintar(false);
   cargar(PERIODO);
   // La primera vez se pregunta de qué querés que se hable; quien ya eligió (o pasó de largo) no la ve más.
   // En las versiones 1 y 2 la ventana se abre sola hasta que armás tu recorte ("Ahora no" la cierra

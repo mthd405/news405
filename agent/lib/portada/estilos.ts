@@ -182,19 +182,8 @@ body.con-dialogo{overflow:hidden}
 .bienvenida{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px}
 .bv-panel{width:min(680px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--bg);border:1px solid var(--linea-2);padding:36px 36px 28px}
 .bv-panel:focus{outline:none}
-.bv-paso{font-family:var(--mono);font-size:11.5px;color:var(--rojo);margin-bottom:18px}
 .bv-panel h2{font-size:clamp(28px,4.4vw,44px);line-height:1.02;letter-spacing:-.035em;font-weight:600;color:var(--texto);max-width:15ch}
 .bv-sub{margin-top:14px;color:var(--dim);max-width:52ch}
-.bv-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.bv-chips button{height:38px;padding:0 16px;border:1px solid var(--linea-2);border-radius:999px;font-size:14px;color:var(--dim)}
-.bv-chips button:hover:not([disabled]){color:var(--texto);border-color:#4a4a4a}
-.bv-chips button[aria-pressed="true"]{background:var(--rojo);border-color:var(--rojo);color:#000}
-.bv-chips button[disabled]{opacity:.35;cursor:default}
-.bv-cats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.bv-cats .bv-cat{height:auto;padding:14px 16px;border-radius:0;text-align:left;display:flex;flex-direction:column;gap:3px}
-.bv-cat b{font-size:17px;font-weight:500;letter-spacing:-.01em;color:var(--texto)}
-.bv-cat span{font-size:13px;color:var(--mute)}
-.bv-cat[aria-pressed="true"] b,.bv-cat[aria-pressed="true"] span{color:#000}
 .bv-panel.ancho{width:min(1080px,100%)}
 .bv-ejemplos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:24px}
 .bv-ej{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px;border:1px solid var(--linea-2);color:var(--dim)}
@@ -209,22 +198,10 @@ body.con-dialogo{overflow:hidden}
 @media (max-width:900px){.bv-ejemplos{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){.bv-ejemplos{grid-template-columns:1fr}}
 .para-vos .pistas{margin-top:6px;font-size:13.5px;color:var(--dim)}
-.bv-grupo{margin-top:22px}
-.bv-grupo>p,.bv-palabras>p{font-family:var(--mono);font-size:11.5px;color:var(--mute)}
-.bv-grupo .bv-chips,.bv-palabras .bv-chips{margin-top:8px}
-.bv-finos{grid-template-columns:repeat(3,1fr)}
-.bv-finos .bv-cat{padding:11px 14px}
-.bv-finos .bv-cat b{font-size:15px}
-.bv-finos .bv-cat span{font-size:12px}
-.bv-palabras{margin-top:22px}
 .bv-panel textarea{width:100%;margin-top:24px;padding:14px 16px;background:var(--bg-2);color:var(--texto);border:1px solid var(--linea-2);font:inherit;font-size:16px;line-height:1.45;resize:vertical}
 .bv-panel textarea:focus{outline:none;border-color:var(--texto)}
 .bv-panel textarea::placeholder{color:var(--mute)}
-.bv-error{margin-top:10px;font-size:13px;color:var(--rojo)}
 @media (max-width:900px){.bv-finos{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:600px){.bv-cats{grid-template-columns:1fr}}
-.bv-pais{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:14px;color:var(--dim)}
-.bv-pais select{height:38px;padding:0 12px;background:var(--bg);color:var(--texto);border:1px solid var(--linea-2);border-radius:999px;font:inherit}
 .bv-pie{display:flex;align-items:center;gap:10px;margin-top:32px;padding-top:20px;border-top:1px solid var(--linea)}
 .bv-cuenta{font-family:var(--mono);font-size:12px;color:var(--mute);margin-right:auto}
 .bv-pie .bv-sec:first-child{margin-right:auto}
@@ -369,8 +346,6 @@ body.con-dialogo{overflow:hidden}
 .fuentes-ed li{counter-increment:f;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--linea);font-size:14px}
 .fuentes-ed li::before{content:counter(f);font-family:var(--mono);font-size:12px;color:var(--mute)}
 .fuentes-ed small{display:block;color:var(--mute);font-size:12.5px}
-.para-mthd{margin-top:36px;padding:20px;border-radius:4px;background:var(--bg-3);max-width:70ch}
-.para-mthd .atrib{color:var(--rojo)}
 .prueba{margin:0 var(--pad);margin-top:20px;padding:12px 16px;border:1px dashed var(--rojo);border-radius:4px;font-size:13.5px;color:var(--dim)}
 .prueba b{color:var(--rojo);font-weight:500}
 

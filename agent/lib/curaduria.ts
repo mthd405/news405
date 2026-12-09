@@ -8,9 +8,10 @@
 //                           celebridades, crimen, deportes.
 //   3. ¿es de ahora?        varios medios que lo confirman, fuente oficial y que sea de las últimas horas.
 //
-// Ningún medio pesa más que otro: lo que decide es la noticia. El recorte son las 18 mejores, con
-// un cupo por tema (diseño primero), máximo dos por fuente y lugar para el under: lo que lanza
-// alguien que nadie conoce y pega igual. La curaduría ampliada son las 40 que siguen.
+// Ningún medio pesa más que otro: lo que decide es la noticia. El recorte son las mejores (9 por día,
+// 14 por semana, 24 por mes; ver TAMANOS), con un cupo por tema (diseño primero), máximo dos por
+// fuente, cripto dentro de Tech con tope y lugar para el under: lo que lanza alguien que nadie conoce
+// y pega igual. La curaduría ampliada son las que siguen (hasta 36, 60 o 90 en total).
 // Las listas se editan acá; el criterio en palabras está en CRITERIO y en agent/instructions.md.
 
 import { FEEDS, type Tema } from "./fuentes";
@@ -171,12 +172,13 @@ export interface Tamano {
   minimo: number; // notas que cada sección tiene aseguradas en el recorte (sus mejores)
   under: number; // lugares guardados para el under
   arq: number; // máximo de arquitectura
+  cripto: number; // máximo de cripto en el recorte: es parte de Tech, no una sección
   cupo: Record<Tema, number>;
 }
 export const TAMANOS: Record<"hoy" | "semana" | "mes", Tamano> = {
-  hoy: { ideal: 9, max: 15, ampliada: 36, minimo: 1, under: 2, arq: 1, cupo: { diseño: 4, tech: 3, tools: 2, arte: 2, cultura: 1 } },
-  semana: { ideal: 14, max: 20, ampliada: 60, minimo: 2, under: 3, arq: 2, cupo: { diseño: 5, tech: 4, tools: 3, arte: 3, cultura: 2 } },
-  mes: { ideal: 24, max: 30, ampliada: 90, minimo: 3, under: 4, arq: 3, cupo: { diseño: 8, tech: 7, tools: 5, arte: 5, cultura: 3 } },
+  hoy: { ideal: 9, max: 15, ampliada: 36, minimo: 1, under: 2, arq: 1, cripto: 1, cupo: { diseño: 4, tech: 3, tools: 2, arte: 2, cultura: 1 } },
+  semana: { ideal: 14, max: 20, ampliada: 60, minimo: 2, under: 3, arq: 2, cripto: 2, cupo: { diseño: 5, tech: 4, tools: 3, arte: 3, cultura: 2 } },
+  mes: { ideal: 24, max: 30, ampliada: 90, minimo: 3, under: 4, arq: 3, cripto: 3, cupo: { diseño: 8, tech: 7, tools: 5, arte: 5, cultura: 3 } },
 };
 export const tamanoDe = (horas: number): Tamano => (horas > 200 ? TAMANOS.mes : horas > 48 ? TAMANOS.semana : TAMANOS.hoy);
 export const EXTRA = 3; // puntos sobre el umbral para pasar el ideal
@@ -310,25 +312,34 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
 
 // Arma el recorte y la ampliada sobre notas ya ordenadas por puntaje. Marca cada una y devuelve
 // por qué quedó afuera la que pasaba el umbral pero no entró.
-export function recortar<N extends { tema: Tema; fuente: string; puntaje: number; under: boolean; cruce?: string; razones: string[]; portada: boolean; ampliada?: boolean }>(notas: N[], horas = 48): void {
+// Cripto: una nota es de cripto si el título habla de monedas, exchanges o tokens (no por el medio:
+// Decrypt también cubre IA, como el lanzamiento de Nano Banana 3).
+const TITULO_CRIPTO = new RegExp(String.raw`\b(bitcoin|btc|ethereum|ether|eth|crypto|cripto|stablecoins?|solana|binance|coinbase|blockchain|tokens?|defi|nfts?|xrp|ripple|tether|usdc|zcash|monero|bitmine|memecoins?|etfs? de bitcoin|spot bitcoin)\b`, "i");
+export const esCripto = (x: { titulo?: string }) => TITULO_CRIPTO.test(x.titulo ?? "");
+
+export function recortar<N extends { tema: Tema; fuente: string; titulo?: string; puntaje: number; under: boolean; cruce?: string; razones: string[]; portada: boolean; ampliada?: boolean }>(notas: N[], horas = 48): void {
   const T = tamanoDe(horas);
   const cruces = new Set<string>();
   const porTema = new Map<Tema, number>();
   const porFuente = new Map<string, number>();
   let n = 0;
+  let u = 0; // notas del under que entraron
   const entra = (x: N) => {
     x.portada = true;
+    if (x.under) u++;
     x.razones = x.razones.filter((r) => r !== "− se llenó el cupo del tema");
     n++;
     porTema.set(x.tema, (porTema.get(x.tema) ?? 0) + 1);
     porFuente.set(x.fuente, (porFuente.get(x.fuente) ?? 0) + 1);
     if (x.cruce) cruces.add(x.cruce);
     if (x.razones.includes(ARQ)) arq++;
+    if (esCripto(x)) cripto++;
   };
   let arq = 0;
-  const libre = (x: N, umbral: number, maxFuente: number, maxArq = T.arq) =>
+  let cripto = 0;
+  const libre = (x: N, umbral: number, maxFuente: number, maxArq = T.arq, maxCripto = T.cripto) =>
     !x.portada && x.puntaje >= umbral && !(x.cruce && cruces.has(x.cruce)) && (porFuente.get(x.fuente) ?? 0) < maxFuente &&
-    !(x.razones.includes(ARQ) && arq >= maxArq);
+    !(x.razones.includes(ARQ) && arq >= maxArq) && !(esCripto(x) && cripto >= maxCripto);
   for (const x of notas) x.portada = false;
 
   // Primero lo más relevante de cada sección (Diseño, Tech, Tools, Arte, Cultura): sus mejores notas
@@ -340,7 +351,7 @@ export function recortar<N extends { tema: Tema; fuente: string; puntaje: number
     }
   }
   // Después el under, para que tenga su lugar; después por tema con cupo; después lo que sobre.
-  for (const x of notas) if (n < T.under && x.under && libre(x, UMBRAL, POR_FUENTE) && (porTema.get(x.tema) ?? 0) < T.cupo[x.tema]) entra(x);
+  for (const x of notas) if (u < T.under && n < T.ideal && x.under && libre(x, UMBRAL, POR_FUENTE) && (porTema.get(x.tema) ?? 0) < T.cupo[x.tema]) entra(x);
   for (const x of notas) {
     if (n >= T.ideal || !libre(x, UMBRAL, POR_FUENTE)) continue;
     if ((porTema.get(x.tema) ?? 0) >= T.cupo[x.tema]) { x.razones.push("− se llenó el cupo del tema"); continue; }
@@ -355,10 +366,11 @@ export function recortar<N extends { tema: Tema; fuente: string; puntaje: number
   let a = 0;
   for (const x of notas) {
     if (n + a >= T.ampliada) break;
-    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA, T.arq + 3)) continue;
+    if (!libre(x, UMBRAL_AMPLIADA, POR_FUENTE_AMPLIADA, T.arq + 3, T.cripto * 3)) continue;
     x.ampliada = true;
     a++;
     if (x.razones.includes(ARQ)) arq++;
+    if (esCripto(x)) cripto++;
     porFuente.set(x.fuente, (porFuente.get(x.fuente) ?? 0) + 1);
     if (x.cruce) cruces.add(x.cruce);
   }

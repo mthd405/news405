@@ -61,7 +61,7 @@ function crearGlobo(o) {
     if (!w || w === lado) return;
     lado = w; dpr = Math.min(window.devicePixelRatio || 1, 2);
     N = Math.round(lado * dpr);
-    CEL = dpr < 1.5 ? 4 : Math.round(3 * dpr);   // en pantallas comunes, celdas de 4 px; en retina, de 3
+    CEL = dpr < 1.5 ? 3 : Math.round(2.5 * dpr);   // trama fina: celdas de 3 px en pantallas comunes, de 2,5 en retina
     lienzo.width = lienzo.height = N;
     lienzo.style.width = lienzo.style.height = lado + "px";
     trama.width = trama.height = N;
@@ -101,14 +101,34 @@ function crearGlobo(o) {
     g.fillStyle = "#000"; g.fillRect(0, 0, MW, MH);
     g.fillStyle = "#fff";
     var at = arcosDe(tierra);
+    // Los anillos que cruzan el antimeridiano (Rusia, la Antártida) saltan de 180 a -180: dibujados tal
+    // cual, ese salto es una línea que cruza todo el mapa y deja una franja de tierra, que en el globo
+    // se veía como un anillo alrededor del polo. Se "desenrollan" (la longitud sigue de corrido) y se
+    // dibujan tres veces, corridos una vuelta a cada lado; el que rodea un polo se cierra por el polo.
     tierra.objects.land.geometries.forEach(function (geo) {
       poligonos(geo).forEach(function (poli) {
-        g.beginPath();
-        poli.forEach(function (idx) {
-          anillo(at, idx).forEach(function (p, i) { if (i) g.lineTo(X(p[0]), Y(p[1])); else g.moveTo(X(p[0]), Y(p[1])); });
-          g.closePath();
+        var anillos = poli.map(function (idx) {
+          var pts = anillo(at, idx), u = [], prev = 0, vuelta = 0, lat = 0;
+          pts.forEach(function (p, i) {
+            var lon = p[0] + vuelta;
+            if (i && lon - prev > 180) { vuelta -= 360; lon -= 360; }
+            else if (i && lon - prev < -180) { vuelta += 360; lon += 360; }
+            u.push([lon, p[1]]); prev = lon; lat += p[1];
+          });
+          if (u.length && Math.abs(u[u.length - 1][0] - u[0][0]) > 180) {
+            var polo = lat / u.length < 0 ? -90 : 90;
+            u.push([u[u.length - 1][0], polo], [u[0][0], polo]);
+          }
+          return u;
         });
-        g.fill("evenodd");
+        [-360, 0, 360].forEach(function (corre) {
+          g.beginPath();
+          anillos.forEach(function (u) {
+            u.forEach(function (p, i) { if (i) g.lineTo(X(p[0] + corre), Y(p[1])); else g.moveTo(X(p[0] + corre), Y(p[1])); });
+            g.closePath();
+          });
+          g.fill("evenodd");
+        });
       });
     });
     g.fillRect(0, Y(-85), MW, MH);

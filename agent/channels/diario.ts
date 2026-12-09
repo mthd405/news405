@@ -1,7 +1,6 @@
 // La web del diario. Rutas públicas de solo lectura:
 //   /eve/v1/diario              portada: noticias curadas y el globo con dónde pasan (sin ediciones aprobadas, lleva la edición del día)
 //   /eve/v1/diario/radar.json   el radar del globo: fuentes filtradas (anti slop), ubicadas y cruzadas
-//   POST /eve/v1/diario/intereses  la redacción lee lo que cuenta un lector y propone sus intereses
 //   /eve/v1/diario/hoy          la última edición publicada
 //   /eve/v1/diario/e/:n         una edición (005 en adelante las arma el agente; 000 a 004 son las originales)
 //   /eve/v1/diario/archivo      todas las ediciones

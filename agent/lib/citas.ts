@@ -120,7 +120,7 @@ async function leerCitas(url: string): Promise<Citas> {
   const main = html.match(/<main[\s\S]*?<\/main>/i)?.[0];
   if (main) candidatos.push(main);
   const mejor = candidatos.sort((a, b) => textoDe(b) - textoDe(a))[0];
-  const parrafos = mejor && textoDe(mejor) > 400 ? parrafosDe(mejor) : parrafosDe(html.replace(/<(header|nav|footer|aside)[\s\S]*?<\/>/gi, ""));
+  const parrafos = mejor && textoDe(mejor) > 400 ? parrafosDe(mejor) : parrafosDe(html.replace(/<(header|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, ""));
   return { dominios, leida: true, imagen: ogImagen(html), parrafos };
 }
 
@@ -146,7 +146,7 @@ function textoPlano(html: string): string {
     .trim();
 }
 function parrafosDe(cuerpo: string): string[] {
-  return [...cuerpo.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+  return [...cuerpo.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/gi)]
     .map((m) => textoPlano(m[1]))
     .filter((t) => t.length >= 60 && t.length <= 1500 && !RUIDO_TEXTO.test(t))
     .slice(0, 16);

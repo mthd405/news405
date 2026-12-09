@@ -26,18 +26,14 @@ export interface Lectura {
 
 const UA = "news_405/1.0 (diario del estudio mthd_405; https://mthd405.xyz)";
 
+// El tope de tiempo cubre también leer el cuerpo (res.text / res.json): un feed que gotea no traba
+// la corrida entera.
 async function traer(url: string, ms = 12000): Promise<Response> {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(url, {
-      headers: { "user-agent": UA, accept: "*/*" },
-      signal: ctrl.signal,
-      redirect: "follow",
-    });
-  } finally {
-    clearTimeout(t);
-  }
+  return fetch(url, {
+    headers: { "user-agent": UA, accept: "*/*" },
+    signal: AbortSignal.timeout(ms),
+    redirect: "follow",
+  });
 }
 
 export function limpiar(texto: unknown, max = 280): string {

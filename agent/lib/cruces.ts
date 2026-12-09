@@ -142,7 +142,10 @@ export function cruzar(items: Item[]): Cruce {
         ? Math.round((Date.parse(segundo.fecha) - Date.parse(primero.fecha)) / 60000)
         : undefined;
     const hn = its.find((x) => x.fuente === "Hacker News")?.puntaje ?? 0;
-    const id = `t${temas.length + 1}`;
+    // Id estable (sale del link de la primera nota): el mismo cruce tiene el mismo id en hoy, semana y mes.
+    let hash = 2166136261;
+    for (let i = 0; i < primero.url.length; i++) hash = Math.imul(hash ^ primero.url.charCodeAt(i), 16777619);
+    const id = `t${(hash >>> 0).toString(36)}`;
     its.forEach((x) => temaDe.set(x.url, id));
     temas.push({
       id,

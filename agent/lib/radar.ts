@@ -103,7 +103,20 @@ export function ubicarItem(it: Item): { lugar: Lugar; motivo: string } | null {
   return ubicarTexto(it.titulo) ?? sedeDeFuente(it) ?? bajada;
 }
 
-// Corre `fn` sobre la lista con a lo sumo `n` tareas a la vez.
+// El primer link de un post de X que no sea de X (la tarjeta, o el link del texto), vía FxTwitter (gratis).
+async function linkDelPost(url: string): Promise<string | undefined> {
+  const m = url.match(/x\.com\/([^/]+)\/status\/(\d+)/);
+  if (!m) return undefined;
+  try {
+    const r = await fetch(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return undefined;
+    const t = (await r.json())?.tweet;
+    return t?.embed_card?.url ?? String(t?.text ?? "").match(/https?:\/\/(?!x\.com|t\.co|twitter\.com)\S+/)?.[0];
+  } catch {
+    return undefined;
+  }
+}
+
 // Los releases de GitHub traen el avatar del dueño a 60 px; la tarjeta del repo se ve mucho mejor.
 function mejorImagen(it: Item): string | undefined {
   const gh = it.url.match(/^https:\/\/github\.com\/([^/]+)\/([^/#?]+)/);
@@ -147,7 +160,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 9;
+const VERSION_CURADURIA = 12;
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
@@ -257,8 +270,11 @@ async function armarRadar(horas: number): Promise<Radar> {
 
   // Imágenes pobres: un post de X con video trae el primer cuadro (un "Introducing" sobre negro). Si el
   // post linkea a un sitio, se usa la imagen de ese sitio.
-  await deA(aLeer.filter((n) => n.imagen_de), 6, async (n) => {
-    const c = await citasDe(n.imagen_de!).catch(() => undefined);
+  // Las notas viejas (del historial) no traen ese link: se le pregunta a FxTwitter por el post.
+  const VIDEO = /(amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/;
+  await deA(notas.filter((n) => (n.portada || n.ampliada) && (n.imagen_de || (n.imagen && VIDEO.test(n.imagen)))), 6, async (n) => {
+    const link = n.imagen_de ?? (await linkDelPost(n.url));
+    const c = link ? await citasDe(link).catch(() => undefined) : undefined;
     if (c?.imagen) n.imagen = c.imagen;
   });
   for (const n of notas) delete n.imagen_de;
@@ -321,7 +337,11 @@ async function armarRadar(horas: number): Promise<Radar> {
     generado: new Date().toISOString(),
     horas,
     notas,
-    cruces: cruces.map((t, k) => ({ ...t, rastro: rastros[k] })),
+    // Del rastro, a la página solo le sirve a quién cita cada medio: sin el texto de la nota (pesaba ~1 MB).
+    cruces: cruces.map((t, k) => {
+      const r = rastros[k];
+      return { ...t, rastro: r && { ...r, items: r.items.map((it) => ({ ...it, citas: { dominios: it.citas.dominios, leida: it.citas.leida } })) } };
+    }),
     primeros,
     descartados: { total: filtrado.descartes.length, porMotivo: filtrado.porMotivo, muestra: filtrado.descartes.slice(0, 80) },
     fuentes: [...fuentes.values()].sort((a, b) => b.en_portada - a.en_portada || b.leidas - a.leidas),
