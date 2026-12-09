@@ -3,13 +3,15 @@
 // otra: lo que decide si algo entra es la noticia misma (ver lib/curaduria.ts).
 // `npm run probar-fuentes` las prueba una por una y avisa cuáles fallan.
 //
-// tema: tech | diseño | arte | cultura (tech incluye IA, desarrollo y cripto). No hay "mundo": el
+// tema: tech | diseño | arte | cultura (tech incluye IA, desarrollo y cripto). Hay un quinto tema,
+// tools, que no sale de la fuente sino de la nota: el lanzamiento de una herramienta de diseño o
+// creativa (ver TOOLS en lib/curaduria.ts). No hay "mundo": el
 // diario cubre el mundo del diseño, la tecnología, el arte y la cultura, no la agenda general.
 // sede: ciudad de la fuente (ver lib/lugares.ts). El radar del globo la usa cuando el título
 // no nombra ningún lugar ni empresa conocida.
 
-export type Tema = "tech" | "diseño" | "arte" | "cultura";
-export const TEMAS: Tema[] = ["diseño", "tech", "arte", "cultura"];
+export type Tema = "tech" | "diseño" | "tools" | "arte" | "cultura";
+export const TEMAS: Tema[] = ["diseño", "tech", "tools", "arte", "cultura"];
 
 export interface FuenteFeed {
   nombre: string;
@@ -55,6 +57,7 @@ export const FEEDS: FuenteFeed[] = [
   { nombre: "MIT Technology Review", url: "https://www.technologyreview.com/feed/", tema: "tech", sede: "Boston" },
   { nombre: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/", tema: "tech", sede: "Nueva York" },
   { nombre: "The Block", url: "https://www.theblock.co/rss.xml", tema: "tech", sede: "Nueva York" },
+  { nombre: "Decrypt", url: "https://decrypt.co/feed", tema: "tech", sede: "Nueva York" },
   { nombre: "Rest of World", url: "https://restofworld.org/feed/latest", tema: "tech", sede: "Nueva York" },
   // Diseño y arquitectura
   { nombre: "Dezeen", url: "https://www.dezeen.com/feed/", tema: "diseño", sede: "Londres" },

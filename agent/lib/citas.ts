@@ -15,7 +15,7 @@ const RUIDO_DOMINIOS = new Set([
   "creativecommons.org", "w3.org", "schema.org", "bit.ly", "amzn.to", "apple.com", "flipboard.com", "patreon.com",
   "pmc.com", "eepurl.com", "list-manage.com", "typeform.com", "spotify.com", "apps.apple.com",
 ]);
-const RUIDO_RUTAS = /\/(intent|share|sharer|submit|subscribe|newsletter|login|signup|privacy|terms)|^mailto:/i;
+const RUIDO_RUTAS = /\/(intent|share|sharer|submit|subscribe|newsletter|login|signup|privacy|terms)\b|^mailto:/i;
 
 // Dominios del mismo grupo que no cuentan como cita externa.
 const MISMO_GRUPO: Record<string, string[]> = {
@@ -45,6 +45,7 @@ export interface Citas {
   dominios: Array<{ dominio: string; url: string; veces: number }>;
   leida: boolean; // false si la página no se pudo leer (muchos medios bloquean a los lectores automáticos)
   imagen?: string; // og:image de la nota, de paso
+  parrafos?: string[]; // el cuerpo de la nota en párrafos de texto plano
 }
 
 async function leerHTML(url: string, ms = 8000): Promise<string | null> {
@@ -112,7 +113,35 @@ async function leerCitas(url: string): Promise<Citas> {
     .map(([d, c]) => ({ dominio: d, url: c.url, veces: c.veces }))
     .sort((a, b) => b.veces - a.veces)
     .slice(0, 10);
-  return { dominios, leida: true, imagen: ogImagen(html) };
+  return { dominios, leida: true, imagen: ogImagen(html), parrafos: parrafosDe(cuerpo) };
+}
+
+// Los párrafos del cuerpo, en texto plano, para armar el resumen punteado (ver lib/resumen.ts).
+const RUIDO_TEXTO = /\b(subscribe|newsletter|sign up|log in|cookies?|advertis\w+|all rights reserved|click here|read more|follow us|getty images|photograph(ed)? by|image credit|courtesy of)\b|©/i;
+function textoPlano(html: string): string {
+  return html
+    .replace(/<(script|style|figure|figcaption)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;|&rsquo;|&#8217;/g, "’")
+    .replace(/&lsquo;|&#8216;/g, "‘")
+    .replace(/&ldquo;|&#8220;/g, "“")
+    .replace(/&rdquo;|&#8221;/g, "”")
+    .replace(/&mdash;|&#8212;/g, "—")
+    .replace(/&ndash;|&#8211;/g, "–")
+    .replace(/&hellip;|&#8230;/g, "…")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&[a-z]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function parrafosDe(cuerpo: string): string[] {
+  return [...cuerpo.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map((m) => textoPlano(m[1]))
+    .filter((t) => t.length >= 60 && t.length <= 1500 && !RUIDO_TEXTO.test(t))
+    .slice(0, 16);
 }
 
 // ¿La nota cita a la fuente oficial? Se considera oficial un dominio cuyo nombre aparece en el

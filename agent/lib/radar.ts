@@ -13,6 +13,7 @@ import { filtrar } from "./antislop";
 import { citaOficial, citasDe, rastrear, type Citas, type Rastro } from "./citas";
 import { cruzar, type Tema as Cruce } from "./cruces";
 import { curar, recortar } from "./curaduria";
+import { resumir } from "./resumen";
 import { duenoDe, type Dueno } from "./duenos";
 import { FEEDS, REPOS, type Tema } from "./fuentes";
 import { leerTodo, type Item } from "./lectores";
@@ -44,6 +45,8 @@ export interface Nota {
   oficial?: string; // dominio oficial que la confirma (la fuente misma o el que cita)
   citas?: Citas["dominios"];
   citas_leidas?: boolean;
+  abstract?: string; // el resumen corto: la bajada del medio o el primer párrafo
+  puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
 }
 
 export interface FuenteResumen {
@@ -189,7 +192,7 @@ async function armarRadar(horas: number): Promise<Radar> {
       titulo: it.titulo,
       url: it.url,
       fuente: it.fuente,
-      tema: it.tema,
+      tema: c.tema ?? it.tema,
       fecha: it.fecha,
       resumen: it.resumen,
       imagen: it.imagen,
@@ -218,7 +221,7 @@ async function armarRadar(horas: number): Promise<Radar> {
   const rastros = await deA(cruces, 4, (t) => rastrear(t).catch(() => undefined));
   const aLeer = notas
     .filter((n) => (n.portada || n.ampliada) && !n.fuente.startsWith("GitHub ") && n.fuente !== "Hacker News")
-    .slice(0, 44);
+    .slice(0, horas > 200 ? 80 : horas > 48 ? 60 : 44);
   const leidas = await deA(aLeer, 8, (n) => citasDe(n.url).catch(() => undefined));
 
   aLeer.forEach((n, k) => {
@@ -226,6 +229,9 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (!c) return;
     n.citas = c.dominios.slice(0, 6);
     n.citas_leidas = c.leida;
+    const r = resumir(n.titulo, n.resumen, c.parrafos);
+    n.abstract = r.abstract;
+    if (r.puntos.length) n.puntos = r.puntos;
     n.imagen ??= c.imagen;
     const oficial = n.confirmacion === "oficial" ? undefined : citaOficial(c, n.titulo);
     if (oficial) Object.assign(n, { confirmacion: "oficial", oficial });

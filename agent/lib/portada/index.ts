@@ -9,6 +9,7 @@ import { LOGO } from "../plantilla";
 import type { Edicion, Lugar } from "../schema";
 import { CRITERIO } from "../curaduria";
 import { FINOS, REGIONES } from "../intereses";
+import { HILOS } from "../hilos";
 import { CLIENTE } from "./cliente";
 import { ESTILOS } from "./estilos";
 import { GLOBO } from "./globo";
@@ -105,13 +106,22 @@ const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="
   <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
   <feColorMatrix type="matrix" values="0.93 0 0 0 0.07  0.22 0 0 0 0.016  0.08 0 0 0 0  0 0 0 0 1"/>
 </filter>
+<filter id="trama-gris" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 0 1"/>
+  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0.06 0.34 0.66 0.82"/><feFuncG type="table" tableValues="0 0.06 0.34 0.66 0.82"/><feFuncB type="table" tableValues="0 0.06 0.34 0.66 0.82"/></feComponentTransfer>
+  <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
+  <feTile in="celda" result="patron"/>
+  <feComposite in="gris" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
+  <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
+  <feColorMatrix type="matrix" values="0.66 0 0 0 0.055  0.66 0 0 0 0.055  0.64 0 0 0 0.055  0 0 0 0 1"/>
+</filter>
 </svg>`;
 
 const sol = (clase: string) => LOGO.replace(/<svg[^>]*>/, `<svg class="${clase}" viewBox="0 0 185.48 185.48" aria-hidden="true">`);
 
 export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boolean }): string {
   // Los datos van como JSON dentro de la página; `<` escapado para que nada cierre el <script>.
-  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO, intereses: { finos: FINOS, regiones: REGIONES } }).replace(/</g, "\\u003c");
+  const datos = JSON.stringify({ base: BASE, edicion: opciones.edicion, prueba: Boolean(opciones.prueba), criterio: CRITERIO, intereses: { finos: FINOS, regiones: REGIONES }, hilos: HILOS }).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="es" data-lang="es">
 <head>
@@ -149,7 +159,8 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <div class="app">
   <main id="vista" aria-live="polite"><div class="cargando"><span class="l-es">Leyendo las fuentes…</span><span class="l-en">Reading the sources…</span></div></main>
   <aside class="globo" aria-label="Globo: dónde pasa cada noticia">
-    <div class="rotulo"><span id="rotulo"></span><span id="rotulo-der"></span></div>
+    <div class="rotulo"><span id="rotulo"></span><span id="rotulo-der"></span>
+      <button type="button" id="ver-hilos" class="ver-hilos" aria-pressed="false" title="Noticias conectadas entre sí"><span class="l-es">Hilos</span><span class="l-en">Threads</span><sup id="c-hilos"></sup></button></div>
     <div class="esfera">
       <div id="mapa"></div>
       <div class="zoom"><button type="button" data-zoom="1.5" aria-label="Acercar">+</button><button type="button" data-zoom="0.66" aria-label="Alejar">−</button></div>
@@ -157,6 +168,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
     <div class="ley">
       <span><i></i><span class="l-es">noticias por ciudad</span><span class="l-en">stories by city</span></span>
       <span><i class="r"></i><span class="l-es">edición</span><span class="l-en">issue</span></span>
+      <span class="ley-hilo"><i class="h"></i><span class="l-es">hilo</span><span class="l-en">thread</span></span>
     </div>
     <ol class="ciudades" id="ciudades"></ol>
     <p class="credito">Natural Earth · world-atlas</p>

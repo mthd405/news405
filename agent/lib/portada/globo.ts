@@ -38,6 +38,7 @@ function crearGlobo(o) {
   var mascara = null, MW = 0, MH = 0;
   var ciudades = [], edicion = [], sel = null, arcos = [], resaltada = null;
   var blancos = [];                    // puntos dibujados, para saber qué se toca
+  var hilos = [], hiloSel = null, verHilos = false, hiloEncima = null, trazos = [];
   var tocado = -1e9, vuelo = null, cuadroPedido = false, ultimo = 0, pintado = 0;
 
   function normalizar(v) { var m = Math.hypot(v[0], v[1], v[2]); return [v[0] / m, v[1] / m, v[2] / m]; }
@@ -166,7 +167,7 @@ function crearGlobo(o) {
     if (!vuelo && !arrastre && !quieto && t - pintado < 30) { pedir(); return; }
     pintado = t;
     pintarTrama();
-    pintarEncima();
+    pintarEncima(t);
     if (vuelo || !quieto) pedir();
   }
 
@@ -246,13 +247,75 @@ function crearGlobo(o) {
     ctx.beginPath(); ctx.arc(c, c, r + dpr * 0.5, 0, Math.PI * 2); ctx.stroke();
   }
 
-  function cuadrado(x, y, s, relleno, borde, ancho) {
-    ctx.beginPath(); ctx.rect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+  function circulo(x, y, r, relleno, borde, ancho) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     if (relleno) { ctx.fillStyle = relleno; ctx.fill(); }
     if (borde) { ctx.lineWidth = ancho || 1; ctx.strokeStyle = borde; ctx.stroke(); }
   }
 
-  function pintarEncima() {
+  // Un punto con altura sobre la superficie (alto en fracción del radio): los hilos se levantan del
+  // globo para leerse por encima del semitono. Del otro lado del globo solo se ve lo que asoma.
+  function proyectarAlto(lon, lat, alto) {
+    var f = lat * RAD, l = (lon - estado.lon) * RAD, f0 = estado.lat * RAD, r0 = radio();
+    var cosc = Math.sin(f0) * Math.sin(f) + Math.cos(f0) * Math.cos(f) * Math.cos(l);
+    var r = r0 * (1 + alto);
+    var x = r * Math.cos(f) * Math.sin(l), y = r * (Math.cos(f0) * Math.sin(f) - Math.sin(f0) * Math.cos(f) * Math.cos(l));
+    if (cosc < 0 && x * x + y * y < r0 * r0) return null;
+    return { x: lado / 2 + x, y: lado / 2 - y };
+  }
+  function angulo(a, b) {
+    var f1 = a[1] * RAD, f2 = b[1] * RAD, dl = (b[0] - a[0]) * RAD;
+    return Math.acos(Math.max(-1, Math.min(1, Math.sin(f1) * Math.sin(f2) + Math.cos(f1) * Math.cos(f2) * Math.cos(dl))));
+  }
+
+  // Hilos: noticias distintas conectadas entre sí. Con "Hilos" prendido se ven todos, finos y en
+  // movimiento; el elegido va en rojo y los demás se apagan. Un hilo de una sola ciudad es un anillo.
+  function pintarHilos(t) {
+    trazos = [];
+    if (!verHilos && !hiloSel) return;
+    var fase = quieto ? 0 : -t * 0.02;
+    var orden = hilos.slice().sort(function (a, b) { return (a.id === hiloSel) - (b.id === hiloSel); });
+    var anillos = {};   // hilos de una sola ciudad: anillos concéntricos alrededor de ella
+    orden.forEach(function (h) {
+      var activo = h.id === hiloSel, apagado = hiloSel && !activo;
+      if (apagado && !verHilos) return;
+      var color = activo ? "#ff2400" : apagado ? "rgba(255,255,255,0.16)" : h.id === hiloEncima ? "#fff" : "rgba(255,255,255,0.72)";
+      h.lineas.forEach(function (linea) {
+        if (linea.length < 2) return;
+        var alto = 0.03 + 0.2 * angulo(linea[0], linea[linea.length - 1]) / Math.PI, pts = [];
+        ctx.beginPath();
+        var antes = null;
+        linea.forEach(function (p, i) {
+          var q = proyectarAlto(p[0], p[1], alto * Math.sin(Math.PI * i / (linea.length - 1)));
+          if (q && antes) ctx.lineTo(q.x, q.y); else if (q) ctx.moveTo(q.x, q.y);
+          if (q) pts.push(q);
+          antes = q;
+        });
+        ctx.lineCap = "round";
+        ctx.strokeStyle = color; ctx.lineWidth = activo ? 1.8 : h.id === hiloEncima ? 1.6 : 1.1;
+        ctx.setLineDash(activo ? [] : [3, 4]); ctx.lineDashOffset = fase;
+        ctx.stroke();
+        // El elegido lleva un pulso que viaja por el hilo.
+        if (activo) {
+          ctx.strokeStyle = "#ffb4a3"; ctx.lineWidth = 2.2; ctx.setLineDash([10, 70]); ctx.lineDashOffset = fase * 2.5;
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        trazos.push({ id: h.id, nombre: h.nombre, n: h.n, pts: pts });
+      });
+      h.nodos.forEach(function (c) {
+        var q = proyectar(c.lon, c.lat); if (!q) return;
+        var clave = c.lon.toFixed(1) + "," + c.lat.toFixed(1), k = anillos[clave] = (anillos[clave] || 0) + 1;
+        var r = 7 + 4 * k + (activo && !quieto ? 1.5 * Math.sin(t / 260) : 0);
+        ctx.setLineDash(activo ? [] : [2, 3]); ctx.lineDashOffset = fase;
+        circulo(q.x, q.y, r, null, color, activo ? 1.5 : 1);
+        ctx.setLineDash([]);
+        trazos.push({ id: h.id, nombre: h.nombre, n: h.n, x: q.x, y: q.y, r: r });
+      });
+    });
+  }
+
+  function pintarEncima(t) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     blancos = [];
 
@@ -268,30 +331,31 @@ function crearGlobo(o) {
       ctx.stroke();
     });
     ctx.setLineDash([]);
+    pintarHilos(t || 0);
 
-    // Noticias por ciudad: cuadrados que crecen con la cantidad, separados del semitono por un filo negro.
-    // Blancos si alguna llegó a portada, grises si no. Los de la edición llevan un filete rojo.
+    // Noticias por ciudad: puntos que crecen con la cantidad, separados del semitono por un filo negro.
+    // Blancos si alguna llegó a portada, grises si no. Los de la edición, rojos con un anillo.
     var rotulos = [], marcas = [], deEdicion = {};
     edicion.forEach(function (e, i) { deEdicion[e.lat.toFixed(1) + "," + e.lon.toFixed(1)] = i; });
     var conEdicion = function (c) { return deEdicion[c.lat.toFixed(1) + "," + c.lon.toFixed(1)]; };
     ciudades.forEach(function (c) {
       var q = proyectar(c.lon, c.lat); if (!q) return;
-      var s = Math.round(Math.min(13, 5 + 1.8 * Math.sqrt(c.n))), activa = c.ciudad === resaltada, ed = conEdicion(c) !== undefined;
-      cuadrado(q.x, q.y, s + 4, "#000");
-      cuadrado(q.x, q.y, s, activa || ed ? "#ff2400" : c.p ? "#f4f4f2" : "#8c8c8c");
-      if (ed) cuadrado(q.x, q.y, s + 8, null, "#ff2400", 1);
-      marcas.push([q.x - s / 2 - 4, q.y - s / 2 - 4, q.x + s / 2 + 4, q.y + s / 2 + 4]);
-      blancos.push({ x: q.x, y: q.y, r: s / 2 + 6, tipo: "ciudad", d: c });
-      if (c.n >= 2 || activa || ed) rotulos.push({ x: q.x + s / 2 + (ed ? 9 : 6), y: q.y, nombre: c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
+      var r = Math.min(6.5, 2.6 + 0.9 * Math.sqrt(c.n)), activa = c.ciudad === resaltada, ed = conEdicion(c) !== undefined;
+      circulo(q.x, q.y, r + 2, "#000");
+      circulo(q.x, q.y, r, activa || ed ? "#ff2400" : c.p ? "#f4f4f2" : "#8c8c8c");
+      if (ed) circulo(q.x, q.y, r + 4, null, "#ff2400", 1);
+      marcas.push([q.x - r - 4, q.y - r - 4, q.x + r + 4, q.y + r + 4]);
+      blancos.push({ x: q.x, y: q.y, r: r + 6, tipo: "ciudad", d: c });
+      if (c.n >= 2 || activa || ed) rotulos.push({ x: q.x + r + (ed ? 8 : 6), y: q.y, nombre: c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
     });
-    // Las notas de la edición en un lugar sin otras noticias: solo el cuadrado rojo con su filete.
+    // Las notas de la edición en un lugar sin otras noticias: solo el punto rojo con su anillo.
     edicion.forEach(function (e, i) {
       var q = proyectar(e.lon, e.lat); if (!q) return;
       blancos.push({ x: q.x, y: q.y, r: 10, tipo: "edicion", d: e, i: i });
       var suelta = !ciudades.some(function (c) { return conEdicion(c) === i; });
-      if (suelta) { cuadrado(q.x, q.y, 10, "#000"); cuadrado(q.x, q.y, 6, "#ff2400"); cuadrado(q.x, q.y, 14, null, "#ff2400", 1); }
+      if (suelta) { circulo(q.x, q.y, 5, "#000"); circulo(q.x, q.y, 3.2, "#ff2400"); circulo(q.x, q.y, 7.5, null, "#ff2400", 1); }
     });
-    if (sel) { var q = proyectar(sel.lon, sel.lat); if (q) cuadrado(q.x, q.y, 26, null, "#ff2400", 1.5); }
+    if (sel) { var q = proyectar(sel.lon, sel.lat); if (q) circulo(q.x, q.y, 14, null, "#ff2400", 1.5); }
 
     // Rótulos sin pisarse entre sí ni con los marcadores: primero los de más noticias. El nombre en
     // gris claro y la cantidad en gris, con un halo negro para leerse sobre el semitono.
@@ -314,6 +378,25 @@ function crearGlobo(o) {
       ctx.fillStyle = r.activa || r.ed ? "#ff2400" : "#e6e6e4"; ctx.fillText(r.nombre, r.x, r.y);
       ctx.fillStyle = r.activa || r.ed ? "#ff7a5c" : "#7a7a78"; ctx.fillText(r.n, r.x + w1 + 6, r.y);
     });
+  }
+
+  // El hilo más cerca del puntero (a menos de 6 px de un tramo o dentro de un anillo), o null.
+  function hiloEn(x, y) {
+    var mejor = null, dm = 6;
+    trazos.forEach(function (tr) {
+      if (tr.pts) {
+        for (var i = 1; i < tr.pts.length; i++) {
+          var a = tr.pts[i - 1], b = tr.pts[i], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+          var u = l2 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2)) : 0;
+          var d = Math.hypot(a.x + u * dx - x, a.y + u * dy - y);
+          if (d < dm) { dm = d; mejor = tr; }
+        }
+      } else {
+        var dr = Math.abs(Math.hypot(tr.x - x, tr.y - y) - tr.r);
+        if (dr < dm) { dm = dr; mejor = tr; }
+      }
+    });
+    return mejor ? { tipo: "hilo", d: { id: mejor.id, nombre: mejor.nombre, n: mejor.n } } : null;
   }
 
   // ---------- vuelo hacia un lugar ----------
@@ -339,7 +422,7 @@ function crearGlobo(o) {
       var d = Math.hypot(h.x - x, h.y - y) + (h.tipo === "edicion" ? 5 : 0);
       if (d < h.r && d < dm) { dm = d; mejor = h; }
     });
-    return mejor;
+    return mejor || hiloEn(x, y);
   }
   var punteros = {}, arrastre = null;
   lienzo.addEventListener("pointerdown", function (ev) {
@@ -350,7 +433,8 @@ function crearGlobo(o) {
   lienzo.addEventListener("pointermove", function (ev) {
     var p = punteros[ev.pointerId];
     if (!p) {
-      var h = quien(ev);
+      var h = quien(ev), sobre = h && h.tipo === "hilo" ? h.d.id : null;
+      if (sobre !== hiloEncima) { hiloEncima = sobre; pedir(); }
       lienzo.style.cursor = h ? "pointer" : "grab";
       o.alPasar(h ? h : null, ev);
       return;
@@ -377,12 +461,13 @@ function crearGlobo(o) {
       var h = quien(ev);
       if (h && h.tipo === "ciudad") o.alElegirCiudad(h.d.ciudad);
       if (h && h.tipo === "edicion") o.alElegirEdicion(h.i);
+      if (h && h.tipo === "hilo" && o.alElegirHilo) o.alElegirHilo(h.d.id);
     }
     arrastre = null; lienzo.style.cursor = "grab";
   }
   lienzo.addEventListener("pointerup", soltar);
   lienzo.addEventListener("pointercancel", function (ev) { delete punteros[ev.pointerId]; arrastre = null; });
-  lienzo.addEventListener("pointerleave", function () { o.alPasar(null); });
+  lienzo.addEventListener("pointerleave", function () { o.alPasar(null); if (hiloEncima) { hiloEncima = null; pedir(); } });
   lienzo.addEventListener("wheel", function (ev) {
     ev.preventDefault();
     zoom(Math.exp(-ev.deltaY * 0.0015));
@@ -408,6 +493,9 @@ function crearGlobo(o) {
       else if (estado.k > 1.6) volar(estado.lon, estado.lat, 1);
       pedir();
     },
+    // hilos: [{ id, nombre, n, lineas: [[[lon, lat], ...]], nodos: [{ lon, lat, n }] }]
+    hilos: function (lista, elegido, ver) { hilos = lista || []; hiloSel = elegido || null; verHilos = !!ver; pedir(); },
+    mirar: function (lon, lat, k) { volar(lon, lat, k || 1); },
     resaltar: function (ciudad) { if (ciudad !== resaltada) { resaltada = ciudad; pedir(); } },
     zoom: function (f) { zoom(f); }
   };

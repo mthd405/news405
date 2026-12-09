@@ -25,13 +25,16 @@ const YAHOO: Array<[string, string, Cotizacion["tipo"]]> = [
   ["META", "Meta", "accion"],
   ["ADBE", "Adobe", "accion"],
   ["FIG", "Figma", "accion"],
-  ["MELI", "Mercado Libre", "accion"],
+  ["AMZN", "Amazon", "accion"],
+  ["XOM", "ExxonMobil", "accion"],
 ];
 
 const CRIPTO: Array<[string, string, string]> = [
   ["bitcoin", "BTC", "Bitcoin"],
   ["ethereum", "ETH", "Ethereum"],
   ["solana", "SOL", "Solana"],
+  ["binancecoin", "BNB", "BNB"],
+  ["monero", "XMR", "Monero"],
 ];
 
 async function json(url: string): Promise<unknown> {

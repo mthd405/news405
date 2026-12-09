@@ -61,12 +61,34 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .zoom button{width:26px;height:26px;border-radius:999px;font-family:var(--mono);font-size:13px;line-height:1;color:var(--mute);background:transparent;border:1px solid var(--linea);transition:color .15s,border-color .15s}
 .zoom button:hover{color:var(--texto);border-color:var(--linea-2)}
 .globo .ley{display:flex;gap:16px;font-family:var(--mono);font-size:11.5px;color:var(--mute)}
-.globo .ley i{display:inline-block;width:8px;height:8px;background:var(--texto);margin-right:6px;vertical-align:0}
+.globo .ley i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--texto);margin-right:6px;vertical-align:0}
+.globo .ley i.h{width:16px;height:0;border-radius:0;background:none;border-top:1px dashed var(--texto);vertical-align:3px}
 .globo .ley i.r{background:var(--rojo);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--rojo);margin:0 9px 0 3px}
 .ciudades{list-style:none;border-top:1px solid var(--linea);font-family:var(--mono);font-size:12px}
 .ciudades a{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--linea);color:var(--dim)}
 .ciudades a:hover,.ciudades a[aria-current]{color:var(--texto)}
-.ciudades a[aria-current] span:first-child::before{content:"";display:inline-block;width:6px;height:6px;background:var(--rojo);margin-right:8px;vertical-align:1px}
+.ciudades a[aria-current] span:first-child::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--rojo);margin-right:8px;vertical-align:1px}
+.ciudades a[aria-current] .hilo-ico{display:none}
+.ciudades .sin-hilos{padding:10px 0;color:var(--mute);line-height:1.5}
+.ver-hilos{margin-left:auto;font:inherit;color:var(--dim);background:none;border:1px solid var(--linea);border-radius:999px;padding:2px 10px 2px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:color .2s,border-color .2s,background .2s}
+.ver-hilos::before{content:"";width:14px;height:8px;background:radial-gradient(circle at 2px 4px,currentColor 1.6px,transparent 2px),radial-gradient(circle at 12px 4px,currentColor 1.6px,transparent 2px),linear-gradient(currentColor,currentColor) 2px 3.5px/10px 1px no-repeat}
+.ver-hilos:hover{color:var(--texto);border-color:var(--dim)}
+.ver-hilos[aria-pressed="true"]{color:var(--bg);background:var(--texto);border-color:var(--texto)}
+.ver-hilos sup{font-size:10px;opacity:.7;vertical-align:0}
+.hilo-ico{display:inline-block;width:12px;height:7px;margin-right:7px;vertical-align:1px;background:radial-gradient(circle at 2px 3.5px,var(--rojo) 1.6px,transparent 2px),radial-gradient(circle at 10px 3.5px,var(--rojo) 1.6px,transparent 2px),linear-gradient(var(--rojo),var(--rojo)) 2px 3px/8px 1px no-repeat}
+.meta .hilo-tag{color:var(--dim)}
+.hilo-cab{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:14px 16px;margin:0 0 22px;border:1px solid var(--linea);border-left:2px solid var(--rojo);border-radius:4px;background:var(--bg-2)}
+.hilo-cab p{font-size:15px;color:var(--dim);max-width:64ch}
+.hilo-cab b{color:var(--texto);font-weight:600}
+.hilo-cab .n{color:var(--rojo);font-weight:600}
+.hilo-cab .ir{margin:0}
+.conexiones{display:grid;gap:14px;margin-top:10px}
+.conexion{border-top:1px solid var(--linea)}
+.conexion .hilo-nombre{display:flex;align-items:baseline;gap:8px;padding:10px 0 4px;font-weight:600;color:var(--texto)}
+.conexion .hilo-nombre small{font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--mute)}
+.conexion .otra{display:block;padding:8px 0 8px 19px;border-bottom:1px solid var(--linea);color:var(--dim);transition:color .2s,padding .25s}
+.conexion .otra:hover{color:var(--texto);padding-left:23px}
+.conexion .otra small{display:block;font-family:var(--mono);font-size:11.5px;color:var(--mute);margin-top:2px}
 .globo .credito{font-family:var(--mono);font-size:10px;color:var(--mute);margin-top:auto}
 .globo .aviso{font-family:var(--mono);font-size:12px;color:var(--mute);text-align:center}
 
@@ -94,7 +116,7 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .husos .casa{color:var(--texto)}
 .husos sup{font-size:9.5px;color:var(--rojo)}
 .mercados{font-size:12px}
-.mercados .sube{color:var(--texto)}
+.mercados .sube{color:#3ddc84}
 .mercados .baja{color:var(--rojo)}
 .mercados .cargando-m{padding:0 12px;white-space:nowrap}
 .tip{position:fixed;z-index:40;pointer-events:none;max-width:280px;background:var(--texto);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.3;display:none}
@@ -212,7 +234,14 @@ body.con-dialogo{overflow:hidden}
 /* imágenes de las notas */
 .img{position:relative;overflow:hidden;background:var(--bg-3)}
 .img img{width:100%;height:100%;object-fit:cover}
-.lead .img img,.card .img img,.fila .img img{filter:url(#trama)}
+.img.doble img{position:absolute;inset:0}
+.img.doble img.gris{filter:url(#trama-gris)}
+.img.doble img.rojo{filter:url(#trama);clip-path:circle(0 at var(--x,50%) var(--y,50%));transition:clip-path .55s cubic-bezier(.2,.7,.2,1)}
+.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{clip-path:circle(150% at var(--x,50%) var(--y,50%))}
+.img.doble img.gris{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.img.doble img.rojo{transition:clip-path .55s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.img.doble:hover img{transform:scale(1.025)}
+@media (hover:none){.img.doble img.rojo{clip-path:none}}
 .lectura .img img{filter:none}
 .img.sin{display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--mute)}
 
@@ -260,6 +289,16 @@ body.con-dialogo{overflow:hidden}
 .lectura .img{aspect-ratio:16/9;border-radius:4px;margin:6px 0 22px}
 .lectura .resumen{font-size:18px;line-height:1.5;color:#cfcfcf;max-width:62ch}
 .lectura .atrib{font-family:var(--mono);font-size:12px;color:var(--mute);margin-bottom:6px}
+.lectura .puntos{list-style:none;margin:18px 0 8px;max-width:62ch;display:grid;gap:10px}
+.lectura .puntos li{position:relative;padding-left:20px;font-size:15.5px;line-height:1.55;color:var(--dim)}
+.lectura .puntos li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--rojo)}
+.lectura p.atrib{margin:10px 0 0}
+.publicado{margin:26px 0 0;padding:16px 0;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);display:grid;gap:12px}
+.publicado .nota-h{font-size:14.5px;color:var(--dim);max-width:66ch;line-height:1.55}
+.publicado .nota-h a{color:var(--dim);border-bottom:1px solid var(--linea)}
+.publicado .nota-h a:hover{color:var(--texto)}
+.publicado .nota-h b{color:var(--texto)}
+.publicado .ir{justify-self:start;margin:0}
 .lectura h2{font-weight:600;font-size:19px;letter-spacing:-.02em;margin:40px 0 6px}
 .lectura h2+.nota-h{font-size:13.5px;color:var(--mute);margin-bottom:14px;max-width:62ch}
 .lectura p{max-width:66ch}
@@ -352,5 +391,15 @@ body.con-dialogo{overflow:hidden}
   .pie-sitio{grid-template-columns:minmax(0,1fr)}
   .lista a.fila{grid-template-columns:minmax(0,1fr) 112px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Una sola entrada orquestada: al cambiar de vista, la lista aparece en cascada. */
+@keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes linea{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.entra>*{animation:entra .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 45ms)}
+.entra .titular{animation:entra .7s cubic-bezier(.2,.7,.2,1) both}
+.hilo-cab{animation:entra .5s cubic-bezier(.2,.7,.2,1) both}
+.lectura>*{animation:entra .55s cubic-bezier(.2,.7,.2,1) both}
+.lectura>*:nth-child(2){animation-delay:40ms}.lectura>*:nth-child(3){animation-delay:80ms}.lectura>*:nth-child(4){animation-delay:120ms}.lectura>*:nth-child(5){animation-delay:160ms}.lectura>*:nth-child(6){animation-delay:200ms}.lectura>*:nth-child(n+7){animation-delay:240ms}
+.lectura .puntos li{animation:entra .5s cubic-bezier(.2,.7,.2,1) both}
+.lectura .puntos li:nth-child(2){animation-delay:260ms}.lectura .puntos li:nth-child(3){animation-delay:320ms}.lectura .puntos li:nth-child(4){animation-delay:380ms}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
