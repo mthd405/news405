@@ -14,6 +14,7 @@ import { citaOficial, citasDe, rastrear, type Citas, type Rastro } from "./citas
 import { cruzar, type Tema as Cruce } from "./cruces";
 import { curar, recortar, esCripto, POR_FUENTE } from "./curaduria";
 import { resumir, repetidas } from "./resumen";
+import type { Editada } from "./editor";
 import { duenoDe, type Dueno } from "./duenos";
 import { FEEDS, REPOS, type Tema } from "./fuentes";
 import { leerTodo, type Item } from "./lectores";
@@ -51,6 +52,7 @@ export interface Nota {
   enlace?: string; // en un post de X: la nota de verdad (el blog, el changelog, el repo), del post o del hilo del autor
   primaria?: { url: string; sitio: string }; // la fuente original: lo que publicó quien lo hizo, para seguir leyendo
   puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
+  editada?: { es: Editada; en: Editada }; // la nota armada por el agente editor, en los dos idiomas (ver lib/editor.ts)
 }
 
 export interface FuenteResumen {
@@ -75,6 +77,7 @@ export interface Radar {
   fuentes: FuenteResumen[];
   errores: Array<{ fuente: string; error: string }>;
   duenos: Record<string, Dueno>;
+  duenos_en?: Record<string, Dueno>; // los mismos datos en inglés (los traduce el editor)
   // El título y el artículo de cada hilo, escritos por el agente de los hilos (ver lib/hilos.ts).
   hilos_escritos?: Record<string, { es: { titulo: string; parrafos: string[] }; en: { titulo: string; parrafos: string[] } }>;
 }
@@ -190,7 +193,11 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 18;
+const VERSION_CURADURIA = 19;
+
+// El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
+// armar el radar; no va en lo que se sirve.
+const TEXTOS = new Map<string, string[]>();
 
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
@@ -203,6 +210,15 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
   const clave = `radar/v${VERSION_CURADURIA}/${horas}.json`;
   const armar = async () => {
     const d = await radar(horas);
+    // El editor: cada nota curada queda armada igual que todas y en los dos idiomas. Primero el recorte.
+    const { editarNotas, duenosEnIngles } = await import("./editor");
+    const curadas = d.notas.filter((n) => n.portada || n.ampliada).sort((a, b) => Number(!!b.portada) - Number(!!a.portada));
+    const editadas = await editarNotas(curadas, TEXTOS).catch(() => ({}) as Record<string, never>);
+    for (const n of d.notas) {
+      const e = editadas[n.url];
+      if (e) n.editada = { es: e.es, en: e.en };
+    }
+    d.duenos_en = await duenosEnIngles(d.duenos).catch(() => undefined);
     // Los hilos: lo que el agente ya escribió se suma siempre; escribir hilos nuevos, solo desde el schedule.
     const { armarHilos, escribirHilos } = await import("./hilos");
     const escritos = await escribirHilos(armarHilos(d.notas), horas, escribir).catch(() => ({}));
@@ -360,6 +376,7 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (n.enlace) n.primaria = { url: n.enlace, sitio: sitioDe(n.enlace) };
     if (delEnlace) n.brief_de = n.primaria!.sitio;
     const r = resumir(n.titulo, delEnlace ? undefined : n.resumen, c.parrafos, plantilla.get(sitioDe(n.enlace ?? n.url)));
+    if (c.parrafos?.length) TEXTOS.set(n.url, c.parrafos);
     n.abstract = r.abstract;
     if (r.puntos.length) n.puntos = r.puntos;
     n.imagen ??= c.imagen;
@@ -379,6 +396,7 @@ async function armarRadar(horas: number): Promise<Radar> {
     if (!c?.parrafos?.length) return;
     const r = resumir(n.titulo, n.resumen, c.parrafos);
     if (parrafosDe(r.abstract) <= parrafosDe(n.abstract)) return;
+    TEXTOS.set(n.url, c.parrafos);
     n.abstract = r.abstract;
     if (r.puntos.length) n.puntos = r.puntos;
     n.brief_de = n.primaria!.sitio;

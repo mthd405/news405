@@ -129,10 +129,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <body>
 <div id="carga" class="carga" role="status" aria-label="Cargando news_405"><span class="carga-luz">${sol("carga-halo")}${sol("carga-sol")}</span><span class="carga-marca">news_405</span><span class="carga-barra"><i></i></span></div>
 <header class="cabeza">
-  <div class="marca">
-    <a href="${ESTUDIO.web}" target="_blank" rel="noopener" aria-label="mthd_405, el estudio">${sol("sol")}</a>
-    <a class="nombre" href="${BASE}#/">news_405</a>
-  </div>
+  <a class="marca" href="${BASE}#/" aria-label="news_405, inicio">${sol("sol")}<span class="nombre">news_405</span></a>
   <nav class="nav" aria-label="Secciones" id="nav">
     <a href="#/" data-ruta="hoy"><span class="l-es">Hoy</span><span class="l-en">Today</span><sup id="c-hoy"></sup></a>
     <a href="#/cruces" data-ruta="cruces"><span class="l-es">Cruces</span><span class="l-en">Cross-checks</span><sup id="c-cruces"></sup></a>
@@ -142,6 +139,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
   <div class="der">
     <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
     <button id="perfil" type="button"><span class="l-es">Tus intereses</span><span class="l-en">Your interests</span></button>
+    <a class="estudio" href="${ESTUDIO.web}" target="_blank" rel="noopener" title="El estudio que hace news_405">mthd_405 &nearr;</a>
     <button id="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="l-es">EN</span><span class="l-en">ES</span></button>
   </div>
 </header>

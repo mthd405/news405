@@ -129,6 +129,10 @@ export const CLIENTE = String.raw`
     return x.slice(2);
   }
   function textoDe(n) { return [n.texto || n.titulo, n.resumen, n.kicker].filter(Boolean).join(" "); }
+  // La nota armada por el editor, en el idioma elegido; si no hay, lo textual de la fuente.
+  function EDI(n) { return n && n.editada ? n.editada[lang()] || n.editada.es : null; }
+  function tit(n) { var e = EDI(n); return e ? e.titulo : n.titulo; }
+  function bajadaDe(n) { var e = EDI(n); return e ? e.brief[0] : n.resumen; }
   function corto(t, max) { t = String(t || ""); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; }
 
   function coincide(c, n, texto, raz) {
@@ -292,7 +296,7 @@ export const CLIENTE = String.raw`
         (BV.ejemplos ? '<div class="bv-ejemplos">' + BV.ejemplos.map(function (x) {
           var on = BV.elegidos.indexOf(x.id) >= 0;
           return '<button type="button" class="bv-ej" data-ej="' + esc(x.id) + '" aria-pressed="' + on + '">' + imagen(x.imagen) +
-            "<b>" + esc(corto(x.titulo, 110)) + "</b><span>" + esc(x.ed ? L("Redacción news_405", "news_405 newsroom") : x.fuente) + "</span></button>";
+            "<b>" + esc(corto(tit(x), 110)) + "</b><span>" + esc(x.ed ? L("Redacción news_405", "news_405 newsroom") : x.fuente) + "</span></button>";
         }).join("") + "</div>" : '<div class="cargando">' + L("Buscando ejemplos…", "Finding examples…") + "</div>") +
         '<div class="bv-pie"><span class="bv-cuenta">' + n + L(" elegidas", " picked") + "</span>" +
         '<button type="button" class="bv-sec" data-bv="cerrar">' + L("Ahora no", "Not now") + "</button>" +
@@ -500,8 +504,10 @@ export const CLIENTE = String.raw`
     return w ? (w[lang()] || w.es) : null;
   }
   function primeraFrase(n) {
-    var t = String(n.abstract || n.resumen || "").split(/\n\n/)[0];
-    var f = t.split(/(?<=[.!?])\s+(?=[A-Z0-9“"¿¡ÁÉÍÓÚÑ])/)[0] || n.titulo;
+    var e = EDI(n);
+    var t = e ? e.brief[0] : String(n.abstract || n.resumen || "").split(/\n\n/)[0];
+    if (/\d+ puntos, \d+ comentarios|https?:\/\//.test(t)) t = "";
+    var f = t.split(/(?<=[.!?])\s+(?=[A-Z0-9“"¿¡ÁÉÍÓÚÑ])/)[0] || tit(n);
     return f.length > 240 ? f.slice(0, 237).replace(/\s+\S*$/, "") + "…" : f;
   }
   function parrafosHilo(h) {
@@ -546,7 +552,7 @@ export const CLIENTE = String.raw`
       return '<div class="conexion"><a class="hilo-nombre" href="' + hrefHilo(h.id) + '"><span class="hilo-ico" aria-hidden="true"></span>' + esc(h.nombre) +
         "<small>" + h.notas.length + L(" noticias", " stories") + "</small></a>" +
         otras.map(function (x) {
-          return '<a class="otra" href="' + hrefNota(x) + '"><span>' + esc(x.titulo) + "</span><small>" + esc(x.ed ? L("Redacción news_405", "news_405 newsroom") : x.fuente) + (x.lugar ? " · " + esc(x.lugar.ciudad) : "") + "</small></a>";
+          return '<a class="otra" href="' + hrefNota(x) + '"><span>' + esc(tit(x)) + "</span><small>" + esc(x.ed ? L("Redacción news_405", "news_405 newsroom") : x.fuente) + (x.lugar ? " · " + esc(x.lugar.ciudad) : "") + "</small></a>";
         }).join("") + "</div>";
     }).join("") + "</div>";
   }
@@ -660,16 +666,16 @@ export const CLIENTE = String.raw`
 
   function notaLead(n) {
     return '<a class="lead" href="' + hrefNota(n) + '"' + atrCiudad(n) + ">" + imagen(n.imagen) +
-      "<div>" + metaNota(n) + "<h2>" + esc(n.titulo) + "</h2>" + (n.resumen ? "<p>" + esc(n.resumen) + "</p>" : "") +
+      "<div>" + metaNota(n) + "<h2>" + esc(tit(n)) + "</h2>" + (bajadaDe(n) ? "<p>" + esc(bajadaDe(n)) + "</p>" : "") +
       '<div class="pie">' + pieNota(n) + "</div></div></a>";
   }
   function notaCard(n) {
     return '<a class="card" href="' + hrefNota(n) + '"' + atrCiudad(n) + ">" + imagen(n.imagen) + metaNota(n) +
-      "<h3>" + esc(n.titulo) + '</h3><div class="pie">' + pieNota(n) + "</div></a>";
+      "<h3>" + esc(tit(n)) + '</h3><div class="pie">' + pieNota(n) + "</div></a>";
   }
   function notaFila(n) {
     return '<a class="fila' + (n.imagen ? "" : " sin-img") + '" href="' + hrefNota(n) + '"' + atrCiudad(n) + "><div>" + metaNota(n) +
-      "<h3>" + esc(n.titulo) + "</h3>" + pieNota(n) + "</div>" + imagen(n.imagen) + "</a>";
+      "<h3>" + esc(tit(n)) + "</h3>" + pieNota(n) + "</div>" + imagen(n.imagen) + "</a>";
   }
 
   // ---------- buscar: en la cabecera, sin salir de la página. Busca por título, fuente, empresa o ciudad
@@ -685,13 +691,13 @@ export const CLIENTE = String.raw`
     });
     var rango = function (n) { return n.ed ? 3 : n.portada ? 2 : n.ampliada ? 1 : 0; };
     return pool.filter(function (n) {
-      var t = sinTildes([n.titulo, n.fuente, n.kicker, n.lugar && n.lugar.ciudad].join(" "));
+      var t = sinTildes([n.titulo, n.editada ? n.editada.es.titulo + " " + n.editada.en.titulo : "", n.fuente, n.kicker, n.lugar && n.lugar.ciudad].join(" "));
       return palabras.every(function (w) { return t.indexOf(w) >= 0; });
     }).sort(function (a, b) { return rango(b) - rango(a) || String(b.fecha || "").localeCompare(String(a.fecha || "")); });
   }
   var $bq = document.getElementById("bq"), $bres = document.getElementById("bres"), bSel = -1;
   function filaBusqueda(n) {
-    return '<a class="bres-fila" role="option" href="' + hrefNota(n) + '"><b>' + esc(n.titulo) + "</b><small>" +
+    return '<a class="bres-fila" role="option" href="' + hrefNota(n) + '"><b>' + esc(tit(n)) + "</b><small>" +
       esc(n.ed ? L("Redacción news_405", "news_405 newsroom") : n.fuente.replace(/^X /, "")) + (n.fecha ? " · " + esc(hace(n.fecha)) : "") + "</small></a>";
   }
   function pintarBusqueda() {
@@ -775,13 +781,19 @@ export const CLIENTE = String.raw`
     if (!n) return '<div class="vacio">' + L("Esa nota ya no está en el radar (se renueva cada pocas horas). ", "That story is no longer on the radar (it refreshes every few hours). ") + '<a href="#/">' + L("Ir a hoy", "Go to today") + "</a></div>";
     var cruce = n.cruce && CRUCE[n.cruce];
 
-    var h = '<article class="lectura">' + volver() + metaNota(n) + "<h1>" + esc(n.titulo) + "</h1>" + imagen(n.imagen, "oficial");
-    var abs = n.abstract || n.resumen;
-    if (abs) h += '<div class="brief">' + String(abs).split(/\n\n+/).map(function (x) { return '<p class="resumen">' + esc(x) + "</p>"; }).join("") + "</div>";
-    if (n.puntos && n.puntos.length) h += '<ul class="puntos">' + n.puntos.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
-    var corto = !n.puntos && String(abs || "").split(/\n\n+/).length < 2;
-    if (corto && n.citas_leidas === false) h += '<p class="atrib">' + L("El medio no deja leer la nota a lectores automáticos: esta es la bajada que publica. La nota completa está en el link.", "The outlet blocks automated readers: this is the summary it publishes. The full story is at the link.") + "</p>";
-    else if (abs || (n.puntos && n.puntos.length)) h += '<p class="atrib">' + L("Brief con frases textuales de ", "Brief quoting ") + esc(n.brief_de || n.fuente.replace(/^X /, "")) + L(", en su idioma original.", ", in its original language.") + "</p>";
+    // Todas las notas igual: título, foto, brief de dos o tres párrafos, los hechos (cada uno con su fuente),
+    // la nota completa, las fuentes, los involucrados, quién la publica y dónde.
+    var e = EDI(n);
+    var sitio = n.brief_de || n.fuente.replace(/^X /, "");
+    var h = '<article class="lectura">' + volver() + metaNota(n) + "<h1>" + esc(tit(n)) + "</h1>" + imagen(n.imagen, "oficial");
+    var brief = e ? e.brief : String(n.abstract || n.resumen || "").split(/\n\n+/).filter(Boolean);
+    if (brief.length) h += '<div class="brief">' + brief.map(function (x) { return '<p class="resumen">' + esc(x) + "</p>"; }).join("") + "</div>";
+    var hechos = e ? e.hechos : n.puntos || [];
+    if (hechos.length) h += "<h2>" + L("Los hechos", "The facts") + '</h2><ul class="hechos">' +
+      hechos.map(function (x) { return "<li><span>" + esc(x) + '</span><span class="q">' + esc(sitio) + "</span></li>"; }).join("") + "</ul>";
+    if (e) h += '<p class="atrib">' + L("La armó el agente editor solo con lo que dice ", "Put together by the editor agent only from what ") + esc(sitio) + L(": no agrega datos ni opina.", " says: no added facts, no opinion.") + "</p>";
+    else if (brief.length < 2 && !hechos.length && n.citas_leidas === false) h += '<p class="atrib">' + L("El medio no deja leer la nota a lectores automáticos: esta es la bajada que publica. La nota completa está en el link.", "The outlet blocks automated readers: this is the summary it publishes. The full story is at the link.") + "</p>";
+    else if (brief.length) h += '<p class="atrib">' + L("Frases textuales de ", "Quoted from ") + esc(sitio) + L(", en su idioma original.", ", in its original language.") + "</p>";
     // El botón lleva a la nota completa: la fuente original si la hay (el blog, no el post de X).
     var completa = n.primaria || { url: n.url, sitio: n.fuente.replace(/^X /, "") };
     h += '<div class="publicado"><a class="ir" href="' + esc(completa.url) + '" target="_blank" rel="noopener">' + L("Leer la nota completa en ", "Read the full story on ") + esc(completa.sitio) + " &nearr;</a></div>";
@@ -789,7 +801,9 @@ export const CLIENTE = String.raw`
     h += veredicto(n, cruce);
 
     var fuentes = cruce ? cruce.fuentes : [n.fuente];
-    h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" +
+    if (e && e.involucrados && e.involucrados.length) h += "<h2>" + L("Involucrados", "Involved") + '</h2><ul class="involucrados">' +
+      e.involucrados.map(function (x) { return "<li><b>" + esc(x.nombre) + "</b><span>" + esc(x.rol) + "</span></li>"; }).join("") + "</ul>";
+    h += "<h2>" + L("Quién la publica", "Who publishes it") + "</h2>" +
       (n.quien ? '<p class="nota-h"><b>' + esc(n.fuente.replace(/^X /, "")) + "</b>: " + esc(n.quien) + "</p>" : "") +
       (n.ecos && n.ecos.length ? '<p class="nota-h">' + L("Lo levantaron en la red del estudio: ", "Picked up in the studio's network: ") +
         n.ecos.map(function (h) { return '<a href="https://x.com/' + esc(h) + '" target="_blank" rel="noopener">@' + esc(h) + "</a>"; }).join(", ") + ".</p>" : "") +
@@ -850,8 +864,8 @@ export const CLIENTE = String.raw`
       una_fuente: [L("Una sola fuente", "A single source"),
         L("Solo lo publicó " + esc(n.fuente) + " y no cita a la fuente oficial. Nadie más lo confirmó todavía.", "Only " + esc(n.fuente) + " published it and it does not cite the official source. Nobody else has confirmed it yet.")]
     }[n.confirmacion];
-    var flojo = n.confirmacion === "una_fuente" || n.confirmacion === "fuente_repetida";
-    return '<div class="veredicto' + (flojo ? " flojo" : "") + '"><b>' + t[0] + "</b><span>" + t[1] + "</span></div>";
+    if (n.confirmacion !== "oficial" || !t) return "";
+    return '<div class="veredicto"><b>' + t[0] + "</b><span>" + t[1] + "</span></div>";
   }
 
   function chipsCitas(citas, leida, titulo, comunes) {
@@ -889,8 +903,8 @@ export const CLIENTE = String.raw`
 
   function duenos(fuentes) {
     return '<div class="duenos">' + fuentes.map(function (f) {
-      var d = R.duenos[f];
-      if (!d) return '<div class="dueno"><h3>' + esc(f) + "</h3><dd>" + L("Todavía no investigamos quién está detrás de esta fuente.", "We have not yet researched who is behind this source.") + "</dd></div>";
+      var d = (lang() === "en" && R.duenos_en && R.duenos_en[f]) || R.duenos[f];
+      if (!d) return '<div class="dueno"><h3>' + esc(f) + "</h3><dd>" + L("Todavía no investigamos quién es dueño de este medio.", "We have not yet researched who owns this outlet.") + "</dd></div>";
       var fila = function (k, v, clase) { return v ? "<dt>" + k + '</dt><dd class="' + (clase || "") + '">' + esc(v) + "</dd>" : ""; };
       return '<div class="dueno"><h3>' + esc(f) + "</h3><dl style=\"display:contents\">" +
         fila(L("Dueño", "Owner"), d.dueno) + fila(L("Tipo", "Type"), d.tipo) + fila(L("Cómo se financia", "Funding"), d.financiamiento) +
@@ -935,7 +949,7 @@ export const CLIENTE = String.raw`
     var h = '<article class="lectura">' + volver() + '<div class="meta"><span>' + c.fuentes.length + L(" medios", " outlets") + "</span><span>" + hace(c.primero.fecha) + "</span></div>" +
       "<h1>" + esc(c.primero.titulo) + "</h1>" + imagen(img) + veredicto(n, c);
     h += "<h2>" + L("A quién cita cada medio", "Whom each outlet cites") + "</h2>" + rastroCruce(c);
-    h += "<h2>" + L("Quién está detrás", "Who is behind it") + "</h2>" + duenos(c.fuentes);
+    h += "<h2>" + L("Quién es dueño de cada medio", "Who owns each outlet") + "</h2>" + duenos(c.fuentes);
     return h + "</article>";
   }
 
@@ -955,7 +969,13 @@ export const CLIENTE = String.raw`
     var h = '<article class="lectura">' + volver() + (D.prueba ? avisoPrueba().replace('class="prueba"', 'class="prueba" style="margin:0 0 20px"') : "") +
       '<div class="meta"><span class="ed">' + esc(e.kicker) + "</span><span>" + L("Edición ", "Issue ") + tres(e.edicion) + "</span><span>" + esc(e.lugar.ciudad) + "</span></div>" +
       "<h1>" + bi(e.titulo) + "</h1>" + imagen(imagenDeEdicion(e), "oficial");
-    if (e.resumen) h += '<p class="resumen">' + biNeg(e.resumen) + "</p>";
+    // El resumen de la edición, como el brief de cualquier nota: en dos párrafos si tiene tres frases o más.
+    if (e.resumen) {
+      var fr = String(e.resumen[lang()] || e.resumen.es).split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ0-9“"¿¡])/);
+      var corte = fr.length >= 3 ? Math.ceil(fr.length / 2) : fr.length;
+      h += '<div class="brief">' + [fr.slice(0, corte), fr.slice(corte)].filter(function (x) { return x.length; })
+        .map(function (x) { return '<p class="resumen">' + negritas(x.join(" ")) + "</p>"; }).join("") + "</div>";
+    }
     h += "<h2>" + L("Los hechos", "The facts") + '</h2><p class="nota-h">' + L("A la derecha, qué fuentes confirman cada uno (los números de la lista de abajo).", "On the right, which sources confirm each one (numbers from the list below).") + '</p><ul class="hechos">' +
       e.hechos.map(function (x) {
         var n = x.confirman.length;

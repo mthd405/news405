@@ -15,9 +15,9 @@ export const ESTILOS = /* css */ `
   --sans:Geist,"Helvetica Neue",Arial,sans-serif;
   --mono:"Geist Mono",ui-monospace,Menlo,monospace;
   --cabeza:52px;
-  --globo:clamp(400px,43vw,740px);
+  --globo:clamp(360px,33.34vw,720px);
   --husos:30px;
-  --pad:clamp(16px,2.4vw,32px);
+  --pad:clamp(20px,3.4vw,52px);
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{background:var(--bg);color:var(--texto);-webkit-text-size-adjust:100%}
@@ -67,8 +67,12 @@ html[data-lang="es"] .l-en,html[data-lang="en"] .l-es{display:none}
 .cabeza{position:sticky;top:0;z-index:30;height:var(--cabeza);display:flex;align-items:center;gap:28px;padding:0 var(--pad);
   background:rgba(0,0,0,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--linea)}
 .marca{display:flex;align-items:center;gap:10px;flex:none}
-.marca .sol{width:22px;height:22px;fill:var(--texto);transition:transform .6s}
-.marca .sol:hover{transform:rotate(45deg)}
+.marca .sol{width:22px;height:22px;fill:var(--texto);transition:filter .4s}
+.marca:hover .sol,.marca:focus-visible .sol{filter:drop-shadow(0 0 5px rgba(255,255,255,.9)) drop-shadow(0 0 14px rgba(255,255,255,.45))}
+.estudio{font-family:var(--mono);font-size:12px;color:var(--mute);white-space:nowrap}
+.estudio:hover{color:var(--texto)}
+.cabeza .der .estudio{padding-left:16px}
+@media (max-width:700px){.estudio{display:none}}
 .marca .nombre{font-weight:600;font-size:16px;letter-spacing:-.02em}
 .nav{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none}
 .nav a{position:relative;font-size:14px;color:var(--dim);white-space:nowrap;padding:4px 0}
@@ -115,14 +119,16 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .temas a.tema-hilos{border:1px dashed var(--rojo);margin-left:6px}
 .temas a.tema-hilos[aria-pressed=true]{background:var(--rojo);color:#fff;border-style:solid}
 .temas a.tema-hilos[aria-pressed=true] .hilo-ico{filter:brightness(0) invert(1)}
-.hilos-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1px;background:var(--linea);border:1px solid var(--linea);margin:0 0 32px}
+.hilos-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1px;background:var(--linea);border:1px solid var(--linea);margin:28px var(--pad) 32px}
 .hilo-tarjeta{display:flex;flex-direction:column;gap:10px;padding:20px;background:var(--bg);text-decoration:none;color:var(--texto);transition:background .2s}
 .hilo-tarjeta:hover,.hilo-tarjeta:focus-visible{background:var(--bg-2)}
 .hilo-tarjeta b{font-size:21px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
 .hilo-tarjeta p{font-size:14px;line-height:1.45;color:var(--dim);margin:0}
 .hilo-tarjeta small{font-family:var(--mono);font-size:11.5px;color:var(--mute);margin-top:auto}
 .hilo-kicker{font-family:var(--mono);font-size:12px;color:var(--rojo)}
-.hilo-art{max-width:70ch;margin:0 0 36px;padding:0 0 28px;border-bottom:1px solid var(--linea)}
+.hilo-art{padding:28px var(--pad) 30px;border-bottom:1px solid var(--linea)}
+.hilo-art>*{max-width:70ch}
+.hilo-art b,.hilo-cab b{white-space:nowrap}
 .hilo-art .hilo-kicker{color:var(--dim);margin:0 0 14px}
 .hilo-art .hilo-kicker b{color:var(--texto)}
 .hilo-art .hilo-kicker .n{color:var(--rojo)}
@@ -373,6 +379,12 @@ body.con-dialogo{overflow:hidden}
 /* nota de la edición: hechos con sus fuentes */
 .hechos{list-style:none;border-top:1px solid var(--linea);max-width:70ch}
 .hechos li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:12px 0;border-bottom:1px solid var(--linea);font-size:16px}
+.hechos li>span:first-child{position:relative;padding-left:20px}
+.hechos li>span:first-child::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--rojo)}
+.involucrados{list-style:none;max-width:70ch;border-top:1px solid var(--linea)}
+.involucrados li{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr);gap:16px;padding:10px 0;border-bottom:1px solid var(--linea);font-size:15px}
+.involucrados span{color:var(--dim)}
+@media (max-width:600px){.involucrados li,.hechos li{grid-template-columns:1fr;gap:2px}.hechos .q{padding:0 0 0 20px}}
 .hechos li b{font-weight:600}
 .hechos .q{font-family:var(--mono);font-size:11.5px;color:var(--mute);white-space:nowrap;padding-top:3px}
 .hechos .q.dos{color:var(--texto)}

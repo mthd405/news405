@@ -142,7 +142,7 @@ export function resumir(titulo: string, bajada: string | undefined, parrafos: st
   }
   const puntos = candidatas
     .sort((a, b) => b.p - a.p)
-    .slice(0, 4)
+    .slice(0, conHechos >= 12 ? 8 : conHechos >= 7 ? 6 : 4)
     .sort((a, b) => a.pos - b.pos)
     .map((c) => corta(c.t, 240));
   return { abstract, puntos };
