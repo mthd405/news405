@@ -66,13 +66,13 @@ export const CLIENTE = String.raw`
     return '<span class="conf ' + n.confirmacion + '">' + txt + "</span>";
   }
 
-  // Las fotos van en trama gris; al pasar el mouse se revela la trama roja desde el puntero, y al abrir
-  // la nota se ve la foto oficial, sin trama.
+  // Las fotos van en la trama roja de siempre; al pasar el mouse aparece la foto original, en color, y
+  // al abrir la nota también se ve la oficial.
   function imagen(url, clase) {
     if (!url) return "";
     var at = ' src="' + esc(url) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"';
     if (clase === "oficial") return '<div class="img oficial"><img' + at + ' onerror="this.parentNode.remove()"></div>';
-    return '<div class="img doble ' + (clase || "") + '"><img class="gris"' + at + ' onerror="this.parentNode.remove()"><img class="rojo"' + at + ' aria-hidden="true"></div>';
+    return '<div class="img doble ' + (clase || "") + '"><img class="color"' + at + ' aria-hidden="true"><img class="rojo"' + at + ' onerror="this.parentNode.remove()"></div>';
   }
 
   // Un dominio es "oficial" para una nota si su nombre aparece en el título (cohere.com en "Cohere…").
@@ -360,14 +360,6 @@ export const CLIENTE = String.raw`
   }
   var ultimaFirma = "";
   window.addEventListener("hashchange", function () { pintar(true); });
-  // La trama roja de la foto se abre desde donde entra el puntero.
-  document.addEventListener("pointerover", function (ev) {
-    var im = ev.target.closest && ev.target.closest(".img.doble");
-    if (!im) return;
-    var b = im.getBoundingClientRect();
-    im.style.setProperty("--x", ((ev.clientX - b.left) / b.width * 100).toFixed(1) + "%");
-    im.style.setProperty("--y", ((ev.clientY - b.top) / b.height * 100).toFixed(1) + "%");
-  });
 
   function volver() {
     return '<a class="volver" href="' + esc(ultimaLista) + '">&larr; ' + L("Volver", "Back") + "</a>";
@@ -423,7 +415,7 @@ export const CLIENTE = String.raw`
   // ---------- hilos: noticias distintas conectadas entre sí (ver agent/lib/hilos.ts) ----------
   // Un hilo existe si al menos dos noticias distintas del período lo tocan. La misma noticia en otro
   // medio (un cruce) no cuenta dos veces. Un hilo que toca casi todo no es un hilo: se descarta.
-  var HILOS_DEF = (D.hilos || []).map(function (h) { return { id: h.id, es: h.es, en: h.en, rx: new RegExp(h.re, "i") }; });
+  var HILOS_DEF = (D.hilos || []).map(function (h) { return { id: h.id, es: h.es, en: h.en, rx: new RegExp(h.re, "i"), bajada: h.bajada }; });
   var VER_HILOS = false;
   try { VER_HILOS = sessionStorage.getItem("news405-hilos") === "1"; } catch (e) {}
   function notasDelPeriodo() {
@@ -431,32 +423,38 @@ export const CLIENTE = String.raw`
     return eds.concat(curadas().filter(function (n) { return !(eds.length && enEdicion(n)); }));
   }
   var _hilos = { R: undefined, per: "", lang: "", val: [] };
+  // Un hilo arranca en lo curado (al menos dos noticias del recorte o la ampliada, o una y dos más
+  // del período) y suma las otras noticias del período que lo tocan, sin las descartadas: así se ve
+  // la historia entera, no solo lo que entró a portada. Cada historia (cruce) cuenta una vez.
   function hilosActuales() {
     if (_hilos.R === R && _hilos.per === PERIODO && _hilos.lang === lang()) return _hilos.val;
-    var notas = notasDelPeriodo(), out = [];
+    var notas = notasDelPeriodo(), ids = {}, out = [];
+    notas.forEach(function (n) { ids[n.id] = 1; });
+    // De afuera del recorte, solo hechos (no color, no pronósticos) que pasaron un mínimo.
+    var resto = R ? R.notas.filter(function (n) { return !ids[n.id] && n.clase === "noticia" && n.puntaje >= 2; }).sort(function (a, b) { return b.puntaje - a.puntaje; }) : [];
     HILOS_DEF.forEach(function (h) {
-      var mias = [], historias = {};
-      notas.forEach(function (n) {
-        if (!h.rx.test(n.titulo + " " + (n.kicker || ""))) return;
-        var clave = n.cruce || n.id;
-        if (historias[clave]) return;
-        historias[clave] = 1; mias.push(n);
-      });
-      if (mias.length < 2) return;
-      if (notas.length > 10 && mias.length > notas.length * 0.4) return;
-      var porCiudad = {}, ciudades = [];
-      mias.forEach(function (n) {
+      var toca = function (n) { return h.rx.test(n.titulo + " " + (n.kicker || "") + (h.bajada ? " " + (n.resumen || "") : "")); };
+      var historias = {}, curadas = [], otras = [];
+      var sumar = function (n, a) { var c = n.cruce || n.id; if (historias[c] || !toca(n)) return; historias[c] = 1; a.push(n); };
+      notas.forEach(function (n) { sumar(n, curadas); });
+      if (!curadas.length || (notas.length > 10 && curadas.length > notas.length * 0.4)) return;
+      resto.forEach(function (n) { if (otras.length < 4) sumar(n, otras); });
+      if (curadas.length < 2 && curadas.length + otras.length < 3) return;
+      curadas.sort(function (a, b) { return (b.ed ? 99 : b.puntaje) - (a.ed ? 99 : a.puntaje); });
+      var mias = curadas.concat(otras).slice(0, 10);
+      // Las ciudades del hilo en el orden en que pasaron las noticias: el globo las une una tras otra.
+      var porCiudad = {}, ciudades = [], recorrido = [];
+      mias.slice().sort(function (a, b) { return Date.parse(a.fecha || 0) - Date.parse(b.fecha || 0); }).forEach(function (n) {
         if (!n.lugar) return;
         var k = n.lugar.ciudad;
         if (!porCiudad[k]) { porCiudad[k] = { lugar: n.lugar, n: 0 }; ciudades.push(porCiudad[k]); }
         porCiudad[k].n++;
+        if (!recorrido.length || recorrido[recorrido.length - 1].ciudad !== k) recorrido.push(n.lugar);
       });
-      ciudades.sort(function (a, b) { return b.n - a.n; });
-      mias.sort(function (a, b) { return (b.ed ? 99 : b.puntaje) - (a.ed ? 99 : a.puntaje); });
-      out.push({ id: h.id, nombre: L(h.es, h.en), notas: mias, ciudades: ciudades });
+      out.push({ id: h.id, nombre: L(h.es, h.en), notas: mias, curadas: curadas.length, ciudades: ciudades.slice().sort(function (a, b) { return b.n - a.n; }), recorrido: recorrido });
     });
-    out.sort(function (a, b) { return b.notas.length - a.notas.length || b.ciudades.length - a.ciudades.length; });
-    _hilos = { R: R, per: PERIODO, lang: lang(), val: out.slice(0, 16) };
+    out.sort(function (a, b) { return b.curadas - a.curadas || b.notas.length - a.notas.length; });
+    _hilos = { R: R, per: PERIODO, lang: lang(), val: out.slice(0, 18) };
     return _hilos.val;
   }
   function hilosDeNota(n) {
@@ -975,8 +973,13 @@ export const CLIENTE = String.raw`
       var elegido = hiloSel ? hs.filter(function (h) { return h.id === hiloSel; })[0] : null;
       g.hilos(hs.map(function (h) {
         var ls = [], nodos = [];
-        if (h.ciudades.length >= 2) for (var k = 1; k < h.ciudades.length; k++) ls.push(arco(h.ciudades[0].lugar, h.ciudades[k].lugar));
-        else if (h.ciudades.length === 1) nodos.push({ lon: h.ciudades[0].lugar.lon, lat: h.ciudades[0].lugar.lat, n: h.notas.length });
+        var vistos = {};
+        for (var k = 1; k < h.recorrido.length; k++) {
+          var a = h.recorrido[k - 1], b = h.recorrido[k], par = [a.ciudad, b.ciudad].sort().join("|");
+          if (!vistos[par]) { vistos[par] = 1; ls.push(arco(a, b)); }
+        }
+        // Donde se juntan varias noticias del hilo, un anillo: ahí está el nexo.
+        h.ciudades.forEach(function (c) { if (c.n >= 2 || h.ciudades.length === 1) nodos.push({ lon: c.lugar.lon, lat: c.lugar.lat, n: c.n }); });
         return { id: h.id, nombre: h.nombre, n: h.notas.length, lineas: ls, nodos: nodos };
       }), hiloSel, VER_HILOS);
       var conHilos = VER_HILOS || !!elegido;
@@ -986,7 +989,19 @@ export const CLIENTE = String.raw`
       document.querySelector(".ley-hilo").style.display = conHilos ? "" : "none";
 
       g.seleccionar(sel, lineas, r.vista === "hoy" ? 2.8 : 2.2);
-      if (elegido && elegido.ciudades.length) g.mirar(elegido.ciudades[0].lugar.lon, elegido.ciudades[0].lugar.lat, elegido.ciudades.length > 1 ? 1 : 1.8);
+      // Al elegir un hilo, el globo mira al medio de sus dos ciudades más lejanas: así el arco largo
+      // se ve de frente, curvo, y no de canto.
+      if (elegido && elegido.ciudades.length) {
+        var R0 = Math.PI / 180, cs = elegido.ciudades.map(function (c) {
+          var f = c.lugar.lat * R0, l = c.lugar.lon * R0;
+          return [Math.cos(f) * Math.cos(l), Math.cos(f) * Math.sin(l), Math.sin(f)];
+        });
+        var par = [cs[0], cs[0]], lejos = -2;
+        cs.forEach(function (a) { cs.forEach(function (b) { var d = -(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]); if (d > lejos) { lejos = d; par = [a, b]; } }); });
+        var vx = par[0][0] + par[1][0], vy = par[0][1] + par[1][1], vz = par[0][2] + par[1][2];
+        var lonC = Math.atan2(vy, vx) / R0, latC = Math.atan2(vz, Math.sqrt(vx * vx + vy * vy)) / R0;
+        g.mirar(lonC, latC, elegido.ciudades.length > 1 ? 1 : 1.8);
+      }
 
       document.getElementById("rotulo").innerHTML = elegido
         ? L("Hilo · ", "Thread · ") + "<b>" + esc(elegido.nombre) + "</b>"
@@ -1125,14 +1140,19 @@ export const CLIENTE = String.raw`
       document.getElementById("c-fuentes").textContent = R.fuentes.length;
       husos();
       pintar(false);
+      listo();
       if (BV && BV.v === 1 && !BV.ejemplos) pintarBienvenida();
     }).catch(function () {
+      listo();
       $vista.innerHTML = '<div class="vacio"><b>' + L("No se pudieron leer las fuentes.", "The sources could not be read.") + "</b> " +
         L("Puede ser un corte momentáneo. ", "It may be a brief outage. ") + '<button class="ir sec" id="reintentar">' + L("Probar de nuevo", "Try again") + "</button></div>";
       document.getElementById("reintentar").onclick = function () { $vista.innerHTML = esperando(); cargar(per); };
     });
   }
 
+  // La pantalla de carga se va cuando llegan las noticias (o a los 12 segundos, con el aviso de espera).
+  function listo() { var c = document.getElementById("carga"); if (c) c.classList.add("fuera"); }
+  setTimeout(listo, 12000);
   pintar(false);
   PERIODO = rutaActual().p;
   cargar(PERIODO);

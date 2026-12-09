@@ -106,15 +106,6 @@ const TRAMA = `<svg width="0" height="0" style="position:absolute" aria-hidden="
   <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
   <feColorMatrix type="matrix" values="0.93 0 0 0 0.07  0.22 0 0 0 0.016  0.08 0 0 0 0  0 0 0 0 1"/>
 </filter>
-<filter id="trama-gris" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-  <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 0 1"/>
-  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0.06 0.34 0.66 0.82"/><feFuncG type="table" tableValues="0 0.06 0.34 0.66 0.82"/><feFuncB type="table" tableValues="0 0.06 0.34 0.66 0.82"/></feComponentTransfer>
-  <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
-  <feTile in="celda" result="patron"/>
-  <feComposite in="gris" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
-  <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
-  <feColorMatrix type="matrix" values="0.66 0 0 0 0.055  0.66 0 0 0 0.055  0.64 0 0 0 0.055  0 0 0 0 1"/>
-</filter>
 </svg>`;
 
 const sol = (clase: string) => LOGO.replace(/<svg[^>]*>/, `<svg class="${clase}" viewBox="0 0 185.48 185.48" aria-hidden="true">`);
@@ -136,6 +127,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <script>try{var l=localStorage.getItem("news405-lang");if(l==="en"||l==="es"){document.documentElement.dataset.lang=l;document.documentElement.lang=l}}catch(e){}</script>
 </head>
 <body>
+<div id="carga" class="carga" role="status" aria-label="Cargando news_405">${sol("carga-sol")}</div>
 <header class="cabeza">
   <div class="marca">
     <a href="${ESTUDIO.web}" target="_blank" rel="noopener" aria-label="mthd_405, el estudio">${sol("sol")}</a>

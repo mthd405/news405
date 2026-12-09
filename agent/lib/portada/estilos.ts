@@ -235,13 +235,8 @@ body.con-dialogo{overflow:hidden}
 .img{position:relative;overflow:hidden;background:var(--bg-3)}
 .img img{width:100%;height:100%;object-fit:cover}
 .img.doble img{position:absolute;inset:0}
-.img.doble img.gris{filter:url(#trama-gris)}
-.img.doble img.rojo{filter:url(#trama);clip-path:circle(0 at var(--x,50%) var(--y,50%));transition:clip-path .55s cubic-bezier(.2,.7,.2,1)}
-.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{clip-path:circle(150% at var(--x,50%) var(--y,50%))}
-.img.doble img.gris{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
-.img.doble img.rojo{transition:clip-path .55s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
-.img.doble:hover img{transform:scale(1.025)}
-@media (hover:none){.img.doble img.rojo{clip-path:none}}
+.img.doble img.rojo{filter:url(#trama);transition:opacity .32s ease}
+.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{opacity:0}
 .lectura .img img{filter:none}
 .img.sin{display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--mute)}
 
@@ -391,6 +386,11 @@ body.con-dialogo{overflow:hidden}
   .pie-sitio{grid-template-columns:minmax(0,1fr)}
   .lista a.fila{grid-template-columns:minmax(0,1fr) 112px}
 }
+/* Pantalla de carga: el sol de mthd_405 girando hasta que llegan las noticias. */
+.carga{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);transition:opacity .4s ease,visibility .4s}
+.carga .carga-sol{width:46px;height:46px;color:var(--texto);animation:gira 1.4s cubic-bezier(.6,.1,.4,.9) infinite}
+.carga.fuera{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes gira{to{transform:rotate(360deg)}}
 /* Una sola entrada orquestada: al cambiar de vista, la lista aparece en cascada. */
 @keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes linea{from{transform:scaleX(0)}to{transform:scaleX(1)}}

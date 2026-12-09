@@ -157,18 +157,20 @@ function crearGlobo(o) {
   function cuadro(t) {
     cuadroPedido = false;
     var dt = ultimo ? Math.min(t - ultimo, 64) : 16; ultimo = t;
-    // Gira siempre, despacio: 4° por segundo (2° con una ciudad elegida). Se frena mientras se lo
-    // arrastra y retoma apenas se lo suelta.
-    var gira = !quieto && !arrastre && !document.hidden;
+    // Gira despacio (4° por segundo) mientras se ve el mundo entero. Con zoom sobre una noticia o un
+    // hilo elegido se queda quieto, para que lo que se mira no se vaya; al alejarse, vuelve a girar.
+    // Se frena mientras se lo arrastra.
+    var gira = !quieto && !arrastre && !document.hidden && estado.k < 1.3 && !hiloSel;
     if (vuelo) animarVuelo(t);
-    else if (gira) estado.lon += dt * (sel ? 0.002 : 0.004);
+    else if (gira) estado.lon += dt * 0.004;
     if (!lado) return;
     // Girando solo, alcanza con 30 cuadros por segundo.
     if (!vuelo && !arrastre && !quieto && t - pintado < 30) { pedir(); return; }
+    var hayMovimiento = gira || vuelo || hilos.length;
     pintado = t;
     pintarTrama();
     pintarEncima(t);
-    if (vuelo || !quieto) pedir();
+    if (vuelo || (!quieto && hayMovimiento)) pedir();
   }
 
   // La geometría depende de la latitud del centro, del zoom y del tamaño, no de la longitud. Se calcula
@@ -260,7 +262,8 @@ function crearGlobo(o) {
     var cosc = Math.sin(f0) * Math.sin(f) + Math.cos(f0) * Math.cos(f) * Math.cos(l);
     var r = r0 * (1 + alto);
     var x = r * Math.cos(f) * Math.sin(l), y = r * (Math.cos(f0) * Math.sin(f) - Math.sin(f0) * Math.cos(f) * Math.cos(l));
-    if (cosc < 0 && x * x + y * y < r0 * r0) return null;
+    // Lo que queda del otro lado del globo no se dibuja: el hilo se pierde en el horizonte.
+    if (cosc < 0.02) return null;
     return { x: lado / 2 + x, y: lado / 2 - y };
   }
   function angulo(a, b) {
@@ -272,14 +275,14 @@ function crearGlobo(o) {
   // movimiento; el elegido va en rojo y los demás se apagan. Un hilo de una sola ciudad es un anillo.
   function pintarHilos(t) {
     trazos = [];
-    if (!verHilos && !hiloSel) return;
+    var tenue = !verHilos && !hiloSel;   // sin el botón, los hilos se marcan apenas
     var fase = quieto ? 0 : -t * 0.02;
     var orden = hilos.slice().sort(function (a, b) { return (a.id === hiloSel) - (b.id === hiloSel); });
     var anillos = {};   // hilos de una sola ciudad: anillos concéntricos alrededor de ella
     orden.forEach(function (h) {
       var activo = h.id === hiloSel, apagado = hiloSel && !activo;
       if (apagado && !verHilos) return;
-      var color = activo ? "#ff2400" : apagado ? "rgba(255,255,255,0.16)" : h.id === hiloEncima ? "#fff" : "rgba(255,255,255,0.72)";
+      var color = activo ? "#ff2400" : apagado ? "rgba(255,255,255,0.16)" : h.id === hiloEncima ? "#fff" : tenue ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.8)";
       h.lineas.forEach(function (linea) {
         if (linea.length < 2) return;
         var alto = 0.03 + 0.2 * angulo(linea[0], linea[linea.length - 1]) / Math.PI, pts = [];
@@ -359,12 +362,12 @@ function crearGlobo(o) {
 
     // Rótulos sin pisarse entre sí ni con los marcadores: primero los de más noticias. El nombre en
     // gris claro y la cantidad en gris, con un halo negro para leerse sobre el semitono.
-    ctx.font = "500 10.5px " + o.fuente;
+    ctx.font = "500 12.5px " + o.fuente;
     ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     var ocupado = marcas.slice(), puestos = 0, maximo = estado.k < 1.5 ? 6 : 30;
     rotulos.sort(function (a, b) { return b.peso - a.peso; }).forEach(function (r) {
       if (puestos >= maximo) return;
-      var w1 = ctx.measureText(r.nombre).width, w = w1 + 6 + ctx.measureText(r.n).width, caja = [r.x - 2, r.y - 7, r.x + w + 2, r.y + 7];
+      var w1 = ctx.measureText(r.nombre).width, w = w1 + 6 + ctx.measureText(r.n).width, caja = [r.x - 2, r.y - 8, r.x + w + 2, r.y + 8];
       if (caja[2] > lado - 4) return;
       for (var i = 0; i < ocupado.length; i++) {
         var b = ocupado[i];
@@ -373,7 +376,7 @@ function crearGlobo(o) {
         if (caja[0] < b[2] && caja[2] > b[0] && caja[1] < b[3] && caja[3] > b[1]) return;
       }
       ocupado.push(caja); puestos++;
-      ctx.lineWidth = 4; ctx.strokeStyle = "#000";
+      ctx.lineWidth = 4.5; ctx.strokeStyle = "#000";
       ctx.strokeText(r.nombre, r.x, r.y); ctx.strokeText(r.n, r.x + w1 + 6, r.y);
       ctx.fillStyle = r.activa || r.ed ? "#ff2400" : "#e6e6e4"; ctx.fillText(r.nombre, r.x, r.y);
       ctx.fillStyle = r.activa || r.ed ? "#ff7a5c" : "#7a7a78"; ctx.fillText(r.n, r.x + w1 + 6, r.y);

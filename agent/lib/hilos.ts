@@ -14,6 +14,7 @@ export interface Hilo {
   es: string;
   en: string;
   re: string;
+  bajada?: boolean; // busca también en la bajada (para temas que el título no siempre nombra)
 }
 
 const P = (s: string) => String.raw`\b(` + s + String.raw`)\b`;
@@ -41,12 +42,13 @@ export const HILOS: Hilo[] = [
   { id: "bienales", es: "Bienales", en: "Biennials", re: P(String.raw`biennale|biennial|bienal|venice pavilion|pabellón`) },
   // Temas
   { id: "cripto", es: "Cripto", en: "Crypto", re: P(String.raw`bitcoin|btc|ethereum|ether|solana|monero|zcash|crypto\w*|cripto\w*|blockchain|stablecoins?|tokeniz\w+`) },
-  { id: "criptografia", es: "Criptografía, IA y cuántica", en: "Cryptography, AI and quantum", re: P(String.raw`cryptograph\w*|encryption|cifrado|criptograf\w+|quantum|cuántic\w+`) },
+  // La historia del mes: la IA encuentra fallas en la criptografía, el mercado cripto cae ("quantum
+  // crash"), Binance mueve sus bitcoins, Cloudflare advierte. Son noticias distintas, una sola historia.
+  { id: "criptografia", es: "IA, criptografía y cripto", en: "AI, cryptography and crypto", re: P(String.raw`cryptograph\w*|encryption|cifrado|criptograf\w+|quantum|cuántic\w+|post-quantum`), bajada: true },
   { id: "despidos", es: "Despidos", en: "Layoffs", re: P(String.raw`layoffs?|lays off|laid off|cuts? (jobs|staff)|despid\w+|recortes? de personal`) },
   { id: "rebrands", es: "Rebrandings", en: "Rebrands", re: P(String.raw`rebrand\w*|new identity|nueva identidad|rediseñ\w+|redesign\w*`) },
   { id: "ia-imagen", es: "IA para imagen y video", en: "AI for image and video", re: P(String.raw`image models?|video models?|modelo de imagen|nano banana|midjourney|runway|ai art|arte con ia|text-to-image|text-to-video|kling|veo`) },
   { id: "asistentes", es: "Asistentes y agentes de IA", en: "AI assistants and agents", re: P(String.raw`assistants?|asistentes?|agents?|agentes?|agentic`) },
-  { id: "modelos", es: "Modelos nuevos de IA", en: "New AI models", re: P(String.raw`model|modelo|llm|open weights?|transcribe|inference`) },
   { id: "derechos", es: "Derechos de autor y demandas", en: "Copyright and lawsuits", re: P(String.raw`copyright|derechos de autor|sues|sued|lawsuit|demanda\w*|infringement`) },
   { id: "robots", es: "Robots y autos autónomos", en: "Robots and self-driving", re: P(String.raw`robots?|robotaxis?|robotics|self-driving|autonomous|autónom\w+`) },
   { id: "rondas", es: "Rondas de inversión", en: "Funding rounds", re: P(String.raw`raises \$?\d|valuation|ronda|invirtió|invests? in|series [a-e]`) },

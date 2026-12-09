@@ -47,7 +47,7 @@ const NOTICIA: Senal[] = [
   [/\b(wins?|won|award(s|ed)?|prize|shortlist(ed)?)\b/i, "premio"],
   [/\b(report|study|data|survey|finds|found that)\b/i, "dato o estudio"],
   // Mercados y cripto: lo que se movió (una caída, un máximo, una venta grande, una votación).
-  [/\b(plunge[sd]?|tumble[sd]?|slump(s|ed)?|crash(es|ed)?|sell-?off|falls?|fell|drops?|dropped|sinks?|sank|surge[sd]?|soars?|soared|rebound(s|ed)?|hits? .{0,20}\b(low|high)|tops \$|record (low|high)|inflows?|outflows?|exits|liquidat\w+|goes live|vote[sd]?|approv(es|ed)|finaliz(es|ed)|propos(es|ed))\b/i, "movimiento de mercado o decisión"],
+  [/\b(plunge[sd]?|tumble[sd]?|slump(s|ed)?|crash(es|ed)?|sell-?off|falls?|fell|drops?|dropped|sinks?|sank|surge[sd]?|soars?|soared|rebound(s|ed)?|hits? .{0,20}\b(low|high)|tops \$|record (low|high)|inflows?|outflows?|exits|liquidat\w+|goes live|vote[sd]?|approv(es|ed)|finaliz(es|ed)|propos(es|ed)|moves? \$[\d.]+|transfers? \$[\d.]+|backs?|throws? weight behind|hack(ed)?|exploit(ed)?|drain(s|ed)?|halts?|freez(es|e)|froze|underwater|paper loss(es)?|wip(es|ed) out|tests \$[\d.]+)\b/i, "movimiento de mercado o decisión"],
   // Castellano (fuentes de Argentina y El País)
   [/\b(murió|muere|falleció|designad[oa]|nombrad[oa]|renunci[aó]|asume|despidos)\b/i, "cambio de cargo o muerte"],
   [/\b(subasta|vendió|compr[aó]|adquiere|lanz[aó]|anunci[aó]|inaugura|abre|cierra|cancela)\b/i, "anuncio, venta o apertura"],
@@ -67,6 +67,10 @@ const COLOR: Senal[] = [
   [/^(thank you hn|ask hn|tell hn)\b|^(i|my|we)\b/i, "post personal"],
   [/\?\s*$|^(could|can|should|will|would|is|are|does|do|did|has|have|was|were)\b/i, "pregunta u opinión: no es un hecho"],
   [/\b(may|might|could) (launch|arrive|come|ship|release|debut)|\b(reportedly|rumou?red|rumou?rs?|leak(ed|s)?|is said to|tipped to)\b/i, "rumor o especulación: no es un hecho"],
+  // Pronósticos: "Bitcoin probablemente tocó piso", "podría llegar a", "el fin de semana va a valer".
+  // No es un hecho: después puede no pasar. El hecho es cuánto vale, cuánto cayó, cuánto se liquidó.
+  [/\b(likely|unlikely|could|may|might|expected to|poised to|on track to|set for|predicts?|predictions?|forecasts?|outlook|bets? on|warns?|warning|bottom(ed|s)?|cycle (low|high|top|bottom)|bull run|bear market|next (leg|week|month|year)|price targets?|targets? \$|eyes \$|road to \$|what'?s next|is coming|odds)\b/i, "pronóstico o futurología: no es un hecho"],
+  [/\b(says|said|claims?|argues?|thinks|believes|according to)\b/i, "declaración de alguien: no es un hecho"],
   [/\b(ceremony|lecture|panel|keynote) (video|recording|livestream)\b/i, "video de un evento que ya pasó"],
   [/\b(op-?ed|commentary|column|viewpoint|perspective|the case for|the case against|we need to|why we should)\b/i, "opinión"],
   [/^[“"«]/, "título que es una cita"],
@@ -124,7 +128,9 @@ const CRIPTOGRAFIA = /\b(cryptograph\w*|encryption|post-quantum|quantum)\b/i;
 
 // Tools: el lanzamiento de una herramienta de diseño o creativa (casi siempre con IA, no siempre).
 // Pasa a su propio tema, aparte de diseño y tech.
-const TOOLS = /\b(tools?|plugins?|plug-ins?|extensions?|apps?|generators?|editors?|templates?|mock-?ups?|design systems?|figma|framer|webflow|canva|photoshop|illustrator|premiere|after effects|lightroom|firefly|indesign|midjourney|runway|comfyui|krea|spline|rive|blender|cinema 4d|houdini|touchdesigner|cursor|v0|lovable|replit|image model|video model|nano banana|sora|veo|kling|stable diffusion|flux)\b/i;
+// Que la gente ya puede usar: se lanzó, se publicó, está disponible, se abrió.
+const DISPONIBLE = /\b(launch(es|ed)?|releas(es|ed)|unveil(s|ed)?|introduc(es|ed)|ships|rolls? out|open-?sourc(es|ed|ing)|now available|generally available|available|opens|debuts?|drops)\b/i;
+const TOOLS = /\b(open-?source|librar(y|ies)|sdk|api|plugins?|tools?|plug-ins?|extensions?|apps?|generators?|editors?|templates?|mock-?ups?|design systems?|figma|framer|webflow|canva|photoshop|illustrator|premiere|after effects|lightroom|firefly|indesign|midjourney|runway|comfyui|krea|spline|rive|blender|cinema 4d|houdini|touchdesigner|cursor|v0|lovable|replit|image model|video model|nano banana|sora|veo|kling|stable diffusion|flux|agents?|three\.js|webgl|shaders?|fonts?|typefaces?|interface|desktop|model trained)\b/i;
 
 // Argentina y la región: suma aparte, no compite con la afinidad por oficio.
 const ARGENTINA = /\b(argentin\w*|buenos aires|córdoba|rosario|mendoza|montevideo|uruguay\w*|latin america|latam|latinoam\w*)\b/i;
@@ -162,14 +168,15 @@ export interface Tamano {
   ideal: number;
   max: number;
   ampliada: number;
+  minimo: number; // notas que cada sección tiene aseguradas en el recorte (sus mejores)
   under: number; // lugares guardados para el under
   arq: number; // máximo de arquitectura
   cupo: Record<Tema, number>;
 }
 export const TAMANOS: Record<"hoy" | "semana" | "mes", Tamano> = {
-  hoy: { ideal: 9, max: 15, ampliada: 24, under: 2, arq: 1, cupo: { diseño: 4, tech: 3, tools: 2, arte: 2, cultura: 1 } },
-  semana: { ideal: 14, max: 20, ampliada: 36, under: 3, arq: 2, cupo: { diseño: 5, tech: 4, tools: 3, arte: 3, cultura: 2 } },
-  mes: { ideal: 24, max: 30, ampliada: 50, under: 4, arq: 3, cupo: { diseño: 8, tech: 7, tools: 5, arte: 5, cultura: 3 } },
+  hoy: { ideal: 9, max: 15, ampliada: 36, minimo: 1, under: 2, arq: 1, cupo: { diseño: 4, tech: 3, tools: 2, arte: 2, cultura: 1 } },
+  semana: { ideal: 14, max: 20, ampliada: 60, minimo: 2, under: 3, arq: 2, cupo: { diseño: 5, tech: 4, tools: 3, arte: 3, cultura: 2 } },
+  mes: { ideal: 24, max: 30, ampliada: 90, minimo: 3, under: 4, arq: 3, cupo: { diseño: 8, tech: 7, tools: 5, arte: 5, cultura: 3 } },
 };
 export const tamanoDe = (horas: number): Tamano => (horas > 200 ? TAMANOS.mes : horas > 48 ? TAMANOS.semana : TAMANOS.hoy);
 export const EXTRA = 3; // puntos sobre el umbral para pasar el ideal
@@ -196,6 +203,8 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const noticia = senales(NOTICIA, t, 3);
   const color = senales(COLOR, t, 3);
   p += noticia.length * 1.4 - color.length * 1.8;
+  // La futurología no entra: aunque diga "cae" o "sube", si es un pronóstico no es un hecho.
+  if (color.includes("pronóstico o futurología: no es un hecho")) p -= 4;
   razones.push(...noticia, ...color.map((r) => `− ${r}`));
 
   // Un título que no dice qué pasó ("El infierno está vacío", "3 viajes de ida") no sirve en la
@@ -229,6 +238,10 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const under = chico && !grande && (it.tema === "diseño" || it.tema === "tech") && noticia.includes("lanzamiento o anuncio") && !color.length;
   if (grande && noticia.length && !color.length) { p += 1.8; razones.push(`relevancia: lo hace ${grande[1]}`); }
   if (!grande && noticia.length && !color.length && CRIPTO_GRANDE.test(t)) { p += 1.6; razones.push("relevancia: mueve a Bitcoin o Ethereum"); }
+  // El dato del mercado (cuánto vale, cuánto cayó, cuánto se perdió) es el hecho que buscamos en cripto.
+  if (!color.length && CRIPTO_GRANDE.test(t) && noticia.includes("movimiento de mercado o decisión") && /\$[\d.,]+ ?(billion|million|trillion|[bmk])?\b|\d+(\.\d+)?%/i.test(t)) {
+    p += 1.4; razones.push("dato del mercado: cuánto vale o cuánto se movió");
+  }
   if (noticia.length && !color.length && CRIPTOGRAFIA.test(t)) { p += 1; razones.push("tema del mes: criptografía, IA y computación cuántica"); }
   if (under && noticia.includes("lanzamiento o anuncio")) { p += 1.2; razones.push("lo lanza un estudio o alguien independiente"); }
   // Un obituario solo importa si es de alguien del oficio (diseño, arquitectura, moda).
@@ -287,7 +300,10 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
     else if (h >= ventana) { p -= 1; razones.push(ventana > 200 ? "− es de antes de este mes" : ventana > 30 ? "− es de antes de esta semana" : "− no es de hoy"); }
   }
   // Tools: un lanzamiento (no un despido ni una demanda) de algo que se usa para diseñar o crear.
-  const tool = TOOLS.test(t) && noticia.includes("lanzamiento o anuncio") && !noticia.includes("conflicto laboral o del sector") && !noticia.includes("justicia o investigación");
+  // Basta con que ya se pueda usar (ComfyUI Desktop, PortalGL de JOYCO, un plugin, un generador). No
+  // entra lo que es de arte o cultura, ni un despido o una demanda.
+  const tool = TOOLS.test(t) && DISPONIBLE.test(t) && (it.tema === "diseño" || it.tema === "tech") && !color.length &&
+    !noticia.includes("conflicto laboral o del sector") && !noticia.includes("justicia o investigación") && !noticia.includes("inversión o valuación");
   if (tool) razones.push("es una herramienta: va a Tools");
   return { tema: tool ? "tools" : it.tema, puntaje: Math.round(p * 10) / 10, clase, razones, under };
 }
@@ -315,7 +331,15 @@ export function recortar<N extends { tema: Tema; fuente: string; puntaje: number
     !(x.razones.includes(ARQ) && arq >= maxArq);
   for (const x of notas) x.portada = false;
 
-  // Primero el under, para que tenga su lugar; después por tema con cupo; después lo que sobre.
+  // Primero lo más relevante de cada sección (Diseño, Tech, Tools, Arte, Cultura): sus mejores notas
+  // entran aunque otra sección venga más fuerte, siempre que pasen un mínimo.
+  for (const tema of Object.keys(T.cupo) as Tema[]) {
+    for (const x of notas) {
+      if ((porTema.get(tema) ?? 0) >= Math.min(T.minimo, T.cupo[tema])) break;
+      if (x.tema === tema && libre(x, UMBRAL - 1, POR_FUENTE)) entra(x);
+    }
+  }
+  // Después el under, para que tenga su lugar; después por tema con cupo; después lo que sobre.
   for (const x of notas) if (n < T.under && x.under && libre(x, UMBRAL, POR_FUENTE) && (porTema.get(x.tema) ?? 0) < T.cupo[x.tema]) entra(x);
   for (const x of notas) {
     if (n >= T.ideal || !libre(x, UMBRAL, POR_FUENTE)) continue;

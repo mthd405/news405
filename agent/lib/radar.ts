@@ -135,11 +135,15 @@ export function radar(horas = 48): Promise<Radar> {
 
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
+// Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
+const VERSION_CURADURIA = 4;
+
 export const PERIODOS: Record<string, number> = { hoy: 48, semana: 168, mes: 720 };
 
 export async function radarGuardado(horas: number, forzar = false): Promise<Radar> {
   const { leerJSON, escribirJSON } = await import("./store");
-  const clave = `radar/${horas}.json`;
+  // La versión va en la clave: cuando cambia la curaduría, lo guardado con la anterior no se sirve.
+  const clave = `radar/v${VERSION_CURADURIA}/${horas}.json`;
   if (!forzar) {
     const g = await leerJSON<Radar>(clave);
     if (g && Date.now() - Date.parse(g.generado) < 30 * 3.6e6) return g;
