@@ -27,9 +27,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 img{display:block;max-width:100%}
 :focus-visible{outline:2px solid var(--texto);outline-offset:2px}
 /* ---------- buscar ---------- */
-#buscar{display:flex;align-items:center;color:var(--dim);padding:0 2px}
-#buscar:hover{color:var(--texto)}
-@media (min-width:901px){#buscar{padding-left:16px}}
+/* La lupa va al centro de la cabecera, en el espacio libre entre las secciones y la hora. */
+#buscar{flex:1;min-width:0;display:flex;justify-content:center;color:var(--mute);font-family:var(--mono);font-size:12px}
+.buscar-campo{display:flex;align-items:center;gap:10px;width:min(100%,300px);height:30px;padding:0 10px 0 12px;
+  border:1px solid var(--linea);border-radius:15px;transition:border-color .2s,color .2s}
+.buscar-campo span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buscar-campo kbd{font:inherit;font-size:11px;border:1px solid var(--linea);border-radius:4px;padding:0 5px;line-height:16px}
+#buscar:hover .buscar-campo,#buscar[aria-current] .buscar-campo{border-color:var(--dim);color:var(--texto)}
+@media (max-width:900px){#buscar{flex:0 0 auto;margin-left:auto}.buscar-campo{width:auto;border:0;padding:0}.buscar-campo span,.buscar-campo kbd{display:none}}
 .buscador{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--linea);padding-bottom:14px;color:var(--mute)}
 .buscador:focus-within{border-bottom-color:var(--texto);color:var(--texto)}
 .buscador svg{width:clamp(22px,2.4vw,34px);height:auto;flex:none}

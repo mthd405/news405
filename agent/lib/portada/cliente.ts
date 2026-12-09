@@ -342,6 +342,8 @@ export const CLIENTE = String.raw`
     }
     var vista = VISTAS[r.vista] || vistaHoy;
     if (["hoy", "cruces", "edicion", "fuentes"].indexOf(r.vista) >= 0) ultimaLista = location.hash || "#/";
+    var lupa = document.getElementById("buscar");
+    if (r.vista === "buscar") lupa.setAttribute("aria-current", "page"); else lupa.removeAttribute("aria-current");
     document.querySelectorAll("#nav a[data-ruta]").forEach(function (a) {
       if (a.dataset.ruta === SECCION[r.vista]) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
