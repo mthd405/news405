@@ -15,7 +15,7 @@ export const ESTILOS = /* css */ `
   --sans:Geist,"Helvetica Neue",Arial,sans-serif;
   --mono:"Geist Mono",ui-monospace,Menlo,monospace;
   --cabeza:52px;
-  --globo:clamp(380px,40vw,660px);
+  --globo:clamp(400px,43vw,740px);
   --husos:30px;
   --pad:clamp(16px,2.4vw,32px);
 }
@@ -388,7 +388,13 @@ body.con-dialogo{overflow:hidden}
 }
 /* Pantalla de carga: el sol de mthd_405 girando hasta que llegan las noticias. */
 .carga{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);transition:opacity .4s ease,visibility .4s}
-.carga .carga-sol{width:46px;height:46px;color:var(--texto);animation:gira 1.4s cubic-bezier(.6,.1,.4,.9) infinite}
+.carga{gap:16px;align-content:center}
+.carga .carga-sol{width:48px;height:48px;fill:var(--texto);animation:gira 1.2s cubic-bezier(.6,.1,.4,.9) infinite}
+.carga .carga-marca{font-weight:600;font-size:15px;letter-spacing:-.01em;color:var(--texto)}
+.carga .carga-barra{width:120px;height:1px;background:var(--linea);overflow:hidden}
+.carga .carga-barra i{display:block;height:100%;width:40%;background:var(--rojo);animation:barra 1s ease-in-out infinite}
+@keyframes barra{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.ver-mas{display:flex;justify-content:center;padding:28px 0 8px}
 .carga.fuera{opacity:0;visibility:hidden;pointer-events:none}
 @keyframes gira{to{transform:rotate(360deg)}}
 /* Una sola entrada orquestada: al cambiar de vista, la lista aparece en cascada. */

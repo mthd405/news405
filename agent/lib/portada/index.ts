@@ -127,7 +127,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <script>try{var l=localStorage.getItem("news405-lang");if(l==="en"||l==="es"){document.documentElement.dataset.lang=l;document.documentElement.lang=l}}catch(e){}</script>
 </head>
 <body>
-<div id="carga" class="carga" role="status" aria-label="Cargando news_405">${sol("carga-sol")}</div>
+<div id="carga" class="carga" role="status" aria-label="Cargando news_405">${sol("carga-sol")}<span class="carga-marca">news_405</span><span class="carga-barra"><i></i></span></div>
 <header class="cabeza">
   <div class="marca">
     <a href="${ESTUDIO.web}" target="_blank" rel="noopener" aria-label="mthd_405, el estudio">${sol("sol")}</a>

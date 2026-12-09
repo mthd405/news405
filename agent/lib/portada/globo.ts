@@ -25,7 +25,7 @@ function crearGlobo(o) {
   var P_TIERRA = paleta(function (l) { return 88 + 160 * l; }, 1, 0.985);
   var P_FRONTERA = paleta(function (l) { return 50 + 70 * l; }, 1, 1);
   var P_AGUA = paleta(function (l) { return 46 + 52 * l; }, 1, 1);
-  var R0 = 0.44;                       // radio del globo, en fracción del lado
+  var R0 = 0.46;                       // radio del globo, en fracción del lado
 
   var caja = o.contenedor, quieto = o.quieto, movil = o.movil;
   var lienzo = document.createElement("canvas");
@@ -281,11 +281,10 @@ function crearGlobo(o) {
     var anillos = {};   // hilos de una sola ciudad: anillos concéntricos alrededor de ella
     orden.forEach(function (h) {
       var activo = h.id === hiloSel, apagado = hiloSel && !activo;
-      if (apagado && !verHilos) return;
       var color = activo ? "#ff2400" : apagado ? "rgba(255,255,255,0.16)" : h.id === hiloEncima ? "#fff" : tenue ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.8)";
       h.lineas.forEach(function (linea) {
         if (linea.length < 2) return;
-        var alto = 0.03 + 0.2 * angulo(linea[0], linea[linea.length - 1]) / Math.PI, pts = [];
+        var alto = 0.03 + 0.16 * angulo(linea[0], linea[linea.length - 1]) / Math.PI, pts = [];
         ctx.beginPath();
         var antes = null;
         linea.forEach(function (p, i) {
@@ -295,12 +294,12 @@ function crearGlobo(o) {
           antes = q;
         });
         ctx.lineCap = "round";
-        ctx.strokeStyle = color; ctx.lineWidth = activo ? 1.8 : h.id === hiloEncima ? 1.6 : 1.1;
-        ctx.setLineDash(activo ? [] : [3, 4]); ctx.lineDashOffset = fase;
+        ctx.strokeStyle = color; ctx.lineWidth = activo ? 2.6 : h.id === hiloEncima ? 2.2 : tenue ? 1.3 : 1.7;
+        ctx.setLineDash(activo ? [] : [5, 4]); ctx.lineDashOffset = fase;
         ctx.stroke();
         // El elegido lleva un pulso que viaja por el hilo.
         if (activo) {
-          ctx.strokeStyle = "#ffb4a3"; ctx.lineWidth = 2.2; ctx.setLineDash([10, 70]); ctx.lineDashOffset = fase * 2.5;
+          ctx.strokeStyle = "#ffd2c7"; ctx.lineWidth = 3.2; ctx.setLineDash([14, 60]); ctx.lineDashOffset = fase * 2.5;
           ctx.stroke();
         }
         ctx.setLineDash([]);
@@ -311,7 +310,7 @@ function crearGlobo(o) {
         var clave = c.lon.toFixed(1) + "," + c.lat.toFixed(1), k = anillos[clave] = (anillos[clave] || 0) + 1;
         var r = 7 + 4 * k + (activo && !quieto ? 1.5 * Math.sin(t / 260) : 0);
         ctx.setLineDash(activo ? [] : [2, 3]); ctx.lineDashOffset = fase;
-        circulo(q.x, q.y, r, null, color, activo ? 1.5 : 1);
+        circulo(q.x, q.y, r, null, color, activo ? 2.2 : 1.4);
         ctx.setLineDash([]);
         trazos.push({ id: h.id, nombre: h.nombre, n: h.n, x: q.x, y: q.y, r: r });
       });
@@ -383,9 +382,9 @@ function crearGlobo(o) {
     });
   }
 
-  // El hilo más cerca del puntero (a menos de 6 px de un tramo o dentro de un anillo), o null.
+  // El hilo más cerca del puntero (a menos de 10 px de un tramo o de un anillo), o null.
   function hiloEn(x, y) {
-    var mejor = null, dm = 6;
+    var mejor = null, dm = 10;
     trazos.forEach(function (tr) {
       if (tr.pts) {
         for (var i = 1; i < tr.pts.length; i++) {
@@ -465,6 +464,7 @@ function crearGlobo(o) {
       if (h && h.tipo === "ciudad") o.alElegirCiudad(h.d.ciudad);
       if (h && h.tipo === "edicion") o.alElegirEdicion(h.i);
       if (h && h.tipo === "hilo" && o.alElegirHilo) o.alElegirHilo(h.d.id);
+      if (!h && o.alVacio) o.alVacio();
     }
     arrastre = null; lienzo.style.cursor = "grab";
   }

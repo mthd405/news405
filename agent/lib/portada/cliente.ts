@@ -323,7 +323,7 @@ export const CLIENTE = String.raw`
     var partes = h.split("?");
     var p = partes[0].split("/").filter(Boolean);
     var q = new URLSearchParams(partes[1] || "");
-    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), hilo: q.get("hilo"), ver: q.get("ver"), general: q.get("modo") === "general", p: HORAS[q.get("p")] ? q.get("p") : "hoy" };
+    return { vista: p[0] || "hoy", id: p[1] ? decodeURIComponent(p[1]) : null, tema: q.get("tema"), ciudad: q.get("ciudad"), hilo: q.get("hilo"), mas: q.get("mas") === "1", ver: q.get("ver"), general: q.get("modo") === "general", p: HORAS[q.get("p")] ? q.get("p") : "hoy" };
   }
 
   var VISTAS = {
@@ -460,6 +460,8 @@ export const CLIENTE = String.raw`
   function hilosDeNota(n) {
     return hilosActuales().filter(function (h) { return h.notas.some(function (x) { return x.id === n.id; }); });
   }
+  function cerrarHilo() { location.hash = "#/" + (PERIODO !== "hoy" ? "?p=" + PERIODO : ""); }
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && rutaActual().hilo) cerrarHilo(); });
   function hrefHilo(id) { return "#/?" + (PERIODO !== "hoy" ? "p=" + PERIODO + "&" : "") + "hilo=" + encodeURIComponent(id); }
   function ciudadesTexto(h) {
     var c = h.ciudades.map(function (x) { return esc(x.lugar.ciudad); });
@@ -552,7 +554,10 @@ export const CLIENTE = String.raw`
     }
     if (D.prueba && eds.length) h += avisoPrueba();
     if (!lista.length) return h + '<div class="vacio">' + L("Nada en el recorte para este tema ahora.", "Nothing in the cut for this topic right now.") + "</div>";
-    h += listaNotas(lista);
+    // La ampliada muestra hasta 40; el resto, con "Ver todas" (los hilos usan todas igual).
+    var cortada = amp && !r.mas && !r.hilo && lista.length > 40;
+    h += listaNotas(cortada ? lista.slice(0, 40) : lista);
+    if (cortada) h += '<div class="ver-mas"><a class="ir sec" href="' + esc(location.hash) + '&amp;mas=1">' + L("Ver las " + lista.length + " de la ampliada", "See all " + lista.length + " in the extended selection") + "</a></div>";
     if (!r.ciudad && !propio && !r.hilo) h += loQueNoEntro(r.tema);
     return h;
   }
@@ -820,14 +825,11 @@ export const CLIENTE = String.raw`
         return "<li><span>" + negritas(x[lang()] || x.es) + '</span><span class="q' + (n > 1 ? " dos" : "") + '">' + n + (n > 1 ? L(" fuentes", " sources") : L(" fuente", " source")) + " · " + x.confirman.map(function (i) { return i + 1; }).join(", ") + "</span></li>";
       }).join("") + "</ul>";
     if (e.contraste && e.contraste.length) h += "<h2>" + L("Dónde no coinciden", "Where they disagree") + '</h2><ul class="hechos">' + e.contraste.map(function (x) { return "<li><span>" + biNeg(x) + "</span></li>"; }).join("") + "</ul>";
-    if (e.sin_verificar) h += "<h2>" + L("Sin verificar", "Not verified") + '</h2><p class="nota-h">' + biNeg(e.sin_verificar) + "</p>";
     if (e.quien_primero) h += "<h2>" + L("Quién lo tuvo primero", "Who had it first") + '</h2><p class="nota-h">' + esc(e.quien_primero.fuente) + ", " + esc(e.quien_primero.cuando) + ".</p>";
     h += "<h2>" + L("Fuentes", "Sources") + '</h2><ol class="fuentes-ed">' + e.fuentes.map(function (f) {
       var tipo = { primaria: L("fuente primaria", "primary source"), medio: L("medio", "outlet"), redes: L("redes", "social"), comunidad: L("comunidad", "community") }[f.tipo] || f.tipo;
       return '<li><div><a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.titulo) + "</a><small>" + tipo + " · " + esc(dominio(f.url)) + (f.interes ? " · " + esc(f.interes) : "") + "</small></div></li>";
     }).join("") + "</ol>";
-    if (e.para_mthd) h += '<div class="para-mthd"><div class="atrib">' + L("Para MTHD · lectura del estudio, no es parte de la noticia", "For MTHD · the studio's reading, not part of the story") + "</div>" +
-      (e.para_mthd[lang()] || e.para_mthd.es).map(function (p) { return "<p>" + negritas(p) + "</p>"; }).join("") + "</div>";
     h += conexiones(deEdicion(e));
     h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h"><b>' + esc(e.lugar.ciudad) + ", " + esc(e.lugar.pais) + "</b>: " + esc(e.lugar.motivo) + ".</p>";
     return h + "</article>";
@@ -881,6 +883,8 @@ export const CLIENTE = String.raw`
       alElegirCiudad: function (c) { location.hash = "#/?ciudad=" + encodeURIComponent(c); },
       alElegirEdicion: function (i) { location.hash = "#/e/" + encodeURIComponent(ED[i].id); },
       alElegirHilo: function (id) { location.hash = hrefHilo(id); },
+      // Tocar el globo donde no hay nada cierra el hilo elegido.
+      alVacio: function () { if (rutaActual().hilo) cerrarHilo(); },
       alPasar: function (h, ev) {
         if (!h) { tip.style.display = "none"; return; }
         var d = h.d;
@@ -973,11 +977,8 @@ export const CLIENTE = String.raw`
       var elegido = hiloSel ? hs.filter(function (h) { return h.id === hiloSel; })[0] : null;
       g.hilos(hs.map(function (h) {
         var ls = [], nodos = [];
-        var vistos = {};
-        for (var k = 1; k < h.recorrido.length; k++) {
-          var a = h.recorrido[k - 1], b = h.recorrido[k], par = [a.ciudad, b.ciudad].sort().join("|");
-          if (!vistos[par]) { vistos[par] = 1; ls.push(arco(a, b)); }
-        }
+        // Desde la ciudad con más noticias del hilo salen hilos a cada una de las otras.
+        for (var k = 1; k < h.ciudades.length; k++) ls.push(arco(h.ciudades[0].lugar, h.ciudades[k].lugar));
         // Donde se juntan varias noticias del hilo, un anillo: ahí está el nexo.
         h.ciudades.forEach(function (c) { if (c.n >= 2 || h.ciudades.length === 1) nodos.push({ lon: c.lugar.lon, lat: c.lugar.lat, n: c.n }); });
         return { id: h.id, nombre: h.nombre, n: h.notas.length, lineas: ls, nodos: nodos };
@@ -1150,9 +1151,14 @@ export const CLIENTE = String.raw`
     });
   }
 
-  // La pantalla de carga se va cuando llegan las noticias (o a los 12 segundos, con el aviso de espera).
-  function listo() { var c = document.getElementById("carga"); if (c) c.classList.add("fuera"); }
-  setTimeout(listo, 12000);
+  // La pantalla de carga es breve: se va cuando llegan las noticias, nunca antes de medio segundo (para
+  // que no parpadee) ni después de dos y medio (si el radar tarda, ya se ve la edición y el aviso).
+  var T_CARGA = Date.now();
+  function listo() {
+    var c = document.getElementById("carga");
+    if (c) setTimeout(function () { c.classList.add("fuera"); }, Math.max(0, 500 - (Date.now() - T_CARGA)));
+  }
+  setTimeout(listo, 2500);
   pintar(false);
   PERIODO = rutaActual().p;
   cargar(PERIODO);
