@@ -1,3 +1,7 @@
 {
-  "redirects": [{ "source": "/", "destination": "/eve/v1/diario", "permanent": false }]
+  "redirects": [{ "source": "/eve/v1/diario", "destination": "/", "permanent": false }],
+  "rewrites": [
+    { "source": "/", "destination": "/eve/v1/diario" },
+    { "source": "/home", "destination": "/eve/v1/diario" }
+  ]
 }
