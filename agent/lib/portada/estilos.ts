@@ -3,13 +3,13 @@
 
 const GEIST = "https://cdn.jsdelivr.net/npm/geist@1/dist/fonts";
 
-// Al pasar el mouse por una foto, la trama roja se desarma en bloques de 3 px, en el orden de una matriz
+// Al pasar el mouse por una foto, la trama roja se desarma en bloques de 2 px, en el orden de una matriz
 // de Bayer 4×4 (el mismo orden de la trama), y deja ver la foto. Al sacar el mouse se vuelve a armar.
-// Cada cuadro es una máscara de 12×12 px con los bloques que siguen en pie.
+// Cada cuadro es una máscara de 8×8 px con los bloques que siguen en pie. Tamaño y velocidad: los eligió el estudio.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const cuadro = (k: number) => {
-  const d = BAYER.map((v, i) => (v >= k ? `M${(i % 4) * 3} ${Math.floor(i / 4) * 3}h3v3h-3z` : "")).join("");
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" shape-rendering="crispEdges"><path d="${d || "M0 0"}" fill="#fff"/></svg>`)}")`;
+  const d = BAYER.map((v, i) => (v >= k ? `M${(i % 4) * 2} ${Math.floor(i / 4) * 2}h2v2h-2z` : "")).join("");
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" shape-rendering="crispEdges"><path d="${d || "M0 0"}" fill="#fff"/></svg>`)}")`;
 };
 const DESARME = Array.from({ length: 17 }, (_, k) => `${((k / 16) * 100).toFixed(2)}%{mask-image:${cuadro(k)}}`).join("");
 
@@ -285,10 +285,10 @@ body.con-dialogo{overflow:hidden}
 .img{position:relative;overflow:hidden;background:var(--bg-3)}
 .img img{width:100%;height:100%;object-fit:cover}
 .img.doble img{position:absolute;inset:0}
-.img.doble img.rojo{filter:url(#trama);mask-size:12px 12px;mask-repeat:repeat}
+.img.doble img.rojo{filter:url(#trama);mask-size:8px 8px;mask-repeat:repeat}
 @keyframes desarme{${DESARME}}
-.img.doble img.rojo.arma{animation:desarme .4s linear reverse both}
-.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{animation:desarme .5s linear both}
+.img.doble img.rojo.arma{animation:desarme .2s linear reverse both}
+.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{animation:desarme .25s linear both}
 .lectura .img img{filter:none}
 .img.sin{display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--mute)}
 
