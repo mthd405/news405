@@ -1,0 +1,3 @@
+{
+  "redirects": [{ "source": "/", "destination": "/eve/v1/diario", "permanent": false }]
+}

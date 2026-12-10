@@ -26,6 +26,9 @@ createServer(async (req, res) => {
       const d = await radar(horas);
       await aplicarRedaccion(d, horas);
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(d));
+    } else if (url.pathname === "/eve/v1/diario/estado.json") {
+      const { leerEstado } = await import("../agent/lib/estado");
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(await leerEstado()));
     } else if (url.pathname.startsWith("/eve/v1/diario/e/")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(renderEdicion(EDICION_DEL_DIA, [0, 1, 2, 3, 4, 5]));
     } else {

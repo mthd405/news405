@@ -149,6 +149,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
   <div id="buscar" class="buscar" role="search"><label class="buscar-campo"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg><input id="bq" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar una noticia" aria-controls="bres"></label><div id="bres" class="buscar-res" role="listbox" hidden></div></div>
   <div class="der">
     <div class="husos reloj" aria-label="Hora en las ciudades de las noticias"><div class="pista" id="husos"></div></div>
+    <span id="estado" class="estado" role="status" aria-live="polite"></span>
     <button id="perfil" type="button"><span class="l-es">Tus intereses</span><span class="l-en">Your interests</span></button>
     <button id="idioma" class="idioma" type="button" aria-label="Cambiar idioma / Switch language"><span class="op op-es">ES</span><span class="op op-en">EN</span></button>
   </div>

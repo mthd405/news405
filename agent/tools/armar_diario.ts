@@ -45,10 +45,12 @@ export default defineWorkflowTool({
   inputSchema: z.object({}),
   async execute(_input, ctx) {
     "use workflow";
+    await paso("revisando qué hay de nuevo", "checking what's new");
     const t = await tareas();
 
     // 0. El buscador, para las notas con poco texto: encuentra la fuente original u otro medio.
     let encontradas = 0;
+    if (t.buscar.length) await paso(`buscando la fuente de ${t.buscar.length} ${t.buscar.length === 1 ? "nota" : "notas"}`, `finding the source of ${t.buscar.length} ${t.buscar.length === 1 ? "story" : "stories"}`);
     for (const b of t.buscar) {
       const r = await pedir(ctx, "buscador", b.mensaje, BuscaSalida);
       if (await leerLoEncontrado(b.url, b.largo, r?.urls ?? [])) encontradas++;
@@ -56,6 +58,7 @@ export default defineWorkflowTool({
 
     // 1. El editor de notas, de a cinco por vez.
     const editadas: Record<string, { firma: string; salida: Salida; ok: boolean }> = {};
+    if (t.notas.length) await paso(`editando ${t.notas.length} ${t.notas.length === 1 ? "nota" : "notas"}`, `editing ${t.notas.length} ${t.notas.length === 1 ? "story" : "stories"}`);
     for (let i = 0; i < t.notas.length; i += 5) {
       const lote = t.notas.slice(i, i + 5);
       const res = await Promise.all(
@@ -78,6 +81,7 @@ export default defineWorkflowTool({
 
     // 2. El traductor, en tandas de 30 textos.
     let traducidos = 0;
+    if (t.traducir.length) await paso("traduciendo", "translating");
     for (let i = 0; i < t.traducir.length; i += 30) {
       const tanda = t.traducir.slice(i, i + 30);
       const r = await pedir(ctx, "traductor", tanda.map((s, k) => `${k + 1}. ${s}`).join("\n"), TradSalida);
@@ -90,6 +94,7 @@ export default defineWorkflowTool({
 
     // 2b. El titulero, en tandas de 20 notas.
     let titulares = 0;
+    if (t.titular.length) await paso(`titulando ${t.titular.length} ${t.titular.length === 1 ? "nota" : "notas"}`, `writing ${t.titular.length} ${t.titular.length === 1 ? "headline" : "headlines"}`);
     for (let i = 0; i < t.titular.length; i += 20) {
       const tanda = t.titular.slice(i, i + 20);
       const r = await pedir(ctx, "titulero", tanda.map((x, k) => `${k + 1}. Publicado por: ${x.quien}\n   Título: ${x.titulo}${x.bajada ? `\n   Bajada: ${x.bajada}` : ""}`).join("\n"), TitSalida);
@@ -113,12 +118,14 @@ export default defineWorkflowTool({
     // 2c. El conector: hilos nuevos y ciudades, solo si cambiaron las notas curadas.
     let conexiones = 0;
     if (t.conectar) {
+      await paso("conectando las noticias", "connecting the stories");
       const r = await pedir(ctx, "conector", t.conectar.mensaje, ConSalida);
       if (r) conexiones = await guardarCon(t.conectar.firma, t.conectar.urls, t.conectar.sinCiudad, r);
     }
 
     // 3. El redactor de hilos.
     let hilos = 0;
+    if (t.hilos.length) await paso(`escribiendo ${t.hilos.length} ${t.hilos.length === 1 ? "hilo" : "hilos"}`, `writing ${t.hilos.length} ${t.hilos.length === 1 ? "thread" : "threads"}`);
     for (const h of t.hilos) {
       const r = await pedir(ctx, "redactor", h.mensaje, HiloSalida);
       if (r) {
@@ -131,6 +138,7 @@ export default defineWorkflowTool({
     const j = await paraElJefe(Object.keys(editadas).length > 0);
     let ordenado = false;
     if (j) {
+      await paso("ordenando el recorte", "ordering the cut");
       const r = await pedir(ctx, "jefe", j.mensaje, OrdenSalida);
       if (r) {
         await guardarElOrden(r, j.ids);
@@ -139,6 +147,17 @@ export default defineWorkflowTool({
     }
 
     await reaplicar();
+    const ok = Object.values(editadas).filter((e) => e.ok).length;
+    const hizo = [
+      ok ? [`${ok} ${ok === 1 ? "nota" : "notas"}`, `${ok} ${ok === 1 ? "story" : "stories"}`] : null,
+      titulares ? [`${titulares} ${titulares === 1 ? "título" : "títulos"}`, `${titulares} ${titulares === 1 ? "headline" : "headlines"}`] : null,
+      hilos ? [`${hilos} ${hilos === 1 ? "hilo" : "hilos"}`, `${hilos} ${hilos === 1 ? "thread" : "threads"}`] : null,
+    ].filter((x): x is string[] => !!x);
+    await paso(
+      hizo.length ? `editó ${hizo.map((x) => x[0]).join(", ")}` : "sin novedades",
+      hizo.length ? `edited ${hizo.map((x) => x[1]).join(", ")}` : "nothing new",
+      true,
+    );
     return {
       notas_buscadas: t.buscar.length,
       textos_encontrados: encontradas,
@@ -165,6 +184,13 @@ async function pedir<T extends z.ZodTypeAny>(ctx: Ctx, agente: string, mensaje: 
 }
 
 // ---------- Pasos: todo lo que lee o escribe datos va en un step ----------
+
+// La marca de la cabecera: en qué paso va el armado y, al terminar, qué hizo.
+async function paso(es: string, en: string, fin = false) {
+  "use step";
+  const { marcar } = await import("../lib/estado");
+  await marcar("armado", { es, en }, fin);
+}
 
 async function tareas() {
   "use step";

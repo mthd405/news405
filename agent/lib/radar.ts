@@ -223,6 +223,16 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
   // La versión va en la clave: cuando cambia la curaduría, lo guardado con la anterior no se sirve.
   const clave = claveRadar(horas);
   const armar = async () => {
+    // La lectura de fuentes del día se marca en la cabecera ("Leyendo las fuentes").
+    const { marcar } = await import("./estado");
+    if (horas <= 48) await marcar("radar", { es: "leyendo las fuentes", en: "reading the sources" });
+    try {
+      return await armarRadar();
+    } finally {
+      if (horas <= 48) await marcar("radar", null, true);
+    }
+  };
+  const armarRadar = async () => {
     // Copia: radar() guarda el suyo en caché y la redacción cambia las notas (formato, orden).
     const d = structuredClone(await radar(horas));
     // La redacción de agentes: se anotan las notas curadas que el editor todavía no hizo (las edita el

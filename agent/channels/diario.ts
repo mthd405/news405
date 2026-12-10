@@ -96,6 +96,14 @@ export default defineChannel({
       });
     }),
 
+    // La marca de la cabecera: cuándo se actualizó y si la redacción está trabajando ahora.
+    GET("/eve/v1/diario/estado.json", async () => {
+      const { leerEstado } = await import("../lib/estado");
+      return Response.json(await leerEstado(), {
+        headers: { "cache-control": "public, max-age=30, s-maxage=60, stale-while-revalidate=60" },
+      });
+    }),
+
     GET("/eve/v1/diario/mercados.json", async () => {
       const { mercados } = await import("../lib/mercados");
       return Response.json(await mercados(), {

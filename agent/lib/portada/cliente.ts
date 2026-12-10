@@ -1389,6 +1389,52 @@ export const CLIENTE = String.raw`
   }
   mercados(); setInterval(mercados, 5 * 60 * 1000);
 
+  // La marca de la cabecera: cuándo se actualizó el diario y si la redacción está trabajando ahora
+  // (leyendo las fuentes, editando, titulando, conectando). Se pide cada minuto con la pestaña a la vista.
+  var ESTADO = null;
+  var CORRIDAS = [3, 7, 10, 13, 16, 19, 23]; // el armado de los agentes, a los 25 minutos, hora de Buenos Aires
+  function proximoArmado() {
+    var ba = new Date(Date.now() - 3 * 3600000);
+    var base = Date.UTC(ba.getUTCFullYear(), ba.getUTCMonth(), ba.getUTCDate());
+    for (var dia = 0; dia < 2; dia++) for (var i = 0; i < CORRIDAS.length; i++) {
+      var t = base + dia * 86400000 + (CORRIDAS[i] * 60 + 25) * 60000 + 3 * 3600000;
+      if (t > Date.now()) return new Date(t);
+    }
+    return null;
+  }
+  function abierto(p) { return !!p && !p.fin && Date.now() - Date.parse(p.inicio) < 40 * 60000; }
+  function pintarEstado() {
+    var $e = document.getElementById("estado");
+    if (!$e) return;
+    var a = ESTADO && ESTADO.armado, r = ESTADO && ESTADO.radar;
+    if (abierto(a) || abierto(r)) {
+      var p = abierto(a) ? a : r;
+      $e.className = "estado vivo";
+      $e.innerHTML = "<i></i>" + L("Trabajando: ", "Working: ") + esc(p[lang()] || p.es || "");
+      $e.title = L("La redacción está trabajando ahora: lo nuevo aparece al volver a entrar.", "The newsroom is working right now: new work shows up on your next visit.");
+      return;
+    }
+    var ts = [RS.hoy && RS.hoy.generado, a && a.fin, r && r.fin]
+      .map(function (x) { return x ? Date.parse(x) : NaN; }).filter(function (x) { return !isNaN(x); });
+    if (!ts.length) { $e.innerHTML = ""; return; }
+    var px = proximoArmado();
+    var hora = px ? px.toLocaleTimeString(lang() === "en" ? "en-US" : "es-AR", { hour: "2-digit", minute: "2-digit", hour12: lang() === "en" }) : "";
+    $e.className = "estado";
+    $e.innerHTML = "<i></i>" + L("Actualizado ", "Updated ") + hace(new Date(Math.max.apply(null, ts)).toISOString()) +
+      (hora ? '<span class="prox">' + L(" · próxima edición ", " · next edit ") + hora + "</span>" : "");
+    $e.title = L("Las fuentes se leen cada 20 minutos; los agentes editan cada 3 horas.", "Sources are read every 20 minutes; the agents edit every 3 hours.") +
+      (a && a.fin && a.es ? " " + L("La última edición " + hace(a.fin) + ": " + a.es + ".", "Last edit " + hace(a.fin) + ": " + (a.en || a.es) + ".") : "");
+  }
+  function estado() {
+    if (document.hidden) return;
+    fetch(D.base + "/estado.json").then(function (r) { return r.json(); }).then(function (d) {
+      ESTADO = d;
+      pintarEstado();
+    }).catch(function () {});
+  }
+  estado(); setInterval(estado, 60 * 1000); setInterval(pintarEstado, 30 * 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) estado(); });
+
   var PIDIENDO = {};
   function cargar(per) {
     per = per || PERIODO;
@@ -1398,6 +1444,7 @@ export const CLIENTE = String.raw`
       return r.json();
     }).then(function (d) {
       RS[per] = d; PIDIENDO[per] = false;
+      if (per === "hoy") pintarEstado();
       // Con el período a la vista ya cargado, se piden los otros dos: cambiar a la semana o al mes es instantáneo.
       Object.keys(HORAS).forEach(function (p) { if (!RS[p] && !PIDIENDO[p]) cargar(p); });
       if (per !== PERIODO) {

@@ -194,6 +194,15 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
   .cabeza .der button{padding-left:16px}
 }
 @media (max-width:900px){.reloj{display:none}}
+.estado{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:var(--mute);cursor:default}
+.estado:empty{display:none}
+.estado i{width:6px;height:6px;border-radius:50%;background:var(--mute);flex:none}
+.estado.vivo{color:var(--texto)}
+.estado.vivo i{background:var(--rojo);animation:latido 1.2s ease-in-out infinite}
+@keyframes latido{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.estado.vivo i{animation:none}}
+@media (max-width:1280px){.estado .prox{display:none}}
+@media (max-width:700px){.estado{display:none}}
 /* Los precios quedan fijos debajo de la cabecera al scrollear, igual que la hora. */
 .husos.mercados{position:sticky;top:var(--cabeza);z-index:29;background:var(--bg);border-bottom:1px solid var(--linea)}
 .husos{height:var(--husos);overflow:hidden;font-family:var(--mono);font-size:11px;color:var(--mute);
