@@ -1092,15 +1092,15 @@ export const CLIENTE = String.raw`
     if (!R) return esperando();
     var h = '<section class="bloque"><h1 class="titular">' + L("Criterio y fuentes", "Criteria and sources") + '</h1>' +
       '<p class="bajada criterio">' + esc(D.criterio[lang()]) + '</p><p class="bajada">' + L(
-      "Todo lo que leemos es gratis y público: medios, blogs oficiales de empresas, releases de GitHub, Hacker News y X. De X seguimos una red de cuentas de empresas, herramientas y gente del oficio; acá figura como una sola fuente. Para cada fuente, de qué tema es y quién está detrás.",
-      "Everything we read is free and public: outlets, official company blogs, GitHub releases, Hacker News and X. On X we follow a network of company, tool and industry accounts; here it shows as a single source. For each source, its topic and who is behind it.") + "</p></section>";
+      "Todo lo que leemos es gratis y público. Para cada fuente, de qué tema es y quién está detrás.",
+      "Everything we read is free and public. For each source, its topic and who is behind it.") + "</p></section>";
     // Las cuentas de X van juntas en una fila: X es una fuente, no cien.
     var deX = R.fuentes.filter(function (f) { return /^X @/.test(f.nombre); });
     var filas = R.fuentes.filter(function (f) { return !/^X @/.test(f.nombre); }).map(function (f) {
       var d = R.duenos[f.nombre];
       return "<tr><td>" + esc(f.nombre) + (d ? "<small>" + esc(tr(d.dueno).split(/[.(]/)[0]) + "</small>" : "") + "</td><td>" + nombreTema(f.tema) + "</td></tr>";
     });
-    if (deX.length) filas.push("<tr><td>X (x.com)<small>" + L("Red de " + deX.length + " cuentas: empresas, herramientas y gente del oficio", "A network of " + deX.length + " accounts: companies, tools and industry people") + "</small></td><td>" + L("Varios", "Various") + "</td></tr>");
+    if (deX.length) filas.push("<tr><td>X (x.com)<small>" + L("Una red de más de 80 cuentas", "A network of 80+ accounts") + "</small></td><td>" + L("Varios", "Various") + "</td></tr>");
     h += '<div class="desborde"><table class="tabla"><thead><tr><th>' + L("Fuente", "Source") + "</th><th>" + L("Tema", "Topic") + "</th></tr></thead><tbody>" +
       filas.join("") + "</tbody></table></div>";
     return h;
