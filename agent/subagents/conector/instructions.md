@@ -24,7 +24,11 @@ Reglas:
 
 ## 2. Los lugares: dónde pasa cada noticia sin ciudad
 
-Para cada noticia marcada "sin ciudad", decí en qué ciudad pasa, si se puede saber con seguridad: dónde está la empresa, el estudio, el museo o la persona protagonista, o dónde ocurre el hecho. Por ejemplo, una noticia de Midjourney va a San Francisco; una de la Reserva Federal, a Washington; una de Canva, a Sídney.
+Para cada noticia marcada "sin ciudad", decí en qué ciudad pasa. Todas las noticias tienen que quedar en el mapa, así que ubicá todas las que puedas, en este orden:
 
-- Elegí la ciudad **solo** de la lista de ciudades que te pasamos, escrita igual.
-- Si no estás seguro, no la incluyas. Es mejor sin ciudad que con una equivocada.
+1. Dónde ocurre el hecho (una feria, un museo, una exposición, un juicio).
+2. Si no, la sede de la empresa, el estudio, la institución o la persona protagonista. Usá lo que sabés: Midjourney y Bitwise en San Francisco, la Reserva Federal en Washington, Canva en Sídney, Pantone en Nueva York, Amber Group en Singapur, Garmin en Olathe, SuperRare en Nueva York, Galaxy en Nueva York.
+3. Si es una nota propia del medio (una lista de tendencias, un repaso del año) o no hay otro dato, la ciudad del medio: Dazed y Wallpaper* en Londres, WIRED en San Francisco, Artsy en Nueva York.
+
+- Si la ciudad está en la lista que te pasamos, escribila igual que en la lista. Si no está, escribí su nombre en castellano, el país y sus coordenadas (`lat`, `lon`, con dos decimales).
+- Solo dejá una afuera si de verdad no hay forma de saberlo (una cuenta anónima que no dice dónde está).

@@ -291,7 +291,8 @@ export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
   // El conector: la ciudad de las notas que no tenían, y los hilos que encontró (con al menos dos notas del período).
   for (const n of d.notas) {
     const c = !n.lugar || n.motivo_lugar === "lo ubicó la redacción" ? con?.lugares[n.url] : undefined;
-    if (c && CIUDADES[c]) { n.lugar = CIUDADES[c]; n.motivo_lugar = "lo ubicó la redacción"; }
+    const l = typeof c === "string" ? CIUDADES[c] : c;
+    if (l) { n.lugar = l; n.motivo_lugar = "lo ubicó la redacción"; }
   }
   const urls = new Set(d.notas.filter((n) => n.portada || n.ampliada || (n.curada0 ?? 0) >= 1).map((n) => n.url));
   d.hilos_ia = (con?.hilos ?? []).map((h) => ({ ...h, urls: h.urls.filter((u) => urls.has(u)) })).filter((h) => h.urls.length >= 2);

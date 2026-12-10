@@ -13,7 +13,8 @@ export interface Conexiones {
   firma: string;
   fecha: string;
   hilos: HiloIA[];
-  lugares: Record<string, string>; // url → ciudad (clave de CIUDADES)
+  // url → ciudad: la clave de CIUDADES, o una ciudad nueva con sus coordenadas.
+  lugares: Record<string, string | { ciudad: string; pais: string; lat: number; lon: number }>;
 }
 
 const CLAVE = "conector/conexiones.json";

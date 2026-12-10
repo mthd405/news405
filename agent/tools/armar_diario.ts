@@ -31,7 +31,7 @@ const TitVersion = z.object({ titulo: z.string(), bajada: z.string() });
 const TitSalida = z.object({ textos: z.array(z.object({ n: z.number(), es: TitVersion, en: TitVersion })) });
 const ConSalida = z.object({
   hilos: z.array(z.object({ es: z.string(), en: z.string(), notas: z.array(z.number()) })),
-  lugares: z.array(z.object({ n: z.number(), ciudad: z.string() })),
+  lugares: z.array(z.object({ n: z.number(), ciudad: z.string(), pais: z.string().optional(), lat: z.number().optional(), lon: z.number().optional() })),
 });
 const HiloTexto = z.object({ titulo: z.string(), parrafos: z.array(z.string()) });
 const HiloSalida = z.object({ es: HiloTexto, en: HiloTexto });
@@ -248,13 +248,14 @@ async function tareas() {
     .flatMap((r) => r.d.notas)
     .filter((n) => (n.portada || n.ampliada) && !vistasC.has(n.url) && vistasC.add(n.url))
     .slice(0, 160);
-  const firmaC = hash(curadas.map((n) => n.url).sort().join("|"));
+  const firmaC = hash("v2|" + curadas.map((n) => n.url).sort().join("|"));
   const previas = await leerConexiones();
   let conectar: null | { firma: string; mensaje: string; urls: string[]; sinCiudad: number[] } = null;
   if (curadas.length >= 4 && previas?.firma !== firmaC) {
     const sinCiudad: number[] = [];
     const lineas = curadas.map((n, i) => {
-      const lugar = n.lugar?.ciudad ?? previas?.lugares[n.url];
+      const p = previas?.lugares[n.url];
+      const lugar = n.lugar?.ciudad ?? (typeof p === "string" ? p : p?.ciudad);
       if (!lugar) sinCiudad.push(i + 1);
       const titulo = n.editada?.es.titulo ?? n.titular?.es.titulo ?? n.titulo;
       return `${i + 1}. [${n.tema} · ${lugar ?? "sin ciudad"} · ${n.fuente}] ${titulo}`;
@@ -322,6 +323,7 @@ async function guardarTrad(t: Record<string, string>) {
 async function guardarCon(firma: string, urls: string[], sinCiudad: number[], r: z.infer<typeof ConSalida>) {
   "use step";
   const { leerConexiones, guardarConexiones, slug } = await import("../lib/conector");
+  type Conexiones = import("../lib/conector").Conexiones;
   const { CIUDADES } = await import("../lib/lugares");
   const previas = await leerConexiones();
   const sinEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}!¡]/gu, "").replace(/\s+/g, " ").trim();
@@ -333,8 +335,15 @@ async function guardarCon(firma: string, urls: string[], sinCiudad: number[], r:
     .filter((h) => h.id.length > 3 && !usados.has(h.id) && usados.add(h.id))
     .slice(0, 15);
   const puede = new Set(sinCiudad);
-  const lugares: Record<string, string> = { ...(previas?.lugares ?? {}) };
-  for (const l of r.lugares) if (puede.has(l.n) && CIUDADES[l.ciudad.trim()]) lugares[urls[l.n - 1]] = l.ciudad.trim();
+  const lugares: Conexiones["lugares"] = { ...(previas?.lugares ?? {}) };
+  for (const l of r.lugares) {
+    if (!puede.has(l.n)) continue;
+    const c = l.ciudad.trim();
+    // Una ciudad de la lista, con sus coordenadas; si no está, la que dio el conector, si son coordenadas válidas.
+    if (CIUDADES[c]) lugares[urls[l.n - 1]] = c;
+    else if (c && l.pais && typeof l.lat === "number" && typeof l.lon === "number" && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180 && (l.lat !== 0 || l.lon !== 0))
+      lugares[urls[l.n - 1]] = { ciudad: c, pais: l.pais.trim(), lat: Math.round(l.lat * 100) / 100, lon: Math.round(l.lon * 100) / 100 };
+  }
   await guardarConexiones({ firma, fecha: new Date().toISOString(), hilos, lugares });
   return hilos.length;
 }
