@@ -87,11 +87,21 @@ export default defineWorkflowTool({
     let titulares = 0;
     for (let i = 0; i < t.titular.length; i += 20) {
       const tanda = t.titular.slice(i, i + 20);
-      const r = await pedir(ctx, "titulero", tanda.map((x, k) => `${k + 1}. Título: ${x.titulo}${x.bajada ? `\n   Bajada: ${x.bajada}` : ""}`).join("\n"), TitSalida);
-      const hechos = (r?.textos ?? []).filter((x) => Number.isInteger(x.n) && x.n >= 1 && x.n <= tanda.length && x.es.titulo.trim() && x.en.titulo.trim());
+      const r = await pedir(ctx, "titulero", tanda.map((x, k) => `${k + 1}. Publicado por: ${x.quien}\n   Título: ${x.titulo}${x.bajada ? `\n   Bajada: ${x.bajada}` : ""}`).join("\n"), TitSalida);
+      // Sin emojis (sí ©, ® y ™). Lo que quedó en primera persona fuera de una cita ("our new model"), en el
+      // título o en la bajada, se guarda como malo: no se muestra y se pide otra vez, hasta dos veces.
+      const sinEmoji = (s: string) => s.replace(/(?![\u00A9\u00AE\u2122])[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
+      const limpio = (v: { titulo: string; bajada: string }) => ({ titulo: sinEmoji(v.titulo), bajada: sinEmoji(v.bajada) });
+      const fuera = (s: string) => s.replace(/“[^”]*”|"[^"]*"|«[^»]*»|‘[^’]*’/g, " ");
+      const yo = /\b(we|we're|we've|our|ours|i'm|i've|nuestr[oa]s?|nosotros|lanzamos|presentamos|sacamos)\b/i;
+      const hechos = (r?.textos ?? [])
+        .filter((x) => Number.isInteger(x.n) && x.n >= 1 && x.n <= tanda.length)
+        .map((x) => ({ ...x, es: limpio(x.es), en: limpio(x.en) }))
+        .filter((x) => x.es.titulo && x.en.titulo)
+        .map((x) => ({ ...x, mala: yo.test(fuera(`${x.es.titulo} ${x.es.bajada} ${x.en.titulo} ${x.en.bajada}`)) }));
       if (hechos.length) {
-        await guardarTit(Object.fromEntries(hechos.map((x) => [tanda[x.n - 1].url, { firma: tanda[x.n - 1].firma, es: x.es, en: x.en }])));
-        titulares += hechos.length;
+        await guardarTit(Object.fromEntries(hechos.map((x) => { const p = tanda[x.n - 1]; return [p.url, { firma: p.firma, es: x.es, en: x.en, ...(x.mala ? { mala: true } : {}), intentos: p.intentos + 1 }]; })));
+        titulares += hechos.filter((x) => !x.mala).length;
       }
     }
 
@@ -145,16 +155,16 @@ async function pedir<T extends z.ZodTypeAny>(ctx: Ctx, agente: string, mensaje: 
 
 async function tareas() {
   "use step";
-  const { leerPendientes, leerEditadas, leerTraducciones, hechosPara, textosEnCastellano } = await import("../lib/editor");
+  const { leerPendientes, leerEditadas, leerTraducciones, hechosPara, textosEnCastellano, reeditar } = await import("../lib/editor");
   const { radaresGuardados } = await import("../lib/radar");
   const { armarHilos, hilosPendientes } = await import("../lib/hilos");
   // Apagada hasta que se prenda a propósito: es lo único del diario que gasta modelo.
-  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], titular: [] as Array<{ url: string; firma: string; titulo: string; bajada: string }>, hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
+  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], titular: [] as Array<{ url: string; firma: string; titulo: string; bajada: string; quien: string; intentos: number }>, hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
   const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 60);
 
   // Las notas: primero las del recorte, después las más recientes.
   const hechasYa = await leerEditadas();
-  const pend = Object.values(await leerPendientes()).filter((p) => hechasYa[p.url]?.firma !== p.firma).sort((a, b) => Number(b.recorte) - Number(a.recorte) || Date.parse(b.visto) - Date.parse(a.visto));
+  const pend = Object.values(await leerPendientes()).filter((p) => hechasYa[p.url]?.firma !== p.firma || reeditar(hechasYa[p.url])).sort((a, b) => Number(b.recorte) - Number(a.recorte) || Date.parse(b.visto) - Date.parse(a.visto));
   const notas = pend.slice(0, tope).map((p) => {
     const hechos = hechosPara(p.texto);
     return {
@@ -204,12 +214,16 @@ async function tareas() {
     .flatMap((r) => r.d.notas)
     .filter((n) => (n.portada || n.ampliada) && !n.editada)
     .filter((n) => !vistasT.has(n.url) && vistasT.add(n.url))
-    .filter((n) => tits[n.url]?.firma !== hash(n.titulo))
+    .filter((n) => { const t = tits[n.url]; return !t || t.firma !== hash(n.titulo) || (t.mala && (t.intentos ?? 1) < 2); })
     .sort((a, b) => Number(!!b.portada) - Number(!!a.portada))
     .slice(0, Number(process.env.TITULERO_POR_CORRIDA ?? 200))
     .map((n) => {
       const b = String(n.abstract ?? n.resumen ?? "").split(/\n\n+/)[0].replace(/\s+/g, " ").trim();
-      return { url: n.url, firma: hash(n.titulo), titulo: n.titulo, bajada: /\d+ puntos, \d+ comentarios|https?:\/\//.test(b) ? "" : b.slice(0, 400) };
+      // Quién publica: en X, la cuenta y su bio (la empresa o la persona que anuncia); si no, el medio.
+      const quien = n.fuente.startsWith("X @") ? `${n.fuente}${n.quien ? ` (${n.quien.slice(0, 160)})` : ""}` : `el medio ${n.fuente}`;
+      const t = tits[n.url];
+      const intentos = t && t.firma === hash(n.titulo) ? (t.intentos ?? 1) : 0;
+      return { url: n.url, firma: hash(n.titulo), titulo: n.titulo, bajada: /\d+ puntos, \d+ comentarios|https?:\/\//.test(b) ? "" : b.slice(0, 400), quien, intentos };
     });
 
   // Los hilos que cambiaron, en los tres períodos.
@@ -262,7 +276,7 @@ async function guardarTrad(t: Record<string, string>) {
   await guardarTraducciones(t);
 }
 
-async function guardarTit(t: Record<string, { firma: string; es: { titulo: string; bajada: string }; en: { titulo: string; bajada: string } }>) {
+async function guardarTit(t: Record<string, { firma: string; es: { titulo: string; bajada: string }; en: { titulo: string; bajada: string }; mala?: boolean; intentos: number }>) {
   "use step";
   const { guardarTitulares } = await import("../lib/editor");
   const fecha = new Date().toISOString();

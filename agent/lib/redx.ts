@@ -16,6 +16,7 @@ interface PostRed {
   handle: string; // quién lo escribió
   nombre: string;
   bio: string;
+  donde?: string; // la ubicación que dice la cuenta
   seguidores: number;
   texto: string;
   fecha: string;
@@ -92,7 +93,7 @@ interface FxPost {
   reposts?: number;
   replying_to?: unknown;
   reposted_by?: { screen_name?: string } | null;
-  author: { screen_name: string; name: string; description?: string; followers?: number };
+  author: { screen_name: string; name: string; description?: string; followers?: number; location?: string };
   media?: { photos?: Array<{ url: string }>; videos?: Array<{ thumbnail_url?: string }> };
   embed_card?: { url?: string; title?: string } | null;
   quote?: { url?: string } | null;
@@ -106,6 +107,7 @@ function aPost(t: FxPost, por: string): PostRed {
     handle: t.author.screen_name,
     nombre: t.author.name,
     bio: (t.author.description ?? "").replace(/\s+/g, " ").trim(),
+    donde: t.author.location?.trim() || undefined,
     seguidores: t.author.followers ?? 0,
     texto,
     fecha: new Date(t.created_timestamp * 1000).toISOString(),
@@ -150,7 +152,9 @@ const OFICIO = /\b(introduc\w*|launch\w*|releas\w*|ship(s|ped)?|open[- ]?sourc\w
 
 const PUBLICIDAD = /#ad\b|paid ?partnership|sponsored|giveaway|sorteo|discount|% off|promo code/i;
 
-const limpiar = (s: string) => s.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+// Sin links, sin emojis y sin letras "de fantasía" (𝚝𝚞𝚒 → tui): el título es texto de diario.
+const limpiar = (s: string) =>
+  s.normalize("NFKC").replace(/https?:\/\/\S+/g, "").replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu, "").replace(/\s+/g, " ").trim();
 
 // Arma los items del radar desde lo guardado: un item por post original, con sus ecos en la red.
 export async function itemsDeRed(desde: Date): Promise<Item[]> {
@@ -203,6 +207,7 @@ export async function itemsDeRed(desde: Date): Promise<Item[]> {
         imagenDe: p.video && p.enlaceUrl ? p.enlaceUrl : undefined,
         under: p.seguidores < 50000,
         quien: `${p.nombre}${p.bio ? `: ${p.bio}` : ""} (${p.seguidores.toLocaleString("es-AR")} seguidores en X)`,
+        donde: p.donde,
         ecos: ecosRed.length ? ecosRed : undefined,
       },
     });

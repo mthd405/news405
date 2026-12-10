@@ -19,7 +19,7 @@ import type { Editada } from "./editor";
 import { duenoDe, type Dueno } from "./duenos";
 import { FEEDS, REPOS, type Tema } from "./fuentes";
 import { leerTodo, type Item } from "./lectores";
-import { CIUDADES, ORGS_GITHUB, ubicarTexto, type Lugar } from "./lugares";
+import { CIUDADES, ORGS_GITHUB, ubicarCuenta, ubicarTexto, type Lugar } from "./lugares";
 
 export type Confirmacion = "oficial" | "varios_medios" | "fuente_repetida" | "una_fuente";
 
@@ -42,6 +42,7 @@ export interface Nota {
   ampliada?: boolean; // está en la curaduría ampliada
   under: boolean;
   quien?: string; // quién lo publica (cuentas de X)
+  donde?: string; // dónde dice estar la cuenta de X (para ubicarla en el mapa)
   ecos?: string[]; // cuentas de la red del estudio que lo levantaron
   cruce?: string; // id del cruce, si varias fuentes publicaron lo mismo
   confirmacion: Confirmacion;
@@ -111,7 +112,12 @@ function sedeDeFuente(it: Item): { lugar: Lugar; motivo: string } | null {
 export function ubicarItem(it: Item): { lugar: Lugar; motivo: string } | null {
   // En X la bajada nombra herramientas (Blender, Figma) que no dicen dónde pasó: ahí solo vale el título.
   const bajada = it.resumen && !it.fuente.startsWith("X ") ? ubicarTexto(it.resumen) : null;
-  return ubicarTexto(it.titulo) ?? sedeDeFuente(it) ?? bajada;
+  // En X, si el título no nombra un lugar: la sede o la ciudad de quien publica.
+  // quien: "Nombre: bio (N seguidores en X)", o sin bio "Nombre (N seguidores en X)".
+  const q = (it.quien ?? "").replace(/\s*\([\d.,]+ seguidores en X\)\s*$/, "");
+  const corte = q.indexOf(": ");
+  const cuenta = it.fuente.startsWith("X @") ? ubicarCuenta(it.fuente.slice(3), corte < 0 ? q : q.slice(0, corte), it.donde ?? "", corte < 0 ? "" : q.slice(corte + 2)) : null;
+  return ubicarTexto(it.titulo) ?? sedeDeFuente(it) ?? cuenta ?? bajada;
 }
 
 const LOGOS: Array<{ fuente: RegExp; sitio: RegExp; imagen: string }> = [
@@ -199,7 +205,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 31;
+const VERSION_CURADURIA = 34;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
@@ -276,7 +282,8 @@ export function completarFormato(n: Nota): void {
 }
 
 export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
-  const { leerEditadas, leerOrden, leerTraducciones, leerTitulares, hash } = await import("./editor");
+  const { leerEditadas, leerOrden, leerTraducciones, leerTitulares, hash, vozMala } = await import("./editor");
+  // (vozMala: lo editado que habla como la empresa, con emojis o como publicidad no se muestra)
   const [ed, orden, trad, tits] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones(), leerTitulares()]);
   for (const n of d.notas) {
     // Se parte siempre de lo que decidió la curaduría: así se puede volver a aplicar sobre lo guardado.
@@ -287,11 +294,11 @@ export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
     n.puntaje = n.puntaje0;
     delete n.al_final;
     const e = ed[n.url];
-    if (e && e.ok !== false && e.es.brief.length && e.es.hechos.length && e.en.brief.length && e.en.hechos.length) n.editada = { es: e.es, en: e.en };
+    if (e && e.ok !== false && e.es.brief.length && e.es.hechos.length && e.en.brief.length && e.en.hechos.length && !vozMala(e)) n.editada = { es: e.es, en: e.en };
     else delete n.editada;
     // Sin editar: el título y la bajada del titulero, para que todo se lea en el idioma del lector.
     const tt = tits[n.url];
-    if (!n.editada && tt && tt.firma === hash(n.titulo) && tt.es.titulo && tt.en.titulo) n.titular = { es: tt.es, en: tt.en };
+    if (!n.editada && tt && !tt.mala && tt.firma === hash(n.titulo) && tt.es.titulo && tt.en.titulo) n.titular = { es: tt.es, en: tt.en };
     else delete n.titular;
     if ((n.portada || n.ampliada) && !n.editada) completarFormato(n);
   }
@@ -342,7 +349,7 @@ export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
     if (faltan <= 0) break;
     const largo = n.largo ?? (n.abstract ?? n.resumen ?? "").length;
     if ((largo < LARGO_MINIMO && !n.editada) || ed[n.url]?.alcanza === false) continue;
-    if ((porFuente.get(n.fuente) ?? 0) >= POR_FUENTE || (porTema.get(n.tema) ?? 0) > T.cupo[n.tema] || (n.cruce && cruces.has(n.cruce)) || (esCripto(n) && cripto >= T.cripto)) continue;
+    if ((porFuente.get(n.fuente) ?? 0) >= POR_FUENTE || (porTema.get(n.tema) ?? 0) >= T.cupo[n.tema] || (n.cruce && cruces.has(n.cruce)) || (esCripto(n) && cripto >= T.cripto)) continue;
     n.portada = true;
     n.razones = [...n.razones.filter((r) => !r.startsWith("entra en lugar")), "entra en lugar de una nota con poco texto"];
     contar(n);
@@ -396,7 +403,7 @@ export async function guardarHistorial(d: Radar): Promise<number> {
   const previos = (await leerJSON<Item[]>(clave)) ?? [];
   const nuevos: Item[] = d.notas
     .filter((n) => n.portada || n.ampliada)
-    .map((n) => ({ fuente: n.fuente, tema: n.tema, titulo: n.titulo, url: n.url, fecha: n.fecha, resumen: n.resumen, imagen: n.imagen, quien: n.quien, ecos: n.ecos }));
+    .map((n) => ({ fuente: n.fuente, tema: n.tema, titulo: n.titulo, url: n.url, fecha: n.fecha, resumen: n.resumen, imagen: n.imagen, quien: n.quien, donde: n.donde, ecos: n.ecos }));
   const todos = [...new Map([...previos, ...nuevos].map((it) => [it.url, it])).values()];
   await escribirJSON(clave, todos);
   return todos.length;
@@ -444,6 +451,7 @@ async function armarRadar(horas: number): Promise<Radar> {
       portada: false,
       under: c.under,
       quien: it.quien,
+      donde: it.donde,
       ecos: it.ecos,
       cruce,
       confirmacion: it.primaria ? "oficial" : medios > 1 ? "varios_medios" : "una_fuente",

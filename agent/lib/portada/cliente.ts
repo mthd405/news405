@@ -162,12 +162,14 @@ export const CLIENTE = String.raw`
     if ((m = /^sede de (.+)$/.exec(s))) return m[1] + "'s headquarters";
     if ((m = /^pasa en (.+)$/.exec(s))) return "happens in " + (t[m[1]] || m[1]);
     if ((m = /^(.+) tiene sede en (.+)$/.exec(s))) return m[1] + " is based in " + (t[m[2]] || m[2]);
+    if ((m = /^quien lo publica está en (.+)$/.exec(s))) return "the poster is based in " + (t[m[1]] || m[1]);
     if (/ \(la empresa\)$/.test(s)) return s.replace(/ \(la empresa\)$/, " (the company)");
     return s;
   }
   // Sin editar, el título y la bajada del titulero (en los dos idiomas); si todavía no pasó, el original.
   function TIT(n) { return n && n.titular ? n.titular[lang()] || n.titular.es : null; }
-  function tit(n) { var e = EDI(n), t = TIT(n); return e ? e.titulo : t ? t.titulo : n.titulo; }
+  function tit(n) { var e = EDI(n), t = TIT(n); return sinEmoji(e ? e.titulo : t ? t.titulo : n.titulo); }
+  function sinEmoji(s) { return String(s || "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim(); }
   function bajadaDe(n) { var e = EDI(n), t = TIT(n); return e ? e.brief[0] : t && t.bajada ? t.bajada : n.resumen; }
   function corto(t, max) { t = String(t || ""); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; }
 
@@ -848,8 +850,11 @@ export const CLIENTE = String.raw`
   function notaDelRadar(n, cruce, extraFuentes) {
     var e = EDI(n);
     var sitio = n.brief_de || n.fuente.replace(/^X /, "");
-    var brief = e ? e.brief : String(n.abstract || n.resumen || "").split(/\n\n+/).filter(Boolean);
-    var hechos = e ? e.hechos : n.puntos || [];
+    // Sin editar: la bajada del titulero (traducida, en tercera persona) y las frases de la fuente como lo
+    // que son, citas entre comillas; nunca como si las dijera el diario ("our new model").
+    var tt = TIT(n);
+    var brief = e ? e.brief : tt && tt.bajada ? [tt.bajada] : String(n.abstract || n.resumen || "").split(/\n\n+/).filter(Boolean).map(function (x) { return "“" + sinEmoji(x) + "”"; });
+    var hechos = e ? e.hechos : (n.puntos || []).map(function (x) { return "“" + sinEmoji(x).replace(/^[“"]+|[”"]+$/g, "") + "”"; });
     var fuentes = cruce ? cruce.fuentes : [n.fuente];
     var resto = fuentes.filter(function (f) { return !(n.quien && f === n.fuente); });
     return formatoNota({
@@ -859,7 +864,7 @@ export const CLIENTE = String.raw`
       brief: brief.map(esc),
       hechos: hechos.map(function (x) { return { t: esc(x), q: sitio }; }),
       atrib: e ? L("La armó el agente editor solo con lo que dice ", "Put together by the editor agent only from what ") + esc(sitio) + L(": no agrega datos ni opina.", " says: no added facts, no opinion.")
-        : L("Frases textuales de ", "Quoted from ") + esc(sitio) + L(", en su idioma original.", ", in its original language."),
+        : (tt && tt.bajada ? L("Resumen de la redacción; ", "Summary by the newsroom; ") : "") + L("las frases entre comillas son textuales de ", "quoted lines are from ") + esc(sitio) + L(", en su idioma original.", ", in their original language."),
       completa: n.primaria || { url: n.url, sitio: n.fuente.replace(/^X /, "") },
       fuentes: fuentesNota(n, cruce) + (extraFuentes || ""),
       sello: veredicto(n, cruce),

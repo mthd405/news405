@@ -16,6 +16,7 @@ export interface Item {
   imagenDe?: string; // si la imagen es pobre (el primer cuadro de un video), dónde buscar una mejor: el link del post
   under?: boolean; // lo marca quien lo lee (X); si falta, decide la curaduría por la fuente
   quien?: string; // quién lo publica, cuando la fuente es una persona o una cuenta (X)
+  donde?: string; // dónde dice estar quien lo publica (la ubicación de la cuenta de X)
   ecos?: string[]; // cuentas de la red del estudio que lo levantaron
   cuerpo?: string[]; // la nota en párrafos, si el feed la trae entera: sirve cuando el sitio no deja leer la página (no va al historial)
 }

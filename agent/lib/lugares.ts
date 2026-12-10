@@ -181,6 +181,10 @@ const SEDES: Record<string, string> = {
   "Serpentine": "Londres", "V&A": "Londres", "Design Museum": "Londres", Louvre: "París", "Centre Pompidou": "París",
   Pompidou: "París", Biennale: "Venecia", "Salone del Mobile": "Milán", "Milan Design Week": "Milán", Documenta: "Kassel",
   "Ars Electronica": "Linz", "Sónar": "Barcelona", "Art Basel Miami": "Miami", "Miami Art Week": "Miami",
+  Canva: "Sídney", Cohere: "Toronto", Ideogram: "Toronto", "Product Hunt": "San Francisco", Artsy: "Nueva York",
+  "D&AD": "Londres", "Design Bridge": "Londres", Okta: "San Francisco", "Ryo Lu": "San Francisco",
+  "Federal Reserve": "Washington", "U.S. CPI": "Washington", "U.S. Senate": "Washington", "U.S. Congress": "Washington",
+  Lummis: "Washington", Shadertoy: "San Francisco", "Krea AI": "San Francisco",
   "Frieze": "Londres", Awwwards: "Barcelona", "Pentagram": "Londres", "Wolff Olins": "Londres", "Wieden+Kennedy": "Portland", "Smithsonian": "Washington", NASA: "Washington", SpaceX: "Los Ángeles",
 };
 
@@ -265,3 +269,14 @@ function buscar(texto: string, tipo: "lugar" | "sede"): Ubicacion | null {
 }
 
 export const SEDES_CLAVES = Object.keys(SEDES);
+
+// Un post de X: la sede de quien lo publica (por su nombre o su cuenta: @midjourney → Midjourney) o el
+// lugar que dice su perfil ("Buenos Aires", "London"). En la bio solo vale un lugar: las herramientas
+// que nombra (Blender, Figma) no dicen dónde está.
+const SEDE_MINUS = new Map(Object.entries(SEDES).map(([k, v]) => [k.toLowerCase().replace(/[^a-z0-9]/g, ""), { k, v }]));
+export function ubicarCuenta(handle: string, nombre: string, donde: string, bio: string): Ubicacion | null {
+  const porNombre = SEDE_MINUS.get(nombre.toLowerCase().replace(/[^a-z0-9]/g, "")) ?? SEDE_MINUS.get(handle.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  if (porNombre && CIUDADES[porNombre.v]) return { lugar: CIUDADES[porNombre.v], motivo: `${porNombre.k} tiene sede en ${CIUDADES[porNombre.v].ciudad}` };
+  const l = buscar(donde, "lugar") ?? buscar(bio, "lugar");
+  return l ? { lugar: l.lugar, motivo: `quien lo publica está en ${l.lugar.ciudad}` } : null;
+}

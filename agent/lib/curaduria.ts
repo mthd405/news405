@@ -184,10 +184,11 @@ export interface Tamano {
   tools: number; // Tools que el recorte busca tener (sobre todo del under: alguien lanzó una herramienta)
 }
 export const TAMANOS: Record<"hoy" | "semana" | "mes", Tamano> = {
-  // Tools: 2 en el día, 5 o 6 en la semana, 11 en el mes, sobre todo del under (pedido del estudio, 10/12/2026).
+  // Tools en el recorte: pocas y las más relevantes (2 en el día, 4 o 5 en la semana, 6 o 7 en el mes, sobre todo
+  // del under). El resto va a la ampliada, donde sí entran muchas (pedido del estudio, 10/12/2026).
   hoy: { ideal: 9, max: 15, ampliada: 36, minimo: 1, under: 2, arq: 1, cripto: 1, tools: 2, cupo: { diseño: 4, tech: 3, tools: 2, arte: 2, cultura: 1 } },
-  semana: { ideal: 16, max: 22, ampliada: 60, minimo: 2, under: 3, arq: 2, cripto: 2, tools: 5, cupo: { diseño: 5, tech: 4, tools: 6, arte: 3, cultura: 2 } },
-  mes: { ideal: 32, max: 38, ampliada: 90, minimo: 3, under: 4, arq: 3, cripto: 3, tools: 11, cupo: { diseño: 8, tech: 7, tools: 13, arte: 5, cultura: 3 } },
+  semana: { ideal: 16, max: 22, ampliada: 60, minimo: 2, under: 3, arq: 2, cripto: 2, tools: 4, cupo: { diseño: 5, tech: 4, tools: 5, arte: 3, cultura: 2 } },
+  mes: { ideal: 30, max: 36, ampliada: 90, minimo: 3, under: 4, arq: 3, cripto: 3, tools: 6, cupo: { diseño: 8, tech: 7, tools: 7, arte: 5, cultura: 3 } },
 };
 export const tamanoDe = (horas: number): Tamano => (horas > 200 ? TAMANOS.mes : horas > 48 ? TAMANOS.semana : TAMANOS.hoy);
 export const EXTRA = 3; // puntos sobre el umbral para pasar el ideal
@@ -379,9 +380,11 @@ export function recortar<N extends { tema: Tema; fuente: string; titulo?: string
     entra(x);
   }
   // Si un tema no llenó su cupo, lo fuerte de otro tema ocupa ese lugar (sin pasar el ideal).
-  for (const x of notas) if (n < T.ideal && libre(x, UMBRAL + 1, POR_FUENTE)) entra(x);
+  // Tools nunca pasa su cupo en el recorte: lo que sobra va a la ampliada.
+  const toolsLleno = (x: N) => x.tema === "tools" && (porTema.get("tools") ?? 0) >= T.cupo.tools;
+  for (const x of notas) if (n < T.ideal && libre(x, UMBRAL + 1, POR_FUENTE) && !toolsLleno(x)) entra(x);
   // Pasar el ideal, hasta el máximo, solo con lo excepcional.
-  for (const x of notas) if (n < T.max && libre(x, UMBRAL + EXTRA, POR_FUENTE)) { entra(x); x.razones.push("excepcional: pasa el ideal del recorte"); }
+  for (const x of notas) if (n < T.max && libre(x, UMBRAL + EXTRA, POR_FUENTE) && !toolsLleno(x)) { entra(x); x.razones.push("excepcional: pasa el ideal del recorte"); }
 
   // La ampliada: las que siguen, con más lugar por fuente.
   let a = 0;

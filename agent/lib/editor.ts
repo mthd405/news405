@@ -47,7 +47,7 @@ export const CLAVES = {
   notas: "editor/notas-v1.json",
   orden: "editor/orden.json",
   traducciones: "editor/traducciones-en.json",
-  titulares: "editor/titulares.json",
+  titulares: "editor/titulares-v2.json", // v2: con quién publica y en tercera persona
 };
 
 // El título y la bajada de una nota que el editor todavía no armó, en los dos idiomas (los escribe el
@@ -55,6 +55,8 @@ export const CLAVES = {
 export interface Titular {
   firma: string;
   fecha: string;
+  mala?: boolean; // quedó en primera persona: no se muestra; se pide de nuevo hasta dos veces
+  intentos?: number;
   es: { titulo: string; bajada: string };
   en: { titulo: string; bajada: string };
 }
@@ -99,12 +101,12 @@ export async function anotarPendientes(notas: Array<{ url: string; titulo: strin
   const [editadas, previas] = await Promise.all([leerEditadas(), leerPendientes()]);
   const ahora = new Date().toISOString();
   const limite = Date.now() - 10 * 864e5;
-  const out: Record<string, Pendiente> = Object.fromEntries(Object.entries(previas).filter(([u, p]) => Date.parse(p.visto) > limite && editadas[u]?.firma !== p.firma));
+  const out: Record<string, Pendiente> = Object.fromEntries(Object.entries(previas).filter(([u, p]) => Date.parse(p.visto) > limite && (editadas[u]?.firma !== p.firma || reeditar(editadas[u]))));
   for (const n of notas) {
     const texto = (textos.get(n.url) ?? (n.abstract ? n.abstract.split(/\n\n+/) : [])).join("\n\n").slice(0, 9000);
     if (!texto) continue;
     const firma = hash(n.titulo + "\n" + texto);
-    if (editadas[n.url]?.firma === firma) {
+    if (editadas[n.url]?.firma === firma && !reeditar(editadas[n.url])) {
       delete out[n.url];
       continue;
     }
@@ -145,6 +147,25 @@ function idioma(s: string): "es" | "en" | "?" {
   return es > en * 1.5 ? "es" : en > es * 1.5 ? "en" : "?";
 }
 
+// Primera persona de quien anuncia ("our new model", "lanzamos"): el diario no habla por la empresa.
+const PRIMERA = /\b(we|we're|we've|our|ours|i'm|i've|nuestr[oa]s?|nosotros|lanzamos|presentamos|sacamos|estamos)\b/i;
+
+// Publicidad: invitaciones al lector y frases de venta. El diario es neutro.
+const VENTA = /(?<!\p{L})(enjoy|check (it )?out|don't miss|game[- ]changer|disfrutá|probalo|descubrí|no te lo pierdas|imperdible)(?!\p{L})/iu;
+
+// Emojis (no ©, ® ni ™, que vienen en los nombres de productos) y lo que está fuera de una cita.
+export const EMOJI = /(?![\u00A9\u00AE\u2122])\p{Extended_Pictographic}/u;
+export const fueraDeCita = (s: string) => s.replace(/“[^”]*”|"[^"]*"|«[^»]*»|‘[^’]*’/g, " ");
+const vozMalaTexto = (s: string) => EMOJI.test(s) || PRIMERA.test(fueraDeCita(s)) || VENTA.test(fueraDeCita(s));
+
+// Una nota editada que habla como la empresa ("our new model"), tiene emojis o suena a publicidad no se
+// publica. Las editadas antes de este control (ok) se vuelven a editar una vez; si el editor tampoco lo
+// resuelve, queda ok: false y no se vuelve a pedir (no se paga dos veces).
+export function vozMala(e: { es: Editada; en: Editada }): boolean {
+  return (["es", "en"] as const).some((l) => [e[l].titulo, ...e[l].brief, ...e[l].hechos].some(vozMalaTexto));
+}
+export const reeditar = (e: NotaEditada | undefined) => !!e && e.ok !== false && vozMala(e);
+
 export function problemas(e: { es: Editada; en: Editada }, hechosPedidos: number): string[] {
   const p: string[] = [];
   for (const l of ["es", "en"] as const) {
@@ -153,6 +174,13 @@ export function problemas(e: { es: Editada; en: Editada }, hechosPedidos: number
     if (v.brief.length < 2) p.push(`${l}: el brief tiene que tener dos párrafos, aunque sean cortos`);
     if (v.hechos.length < Math.max(2, hechosPedidos - 2)) p.push(`${l}: faltan hechos (pedí ${hechosPedidos})`);
     if (v.hechos.length > 8) p.push(`${l}: como mucho 8 hechos`);
+    const fuera = fueraDeCita;
+    const emoji = [v.titulo, ...v.brief, ...v.hechos].find((s) => EMOJI.test(s));
+    if (emoji) p.push(`${l}: sacá los emojis ("${emoji.slice(0, 60)}")`);
+    const yo = [v.titulo, ...v.brief, ...v.hechos].find((s) => PRIMERA.test(fuera(s)));
+    if (yo) p.push(`${l}: está en primera persona, como si lo dijera la empresa ("${yo.slice(0, 70)}"); escribí en tercera persona quién hizo qué, o poné la frase entre comillas como cita`);
+    const venta = [v.titulo, ...v.brief, ...v.hechos].find((s) => VENTA.test(fuera(s)));
+    if (venta) p.push(`${l}: suena a publicidad ("${venta.slice(0, 70)}"); el diario es neutro: solo hechos, sin invitar al lector`);
     const otro = l === "es" ? "en" : "es";
     const malos = [v.titulo, ...v.brief, ...v.hechos].filter((s) => idioma(s) === otro);
     if (malos.length) p.push(`${l}: hay texto en el otro idioma: "${malos[0].slice(0, 80)}"`);
