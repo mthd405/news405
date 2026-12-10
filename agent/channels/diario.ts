@@ -44,9 +44,9 @@ async function servirEdicion(n: number): Promise<Response> {
   return html("<h1>Esa edición no existe.</h1>", 404);
 }
 
-export default defineChannel({
-  routes: [
-    GET("/eve/v1/diario", async (req) => {
+// La portada. Se sirve en /home (el link público es news405.vercel.app, que lleva ahí; ver vercel.json)
+// y en /eve/v1/diario, la ruta de eve, que también se sigue sirviendo.
+async function portada(req: Request): Promise<Response> {
       const { leerEdicion } = await import("../lib/redaccion");
       const { renderPortada, notasDeEdiciones } = await import("../lib/portada");
       const u = new URL(req.url);
@@ -78,7 +78,12 @@ export default defineChannel({
         r.headers.set("x-robots-tag", "noindex");
       }
       return r;
-    }),
+}
+
+export default defineChannel({
+  routes: [
+    GET("/home", (req) => portada(req)),
+    GET("/eve/v1/diario", (req) => portada(req)),
 
     GET("/eve/v1/diario/hoy", async () => {
       const nums = await publicadas();

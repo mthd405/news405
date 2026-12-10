@@ -140,7 +140,7 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <body>
 <div id="carga" class="carga" role="status" aria-label="Cargando news_405"><span class="carga-luz">${sol("carga-halo")}${sol("carga-sol")}</span><span class="carga-marca">news_405</span><span class="carga-barra"><i></i></span></div>
 <header class="cabeza">
-  <a class="marca" href="/#/" aria-label="news_405, inicio">${sol("sol")}<span class="nombre">news_405</span></a>
+  <a class="marca" href="/home#/" aria-label="news_405, inicio">${sol("sol")}<span class="nombre">news_405</span></a>
   <nav class="nav" aria-label="Secciones" id="nav">
     <a href="#/" data-ruta="hoy"><span class="l-es">Hoy</span><span class="l-en">Today</span><sup id="c-hoy"></sup></a>
     <a href="#/cruces" data-ruta="cruces"><span class="l-es">Cruces</span><span class="l-en">Cross-checks</span><sup id="c-cruces"></sup></a>
