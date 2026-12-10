@@ -54,6 +54,7 @@ export interface Nota {
   primaria?: { url: string; sitio: string }; // la fuente original: lo que publicó quien lo hizo, para seguir leyendo
   puntos?: string[]; // hasta cuatro frases textuales de la nota (ver lib/resumen.ts)
   editada?: { es: Editada; en: Editada }; // la nota armada por el agente editor, en los dos idiomas (ver lib/editor.ts)
+  titular?: { es: { titulo: string; bajada: string }; en: { titulo: string; bajada: string } }; // si no está editada: título y bajada en los dos idiomas
   largo?: number; // cuántos caracteres de texto se leyeron de la fuente: una nota de tres renglones baja
   al_final?: boolean; // poco texto o el jefe la mandó a bajar: va al final de la lista, pero sale
   curada0?: 0 | 1 | 2; // cómo la dejó la curaduría (2 recorte, 1 ampliada, 0 afuera), antes de la redacción
@@ -198,7 +199,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 29;
+const VERSION_CURADURIA = 31;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
@@ -275,8 +276,8 @@ export function completarFormato(n: Nota): void {
 }
 
 export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
-  const { leerEditadas, leerOrden, leerTraducciones } = await import("./editor");
-  const [ed, orden, trad] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones()]);
+  const { leerEditadas, leerOrden, leerTraducciones, leerTitulares, hash } = await import("./editor");
+  const [ed, orden, trad, tits] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones(), leerTitulares()]);
   for (const n of d.notas) {
     // Se parte siempre de lo que decidió la curaduría: así se puede volver a aplicar sobre lo guardado.
     if (n.curada0 === undefined) n.curada0 = n.portada ? 2 : n.ampliada ? 1 : 0;
@@ -288,6 +289,10 @@ export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
     const e = ed[n.url];
     if (e && e.ok !== false && e.es.brief.length && e.es.hechos.length && e.en.brief.length && e.en.hechos.length) n.editada = { es: e.es, en: e.en };
     else delete n.editada;
+    // Sin editar: el título y la bajada del titulero, para que todo se lea en el idioma del lector.
+    const tt = tits[n.url];
+    if (!n.editada && tt && tt.firma === hash(n.titulo) && tt.es.titulo && tt.en.titulo) n.titular = { es: tt.es, en: tt.en };
+    else delete n.titular;
     if ((n.portada || n.ampliada) && !n.editada) completarFormato(n);
   }
   // Al final del recorte: lo de poco texto y lo que el jefe manda a bajar.

@@ -165,8 +165,10 @@ export const CLIENTE = String.raw`
     if (/ \(la empresa\)$/.test(s)) return s.replace(/ \(la empresa\)$/, " (the company)");
     return s;
   }
-  function tit(n) { var e = EDI(n); return e ? e.titulo : n.titulo; }
-  function bajadaDe(n) { var e = EDI(n); return e ? e.brief[0] : n.resumen; }
+  // Sin editar, el título y la bajada del titulero (en los dos idiomas); si todavía no pasó, el original.
+  function TIT(n) { return n && n.titular ? n.titular[lang()] || n.titular.es : null; }
+  function tit(n) { var e = EDI(n), t = TIT(n); return e ? e.titulo : t ? t.titulo : n.titulo; }
+  function bajadaDe(n) { var e = EDI(n), t = TIT(n); return e ? e.brief[0] : t && t.bajada ? t.bajada : n.resumen; }
   function corto(t, max) { t = String(t || ""); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; }
 
   function coincide(c, n, texto, raz) {
@@ -542,7 +544,7 @@ export const CLIENTE = String.raw`
   }
   function primeraFrase(n) {
     var e = EDI(n);
-    var t = e ? e.brief[0] : String(n.abstract || n.resumen || "").split(/\n\n/)[0];
+    var t = e ? e.brief[0] : TIT(n) && TIT(n).bajada ? TIT(n).bajada : String(n.abstract || n.resumen || "").split(/\n\n/)[0];
     if (/\d+ puntos, \d+ comentarios|https?:\/\//.test(t)) t = "";
     var f = t.split(/(?<=[.!?])\s+(?=[A-Z0-9“"¿¡ÁÉÍÓÚÑ])/)[0] || tit(n);
     return f.length > 240 ? f.slice(0, 237).replace(/\s+\S*$/, "") + "…" : f;
@@ -574,7 +576,7 @@ export const CLIENTE = String.raw`
     if (!hs.length) return '<div class="vacio">' + L("No hay noticias conectadas en este período. Probá en la semana o el mes.", "No connected stories in this period. Try the week or the month.") + "</div>";
     return '<div class="hilos-lista">' + hs.map(function (h) {
       var w = escritoHilo(h);
-      var bajada = w ? w.parrafos[0] : h.notas.slice(0, 3).map(function (n) { return n.titulo; }).join(" · ");
+      var bajada = w ? w.parrafos[0] : h.notas.slice(0, 3).map(function (n) { return tit(n); }).join(" · ");
       return '<a class="hilo-tarjeta" href="' + hrefHilo(h.id) + '"><span class="hilo-kicker"><span class="hilo-ico" aria-hidden="true"></span>' + esc(h.nombre) + "</span>" +
         "<b>" + esc(w ? w.titulo : h.nombre) + "</b><p>" + esc(bajada.length > 260 ? bajada.slice(0, 257).replace(/\s+\S*$/, "") + "…" : bajada) + "</p>" +
         "<small>" + h.notas.length + L(" noticias", " stories") + (h.ciudades.length ? " · " + h.ciudades.slice(0, 4).map(function (c) { return esc(tr(c.lugar.ciudad)); }).join(", ") : "") + "</small></a>";
@@ -733,7 +735,7 @@ export const CLIENTE = String.raw`
     });
     var rango = function (n) { return n.ed ? 3 : n.portada ? 2 : n.ampliada ? 1 : 0; };
     return pool.filter(function (n) {
-      var t = sinTildes([n.titulo, n.editada ? n.editada.es.titulo + " " + n.editada.en.titulo : "", n.fuente, n.kicker, n.lugar && n.lugar.ciudad].join(" "));
+      var t = sinTildes([n.titulo, n.editada ? n.editada.es.titulo + " " + n.editada.en.titulo : "", n.titular ? n.titular.es.titulo + " " + n.titular.en.titulo : "", n.fuente, n.kicker, n.lugar && n.lugar.ciudad].join(" "));
       return palabras.every(function (w) { return t.indexOf(w) >= 0; });
     }).sort(function (a, b) { return rango(b) - rango(a) || String(b.fecha || "").localeCompare(String(a.fecha || "")); });
   }

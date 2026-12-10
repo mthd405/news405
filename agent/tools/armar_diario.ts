@@ -5,6 +5,8 @@
 //   1. El editor de notas (Sonnet para las del recorte, Haiku para el resto) arma cada nota curada nueva, en castellano y en inglés. El código
 //      revisa el formato y el idioma; si no cumple, se la pide de nuevo una vez.
 //   2. El traductor (Haiku) pasa al inglés los datos que están escritos solo en castellano.
+//      El titulero (Haiku) escribe en castellano y en inglés el título y la bajada de las notas curadas
+//      que el editor todavía no armó: todo lo que se ve queda en el idioma del lector.
 //   3. El redactor (Haiku) escribe los hilos que cambiaron.
 //   4. El jefe de redacción (Sonnet) ordena el recorte de hoy, solo si cambió.
 //
@@ -24,6 +26,8 @@ const BuscaSalida = z.object({ urls: z.array(z.string()) });
 const NotaSalida = z.object({ alcanza: z.boolean(), es: Version, en: Version });
 const OrdenSalida = z.object({ orden: z.array(z.string()), bajar: z.array(z.object({ id: z.string(), motivo: z.string() })) });
 const TradSalida = z.object({ textos: z.array(z.object({ n: z.number(), en: z.string() })) });
+const TitVersion = z.object({ titulo: z.string(), bajada: z.string() });
+const TitSalida = z.object({ textos: z.array(z.object({ n: z.number(), es: TitVersion, en: TitVersion })) });
 const HiloTexto = z.object({ titulo: z.string(), parrafos: z.array(z.string()) });
 const HiloSalida = z.object({ es: HiloTexto, en: HiloTexto });
 
@@ -79,6 +83,18 @@ export default defineWorkflowTool({
       }
     }
 
+    // 2b. El titulero, en tandas de 20 notas.
+    let titulares = 0;
+    for (let i = 0; i < t.titular.length; i += 20) {
+      const tanda = t.titular.slice(i, i + 20);
+      const r = await pedir(ctx, "titulero", tanda.map((x, k) => `${k + 1}. Título: ${x.titulo}${x.bajada ? `\n   Bajada: ${x.bajada}` : ""}`).join("\n"), TitSalida);
+      const hechos = (r?.textos ?? []).filter((x) => Number.isInteger(x.n) && x.n >= 1 && x.n <= tanda.length && x.es.titulo.trim() && x.en.titulo.trim());
+      if (hechos.length) {
+        await guardarTit(Object.fromEntries(hechos.map((x) => [tanda[x.n - 1].url, { firma: tanda[x.n - 1].firma, es: x.es, en: x.en }])));
+        titulares += hechos.length;
+      }
+    }
+
     // 3. El redactor de hilos.
     let hilos = 0;
     for (const h of t.hilos) {
@@ -108,6 +124,7 @@ export default defineWorkflowTool({
       notas_que_no_alcanzan: Object.values(editadas).filter((e) => !e.ok).length,
       notas_pendientes: t.quedan,
       textos_traducidos: traducidos,
+      titulares_traducidos: titulares,
       hilos_escritos: hilos,
       recorte_ordenado: ordenado,
     };
@@ -132,8 +149,8 @@ async function tareas() {
   const { radaresGuardados } = await import("../lib/radar");
   const { armarHilos, hilosPendientes } = await import("../lib/hilos");
   // Apagada hasta que se prenda a propósito: es lo único del diario que gasta modelo.
-  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
-  const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 40);
+  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], titular: [] as Array<{ url: string; firma: string; titulo: string; bajada: string }>, hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
+  const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 60);
 
   // Las notas: primero las del recorte, después las más recientes.
   const hechasYa = await leerEditadas();
@@ -179,11 +196,27 @@ async function tareas() {
   const fijas = traduccionesFijas();
   const traducir = textosEnCastellano(fuentes).filter((s) => !hechas[s] && !fijas[s] && !traducirFormula(s, fijas)).slice(0, Number(process.env.TRADUCTOR_POR_CORRIDA ?? 300));
 
+  // Lo que el titulero tiene que hacer: las notas curadas sin editar que todavía no tienen título en los dos idiomas.
+  const { leerTitulares, hash } = await import("../lib/editor");
+  const tits = await leerTitulares();
+  const vistasT = new Set<string>();
+  const titular = radares
+    .flatMap((r) => r.d.notas)
+    .filter((n) => (n.portada || n.ampliada) && !n.editada)
+    .filter((n) => !vistasT.has(n.url) && vistasT.add(n.url))
+    .filter((n) => tits[n.url]?.firma !== hash(n.titulo))
+    .sort((a, b) => Number(!!b.portada) - Number(!!a.portada))
+    .slice(0, Number(process.env.TITULERO_POR_CORRIDA ?? 200))
+    .map((n) => {
+      const b = String(n.abstract ?? n.resumen ?? "").split(/\n\n+/)[0].replace(/\s+/g, " ").trim();
+      return { url: n.url, firma: hash(n.titulo), titulo: n.titulo, bajada: /\d+ puntos, \d+ comentarios|https?:\/\//.test(b) ? "" : b.slice(0, 400) };
+    });
+
   // Los hilos que cambiaron, en los tres períodos.
   const hilos: Array<{ horas: number; id: string; firma: string; mensaje: string }> = [];
   for (const { horas, d } of radares) for (const h of await hilosPendientes(armarHilos(d.notas), horas)) hilos.push({ horas, ...h });
 
-  return { buscar, notas, quedan: Math.max(0, pend.length - notas.length), traducir, hilos: hilos.slice(0, Number(process.env.HILOS_POR_CORRIDA ?? 8)) };
+  return { buscar, notas, quedan: Math.max(0, pend.length - notas.length), traducir, titular, hilos: hilos.slice(0, Number(process.env.HILOS_POR_CORRIDA ?? 8)) };
 }
 
 // Lee los links del buscador como cualquier página. Se queda con el primero que tenga más texto que lo que
@@ -227,6 +260,13 @@ async function guardarTrad(t: Record<string, string>) {
   "use step";
   const { guardarTraducciones } = await import("../lib/editor");
   await guardarTraducciones(t);
+}
+
+async function guardarTit(t: Record<string, { firma: string; es: { titulo: string; bajada: string }; en: { titulo: string; bajada: string } }>) {
+  "use step";
+  const { guardarTitulares } = await import("../lib/editor");
+  const fecha = new Date().toISOString();
+  await guardarTitulares(Object.fromEntries(Object.entries(t).map(([u, v]) => [u, { ...v, fecha }])));
 }
 
 async function guardarHilo(horas: number, id: string, firma: string, r: z.infer<typeof HiloSalida>) {

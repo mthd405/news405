@@ -91,7 +91,7 @@ export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
 // de Bayer 4×4 (celdas de 1 px) y la pinta en puntos rojos sobre un rojo casi negro. Valores elegidos por
 // el estudio con la herramienta de ajuste (10/12/2026): contraste 2,25, brillo +0,09, blancos 0,79 y ruido 0,38.
 // Al abrir la nota, la foto se ve completa.
-// En reposo la trama hierve apenas: un ruido fino, que cambia cinco veces por segundo, mueve el umbral de
+// En reposo la trama hierve apenas: un ruido fino, que cambia tres veces por segundo, mueve el umbral de
 // los puntos que están en el borde. Con movimiento reducido, o con la pestaña oculta, se queda quieta.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const PATRON =
@@ -108,7 +108,7 @@ const TRAMA = `<svg id="trama-svg" width="0" height="0" style="position:absolute
   <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0 0.314 0.79 0.79"/><feFuncG type="table" tableValues="0 0 0.314 0.79 0.79"/><feFuncB type="table" tableValues="0 0 0.314 0.79 0.79"/></feComponentTransfer>
   <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
   <feTile in="celda" result="patron"/>
-  <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="1" result="ruido"><animate attributeName="seed" values="1;2;3;4;5;6" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence>
+  <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="1" result="ruido"><animate attributeName="seed" values="1;2;3;4;5;6" dur="2s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence>
   <feComposite in="gris" in2="ruido" operator="arithmetic" k2="1" k3="0.38" k4="-0.19" result="gris2"/>
   <feComposite in="gris2" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
   <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>

@@ -135,9 +135,14 @@ const ARTE = new Set(["objktcom", "fx_hash_", "ClownVamp", "burkabayramart", "en
 const CULTURA = new Set(["realjuanruocco", "oconalf", "slatv_", "EDGLRD", "LosCirculos", "SAIA_AR"]);
 const TECH = /\b(ai|model|agent|api|sdk|open source|npm|github|release[ds]?|v\d+\.\d+|cli|llm|gpu|code|coding|developer|framework|webgpu|three\.?js)\b/i;
 
+// Alguien de la red lanza una herramienta: una librería, un plugin, una app, una fuente, una versión nueva.
+const LANZA = /\b(introduc\w*|launch\w*|releas\w*|ship(s|ped)?|just (made|built|dropped|shipped)|i (made|built)|we (made|built)|open[- ]?sourc\w*|is (out|live)|out now|now (live|available)|available (now|today)|v?\d+\.\d+(\.\d+)?|lanz\w*|nuevo update|sacamos|hice)\b/i;
+const HERRAMIENTA = /\b(tool|toolkit|plugin|library|lib|app|apps|extension|add-?on|template|kit|component|components|generator|editor|engine|renderer|pathtracer|linter|font|typeface|shader|package|cli|sdk|framework|preset|brush(es)?|assets?|widgets?|model|workflows?|herramienta|librería|plantilla)\b/i;
+
 function temaDe(p: PostRed): Tema {
   if (ARTE.has(p.handle)) return "arte";
   if (CULTURA.has(p.handle)) return "cultura";
+  if (LANZA.test(p.texto) && HERRAMIENTA.test(`${p.texto} ${p.tarjeta ?? ""}`)) return "tools";
   return TECH.test(p.texto) ? "tech" : "diseño";
 }
 

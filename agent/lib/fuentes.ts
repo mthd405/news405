@@ -73,7 +73,7 @@ export const FEEDS: FuenteFeed[] = [
   { nombre: "Figma", url: "https://www.figma.com/blog/feed/atom.xml", tema: "diseño", primaria: true, sede: "San Francisco" },
   { nombre: "Product Hunt Diseño", url: "https://www.producthunt.com/feed?category=design-tools", tema: "tools", lanzamientos: true },
   { nombre: "CG Channel", url: "https://www.cgchannel.com/feed/", tema: "diseño" },
-  { nombre: "BlenderNation", url: "https://www.blendernation.com/feed/", tema: "diseño" },
+  // BlenderNation se sacó (10/12/2026): sus entradas de herramientas parecen publinotas.
   { nombre: "Show HN", url: "https://hnrss.org/show?points=80", tema: "tech" },
   { nombre: "Sidebar", url: "https://sidebar.io/feed.xml", tema: "diseño" },
   { nombre: "Design Week", url: "https://www.designweek.co.uk/feed/", tema: "diseño", sede: "Londres" },

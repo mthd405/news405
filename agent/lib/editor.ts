@@ -47,7 +47,17 @@ export const CLAVES = {
   notas: "editor/notas-v1.json",
   orden: "editor/orden.json",
   traducciones: "editor/traducciones-en.json",
+  titulares: "editor/titulares.json",
 };
+
+// El título y la bajada de una nota que el editor todavía no armó, en los dos idiomas (los escribe el
+// titulero). La firma es la del título original: si cambia, se vuelve a pedir.
+export interface Titular {
+  firma: string;
+  fecha: string;
+  es: { titulo: string; bajada: string };
+  en: { titulo: string; bajada: string };
+}
 
 export function hash(s: string): string {
   let h = 0x811c9dc5;
@@ -75,13 +85,20 @@ export async function guardarBuscadas(nuevas: Record<string, Buscada>): Promise<
   await escribir(CLAVES.buscadas, todo);
 }
 export const leerTraducciones = () => leer<Record<string, string>>(CLAVES.traducciones, {});
+export const leerTitulares = () => leer<Record<string, Titular>>(CLAVES.titulares, {});
+export async function guardarTitulares(nuevos: Record<string, Titular>): Promise<void> {
+  if (!Object.keys(nuevos).length) return;
+  const limite = Date.now() - 40 * 864e5;
+  const todo = Object.fromEntries(Object.entries({ ...(await leerTitulares()), ...nuevos }).filter(([, v]) => Date.parse(v.fecha) > limite));
+  await escribir(CLAVES.titulares, todo);
+}
 
 // Al armar el radar: anota las notas curadas que el editor todavía no hizo (o cuyo texto cambió).
-// Se suman a las que ya esperaban; lo de más de 4 días se va.
+// Se suman a las que ya esperaban; lo de más de 10 días se va (el mes también se lee editado).
 export async function anotarPendientes(notas: Array<{ url: string; titulo: string; fuente: string; brief_de?: string; abstract?: string; portada?: boolean }>, textos: Map<string, string[]>): Promise<void> {
   const [editadas, previas] = await Promise.all([leerEditadas(), leerPendientes()]);
   const ahora = new Date().toISOString();
-  const limite = Date.now() - 4 * 864e5;
+  const limite = Date.now() - 10 * 864e5;
   const out: Record<string, Pendiente> = Object.fromEntries(Object.entries(previas).filter(([u, p]) => Date.parse(p.visto) > limite && editadas[u]?.firma !== p.firma));
   for (const n of notas) {
     const texto = (textos.get(n.url) ?? (n.abstract ? n.abstract.split(/\n\n+/) : [])).join("\n\n").slice(0, 9000);

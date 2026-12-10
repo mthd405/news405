@@ -138,7 +138,7 @@ const TOOLS = /\b(open-?source|librar(y|ies)|sdk|api|plugins?|tools?|plug-ins?|a
 const CREATIVO = /\b(design\w*|creative|creators?|artists?|images?|photo\w*|video|3d|fonts?|type|typefaces?|typograph\w*|illustrat\w*|animat\w*|motion|ui|ux|interfaces?|render\w*|shaders?|webgl|webgpu|three\.js|music|audio|art|drawing|sketch\w*|logos?|brand\w*|colou?rs?|vector|svg|css|canvas|generative|textures?|sprites?|pixel\w*|mock-?ups?|prototyp\w*|splats?|vfx|cg|materials?|layouts?|websites?|portfolio|figma|framer|webflow|canva|photoshop|illustrator|premiere|after effects|lightroom|firefly|indesign|midjourney|runway|comfyui|krea|spline|rive|blender|cinema 4d|houdini|touchdesigner|nuke|maya|zbrush|unreal|unity|geometry nodes|pbr|v0|lovable|image model|video model|nano banana|sora|veo|kling|stable diffusion|flux|product hunt|model trained)\b/i;
 
 const ES_HERRAMIENTA = /\b(add-?ons?|plugins?|plug-ins?|tools?|toolkits?|scripts?|librar(y|ies)|textures?|materials?|assets?|unwrappers?|generators?|editors?|apps?|renderers?|releases?|released|beta|v?\d+\.\d+(\.\d+)?)\b/i;
-const FUENTES_TOOLS = new Set(["Product Hunt Diseño", "BlenderNation", "CG Channel"]);
+const FUENTES_TOOLS = new Set(["Product Hunt Diseño", "CG Channel"]);
 
 // Argentina y la región: suma aparte, no compite con la afinidad por oficio.
 const ARGENTINA = /\b(argentin\w*|buenos aires|córdoba|rosario|mendoza|montevideo|uruguay\w*|latin america|latam|latinoam\w*)\b/i;
@@ -184,9 +184,9 @@ export interface Tamano {
   tools: number; // Tools que el recorte busca tener (sobre todo del under: alguien lanzó una herramienta)
 }
 export const TAMANOS: Record<"hoy" | "semana" | "mes", Tamano> = {
-  // Tools: 2 en el día, 4 a 6 en la semana, 11 en el mes, sobre todo del under (pedido del estudio, 10/12/2026).
+  // Tools: 2 en el día, 5 o 6 en la semana, 11 en el mes, sobre todo del under (pedido del estudio, 10/12/2026).
   hoy: { ideal: 9, max: 15, ampliada: 36, minimo: 1, under: 2, arq: 1, cripto: 1, tools: 2, cupo: { diseño: 4, tech: 3, tools: 2, arte: 2, cultura: 1 } },
-  semana: { ideal: 16, max: 22, ampliada: 60, minimo: 2, under: 3, arq: 2, cripto: 2, tools: 4, cupo: { diseño: 5, tech: 4, tools: 6, arte: 3, cultura: 2 } },
+  semana: { ideal: 16, max: 22, ampliada: 60, minimo: 2, under: 3, arq: 2, cripto: 2, tools: 5, cupo: { diseño: 5, tech: 4, tools: 6, arte: 3, cultura: 2 } },
   mes: { ideal: 32, max: 38, ampliada: 90, minimo: 3, under: 4, arq: 3, cripto: 3, tools: 11, cupo: { diseño: 8, tech: 7, tools: 13, arte: 5, cultura: 3 } },
 };
 export const tamanoDe = (horas: number): Tamano => (horas > 200 ? TAMANOS.mes : horas > 48 ? TAMANOS.semana : TAMANOS.hoy);
@@ -210,10 +210,10 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const chico = esUnder(it);
   let p = 1;
 
-  // En las fuentes de herramientas (Product Hunt, BlenderNation, CG Channel) cada entrada es una
+  // En las fuentes de herramientas (Product Hunt, CG Channel) y en los posts de X que lanzan una herramienta, cada entrada es una
   // herramienta nueva: "Nombre: qué hace" ya dice qué pasó, no es un ensayo.
   // Una obra hecha con Blender no es una herramienta: tiene que ser un add-on, un plugin, una versión nueva.
-  const herramienta = FUENTES_TOOLS.has(it.fuente) && (it.tema === "tools" || (ES_HERRAMIENTA.test(t) && CREATIVO.test(t)));
+  const herramienta = (FUENTES_TOOLS.has(it.fuente) && (it.tema === "tools" || (ES_HERRAMIENTA.test(t) && CREATIVO.test(t)))) || (it.fuente.startsWith("X @") && it.tema === "tools");
 
   // 1. ¿pasó algo?
   const noticia = senales(NOTICIA, t, 3);
@@ -251,7 +251,7 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const grande = GRANDES.exec(t);
   // Under es un lanzamiento creativo o de una startup de alguien chico: una herramienta nueva, un
   // proyecto, un producto. No es under una nota de un medio chico ni un post sobre una empresa grande.
-  const under = chico && !grande && (it.tema === "diseño" || it.tema === "tech") && noticia.includes("lanzamiento o anuncio") && !color.length;
+  const under = chico && !grande && (it.tema === "diseño" || it.tema === "tech" || it.tema === "tools") && (noticia.includes("lanzamiento o anuncio") || herramienta) && !color.length;
   if (grande && noticia.length && !color.length) { p += 1.8; razones.push(`relevancia: lo hace ${grande[1]}`); }
   if (!grande && noticia.length && !color.length && CRIPTO_GRANDE.test(t)) { p += 1.6; razones.push("relevancia: mueve a Bitcoin o Ethereum"); }
   // El dato del mercado (cuánto vale, cuánto cayó, cuánto se perdió) es el hecho que buscamos en cripto.
