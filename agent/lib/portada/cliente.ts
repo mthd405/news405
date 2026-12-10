@@ -558,8 +558,11 @@ export const CLIENTE = String.raw`
     var w = R && R.hilos_escritos && R.hilos_escritos[h.id];
     return w ? (w[lang()] || w.es) : null;
   }
+  // Solo con texto en el idioma del lector: lo editado, la bajada del titulero o, en una nota de la
+  // edición, su resumen. Una nota sin nada de eso no entra al texto del hilo (sí a la lista de abajo).
   function primeraFrase(n) {
     var e = EDI(n);
+    if (!e && !n.ed && !(TIT(n) && TIT(n).bajada)) return "";
     var t = e ? e.brief[0] : TIT(n) && TIT(n).bajada ? TIT(n).bajada : String(n.abstract || n.resumen || "").split(/\n\n/)[0];
     if (/\d+ puntos, \d+ comentarios|https?:\/\//.test(t)) t = "";
     var f = t.split(/(?<=[.!?])\s+(?=[A-Z0-9“"¿¡ÁÉÍÓÚÑ])/)[0] || tit(n);
@@ -568,7 +571,8 @@ export const CLIENTE = String.raw`
   function parrafosHilo(h) {
     var w = escritoHilo(h);
     if (w) return w.parrafos;
-    var orden = h.notas.slice().sort(function (a, b) { return Date.parse(a.fecha || 0) - Date.parse(b.fecha || 0); });
+    var orden = h.notas.filter(function (n) { return primeraFrase(n); }).sort(function (a, b) { return Date.parse(a.fecha || 0) - Date.parse(b.fecha || 0); });
+    if (!orden.length) return [];
     var cuantos = Math.min(5, Math.max(1, Math.ceil(orden.length / 2))), por = Math.ceil(orden.length / cuantos), out = [];
     for (var i = 0; i < orden.length; i += por) out.push(orden.slice(i, i + por).map(function (n) {
       return (n.ed ? L("Redacción news_405", "news_405 newsroom") : n.fuente) + ": " + primeraFrase(n);
