@@ -647,14 +647,15 @@ export const CLIENTE = String.raw`
       '<a href="' + q(r.tema, amp ? "ampliada" : "", "mes") + '" aria-pressed="' + (r.p === "mes") + '">' + L("Mes", "Month") + "</a></span>" +
       '<span class="nivel">' +
       '<a href="' + q(r.tema, "") + '" aria-pressed="' + !amp + '">' + L("Recorte", "The cut") + "<sup>" + recorte.length + "</sup></a>" +
-      '<a href="' + q(r.tema, "ampliada") + '" aria-pressed="' + amp + '">' + L("Ampliada", "Extended") + "<sup>" + ampliada.length + "</sup></a></span>" +
+      // Un segundo clic en un filtro prendido lo saca (Ampliada vuelve al recorte; un tema, a Todo).
+      '<a href="' + q(r.tema, amp ? "" : "ampliada") + '" aria-pressed="' + amp + '">' + L("Ampliada", "Extended") + "<sup>" + ampliada.length + "</sup></a></span>" +
       (perfilActivo() ? '<a href="' + q("", "", undefined, false) + '" aria-pressed="' + propio + '">' + L("Para vos", "For you") + "<sup>" + (mio ? mio.length : "") + "</sup></a>" : "") +
       '<a href="' + q("", amp ? "ampliada" : "", undefined, true) + '" aria-pressed="' + (!propio && !r.tema && !r.ciudad && !r.hilo) + '">' + (perfilActivo() ? L("General", "General") : L("Todo", "All")) + "</a>" +
       ORDEN_TEMAS.map(function (t) {
-        return '<a href="' + q(t, amp ? "ampliada" : "") + '" aria-pressed="' + (r.tema === t) + '">' + nombreTema(t) + "<sup>" + (cuenta[t] || 0) + "</sup></a>";
+        return '<a href="' + q(r.tema === t ? "" : t, amp ? "ampliada" : "") + '" aria-pressed="' + (r.tema === t) + '">' + nombreTema(t) + "<sup>" + (cuenta[t] || 0) + "</sup></a>";
       }).join("") +
       // Hilos va aparte y marcado distinto: no es un tema, son las noticias conectadas entre sí.
-      '<a class="tema-hilos" href="' + q("hilos", "") + '" aria-pressed="' + (r.tema === "hilos" || !!r.hilo) + '"><span class="hilo-ico" aria-hidden="true"></span>' + L("Hilos", "Threads") + "<sup>" + hilosActuales().length + "</sup></a>" +
+      '<a class="tema-hilos" href="' + (r.tema === "hilos" || r.hilo ? q("", "") : q("hilos", "")) + '" aria-pressed="' + (r.tema === "hilos" || !!r.hilo) + '"><span class="hilo-ico" aria-hidden="true"></span>' + L("Hilos", "Threads") + "<sup>" + hilosActuales().length + "</sup></a>" +
       (r.ciudad ? '<a class="chip" href="#/">' + esc(r.ciudad) + " &times;</a>" : "") + "</div>";
 
     if (r.tema === "hilos" && !r.hilo) return h + listaHilos();
