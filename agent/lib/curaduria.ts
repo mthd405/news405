@@ -130,8 +130,15 @@ const CRIPTOGRAFIA = /\b(cryptograph\w*|encryption|post-quantum|quantum)\b/i;
 // Tools: el lanzamiento de una herramienta de diseño o creativa (casi siempre con IA, no siempre).
 // Pasa a su propio tema, aparte de diseño y tech.
 // Que la gente ya puede usar: se lanzó, se publicó, está disponible, se abrió.
-const DISPONIBLE = /\b(launch(es|ed)?|releas(es|ed)|unveil(s|ed)?|introduc(es|ed)|ships|rolls? out|open-?sourc(es|ed|ing)|now available|generally available|available|opens|debuts?|drops)\b/i;
-const TOOLS = /\b(open-?source|librar(y|ies)|sdk|api|plugins?|tools?|plug-ins?|extensions?|apps?|generators?|editors?|templates?|mock-?ups?|design systems?|figma|framer|webflow|canva|photoshop|illustrator|premiere|after effects|lightroom|firefly|indesign|midjourney|runway|comfyui|krea|spline|rive|blender|cinema 4d|houdini|touchdesigner|cursor|v0|lovable|replit|image model|video model|nano banana|sora|veo|kling|stable diffusion|flux|agents?|three\.js|webgl|shaders?|fonts?|typefaces?|interface|desktop|model trained)\b/i;
+const DISPONIBLE = /\b(show hn|free (tool|plugin|add-?on|script|asset|font|texture|material)s?|launch(es|ed)?|releas(es|ed)|unveil(s|ed)?|introduc(es|ed)|ships|rolls? out|open-?sourc(es|ed|ing)|now available|generally available|available|opens|debuts?|drops)\b/i;
+const TOOLS = /\b(open-?source|librar(y|ies)|sdk|api|plugins?|tools?|plug-ins?|add-?ons?|extensions?|apps?|generators?|editors?|templates?|mock-?ups?|design systems?|figma|framer|webflow|canva|photoshop|illustrator|premiere|after effects|lightroom|firefly|indesign|midjourney|runway|comfyui|krea|spline|rive|blender|cinema 4d|houdini|touchdesigner|cursor|v0|lovable|replit|image model|video model|nano banana|sora|veo|kling|stable diffusion|flux|agents?|three\.js|webgl|shaders?|fonts?|typefaces?|interface|desktop|model trained)\b/i;
+
+// Las palabras genéricas (app, API, agente, extensión, open source) no alcanzan solas: tiene que ser algo
+// para diseñar o crear. Un rediseño de la app de Discord es tech, no Tools.
+const CREATIVO = /\b(design\w*|creative|creators?|artists?|images?|photo\w*|video|3d|fonts?|type|typefaces?|typograph\w*|illustrat\w*|animat\w*|motion|ui|ux|interfaces?|render\w*|shaders?|webgl|webgpu|three\.js|music|audio|art|drawing|sketch\w*|logos?|brand\w*|colou?rs?|vector|svg|css|canvas|generative|textures?|sprites?|pixel\w*|mock-?ups?|prototyp\w*|splats?|vfx|cg|materials?|layouts?|websites?|portfolio|figma|framer|webflow|canva|photoshop|illustrator|premiere|after effects|lightroom|firefly|indesign|midjourney|runway|comfyui|krea|spline|rive|blender|cinema 4d|houdini|touchdesigner|nuke|maya|zbrush|unreal|unity|geometry nodes|pbr|v0|lovable|image model|video model|nano banana|sora|veo|kling|stable diffusion|flux|product hunt|model trained)\b/i;
+
+const ES_HERRAMIENTA = /\b(add-?ons?|plugins?|plug-ins?|tools?|toolkits?|scripts?|librar(y|ies)|textures?|materials?|assets?|unwrappers?|generators?|editors?|apps?|renderers?|releases?|released|beta|v?\d+\.\d+(\.\d+)?)\b/i;
+const FUENTES_TOOLS = new Set(["Product Hunt Diseño", "BlenderNation", "CG Channel"]);
 
 // Argentina y la región: suma aparte, no compite con la afinidad por oficio.
 const ARGENTINA = /\b(argentin\w*|buenos aires|córdoba|rosario|mendoza|montevideo|uruguay\w*|latin america|latam|latinoam\w*)\b/i;
@@ -201,9 +208,14 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   const chico = esUnder(it);
   let p = 1;
 
+  // En las fuentes de herramientas (Product Hunt, BlenderNation, CG Channel) cada entrada es una
+  // herramienta nueva: "Nombre: qué hace" ya dice qué pasó, no es un ensayo.
+  // Una obra hecha con Blender no es una herramienta: tiene que ser un add-on, un plugin, una versión nueva.
+  const herramienta = FUENTES_TOOLS.has(it.fuente) && (it.tema === "tools" || (ES_HERRAMIENTA.test(t) && CREATIVO.test(t)));
+
   // 1. ¿pasó algo?
   const noticia = senales(NOTICIA, t, 3);
-  const color = senales(COLOR, t, 3);
+  const color = senales(COLOR, t, 3).filter((r) => !(herramienta && r.startsWith("ensayo, guía")));
   p += noticia.length * 1.4 - color.length * 1.8;
   // La futurología no entra: aunque diga "cae" o "sube", si es un pronóstico no es un hecho.
   if (color.includes("pronóstico o futurología: no es un hecho")) p -= 4;
@@ -213,10 +225,10 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   // portada: el que lee no sabe si es una película, un libro o una muestra.
   // En las fuentes de dirección de arte, cada nota es una pieza nueva (una campaña, un video, unos
   // títulos): "Estudio | Proyecto" ya dice qué pasó, y entra como trabajo publicado.
-  const pieza = ARTE_DIR.has(it.fuente) && !color.length;
+  const pieza = (ARTE_DIR.has(it.fuente) || herramienta) && !color.length;
   if (pieza) {
     p += 1.5;
-    razones.push("pieza nueva de dirección de arte");
+    razones.push(herramienta ? "herramienta nueva" : "pieza nueva de dirección de arte");
   } else if (!noticia.length) {
     p -= 1.5;
     razones.push("− el título no dice qué pasó");
@@ -304,7 +316,7 @@ export function curar(it: Item, extra: { medios?: number; horas?: number } = {})
   // Tools: un lanzamiento (no un despido ni una demanda) de algo que se usa para diseñar o crear.
   // Basta con que ya se pueda usar (ComfyUI Desktop, PortalGL de JOYCO, un plugin, un generador). No
   // entra lo que es de arte o cultura, ni un despido o una demanda.
-  const tool = TOOLS.test(t) && DISPONIBLE.test(t) && (it.tema === "diseño" || it.tema === "tech") && !color.length &&
+  const tool = (herramienta && !color.length) || TOOLS.test(t) && CREATIVO.test(t) && DISPONIBLE.test(t) && (it.tema === "diseño" || it.tema === "tech") && !color.length &&
     !noticia.includes("conflicto laboral o del sector") && !noticia.includes("justicia o investigación") && !noticia.includes("inversión o valuación");
   if (tool) razones.push("es una herramienta: va a Tools");
   return { tema: tool ? "tools" : it.tema, puntaje: Math.round(p * 10) / 10, clase, razones, under };

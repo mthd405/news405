@@ -12,7 +12,8 @@
 import { filtrar } from "./antislop";
 import { citaOficial, citasDe, rastrear, type Citas, type Rastro } from "./citas";
 import { cruzar, type Tema as Cruce } from "./cruces";
-import { curar, recortar, esCripto, POR_FUENTE } from "./curaduria";
+import { curar, recortar, esCripto, POR_FUENTE, tamanoDe } from "./curaduria";
+import { A_MANO } from "./a-mano";
 import { resumir, repetidas } from "./resumen";
 import type { Editada } from "./editor";
 import { duenoDe, type Dueno } from "./duenos";
@@ -197,7 +198,7 @@ export function radar(horas = 48): Promise<Radar> {
 // La semana y el mes tardan en armarse (leen muchas más notas): un schedule los arma cada seis horas y
 // los guarda, y la página sirve lo guardado. Si no hay nada guardado o tiene más de 30 horas, se arma acá.
 // Subirla cada vez que cambia cómo se cura (puntajes, Tools, ubicaciones, resumen).
-const VERSION_CURADURIA = 23;
+const VERSION_CURADURIA = 26;
 
 // El texto que se leyó de cada nota (los párrafos de la fuente original), para el editor. Se llena al
 // armar el radar; no va en lo que se sirve.
@@ -312,6 +313,44 @@ export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
         n.puntaje -= AL_FINAL;
         n.al_final = true;
       }
+    }
+  }
+  // Lo de poco texto que fue al final no ocupa lugar: el recorte se completa con lo que sigue en la
+  // ampliada (notas con texto, respetando el tope por medio, por tema y de cripto), para que haya
+  // tantas notas completas como pide el período.
+  const T = tamanoDe(horas);
+  const llenas = d.notas.filter((n) => n.portada && !n.al_final);
+  const porFuente = new Map<string, number>();
+  const porTema = new Map<string, number>();
+  const cruces = new Set<string>();
+  let cripto = 0;
+  const contar = (n: Nota) => {
+    porFuente.set(n.fuente, (porFuente.get(n.fuente) ?? 0) + 1);
+    porTema.set(n.tema, (porTema.get(n.tema) ?? 0) + 1);
+    if (n.cruce) cruces.add(n.cruce);
+    if (esCripto(n)) cripto++;
+  };
+  llenas.forEach(contar);
+  let faltan = T.ideal - llenas.length;
+  for (const n of [...d.notas].filter((x) => !x.portada && x.ampliada).sort((a, b) => (b.puntaje0 ?? b.puntaje) - (a.puntaje0 ?? a.puntaje))) {
+    if (faltan <= 0) break;
+    const largo = n.largo ?? (n.abstract ?? n.resumen ?? "").length;
+    if ((largo < LARGO_MINIMO && !n.editada) || ed[n.url]?.alcanza === false) continue;
+    if ((porFuente.get(n.fuente) ?? 0) >= POR_FUENTE || (porTema.get(n.tema) ?? 0) > T.cupo[n.tema] || (n.cruce && cruces.has(n.cruce)) || (esCripto(n) && cripto >= T.cripto)) continue;
+    n.portada = true;
+    n.razones = [...n.razones.filter((r) => !r.startsWith("entra en lugar")), "entra en lugar de una nota con poco texto"];
+    contar(n);
+    faltan--;
+  }
+  // Lo que el estudio decide a mano (lib/a-mano.ts): va por encima de todo lo anterior.
+  const arriba = Math.max(...d.notas.map((n) => n.puntaje)) + 1;
+  for (const n of d.notas) {
+    if (A_MANO.subir.some((r) => r.test(n.titulo)) && (n.portada || n.ampliada)) {
+      n.portada = true;
+      delete n.al_final;
+      n.puntaje = arriba;
+    } else if (A_MANO.bajar.some((r) => r.test(n.titulo))) {
+      n.puntaje = Math.min(n.puntaje, n.puntaje0 ?? n.puntaje) - 500;
     }
   }
   d.notas.sort((a, b) => b.puntaje - a.puntaje);

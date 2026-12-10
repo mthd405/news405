@@ -19,6 +19,8 @@ export interface FuenteFeed {
   tema: Tema;
   primaria?: boolean; // es la fuente original (changelog, newsroom, repo)
   sede?: string; // ciudad de lib/lugares.ts; sin sede, el radar solo ubica lo que el título nombra
+  // Product Hunt titula solo con el nombre: el título se arma con el nombre y la bajada del lanzamiento.
+  lanzamientos?: boolean;
 }
 
 // Releases de GitHub: la fuente primaria más confiable para herramientas.
@@ -67,6 +69,12 @@ export const FEEDS: FuenteFeed[] = [
   { nombre: "designboom", url: "https://www.designboom.com/feed/", tema: "diseño", sede: "Milán" },
   { nombre: "It's Nice That", url: "http://feeds2.feedburner.com/itsnicethat/SlXC", tema: "diseño", sede: "Londres" },
   { nombre: "Codrops", url: "https://tympanus.net/codrops/feed/", tema: "diseño" },
+  // Herramientas: lanzamientos de herramientas de diseño, 3D y creativas, también las chicas (el under).
+  { nombre: "Figma", url: "https://www.figma.com/blog/feed/atom.xml", tema: "diseño", primaria: true, sede: "San Francisco" },
+  { nombre: "Product Hunt Diseño", url: "https://www.producthunt.com/feed?category=design-tools", tema: "tools", lanzamientos: true },
+  { nombre: "CG Channel", url: "https://www.cgchannel.com/feed/", tema: "diseño" },
+  { nombre: "BlenderNation", url: "https://www.blendernation.com/feed/", tema: "diseño" },
+  { nombre: "Show HN", url: "https://hnrss.org/show?points=80", tema: "tech" },
   { nombre: "Sidebar", url: "https://sidebar.io/feed.xml", tema: "diseño" },
   { nombre: "Design Week", url: "https://www.designweek.co.uk/feed/", tema: "diseño", sede: "Londres" },
   { nombre: "Creative Boom", url: "https://www.creativeboom.com/feed/", tema: "diseño", sede: "Manchester" },

@@ -3,6 +3,16 @@
 
 const GEIST = "https://cdn.jsdelivr.net/npm/geist@1/dist/fonts";
 
+// Al pasar el mouse por una foto, la trama roja se desarma en bloques de 3 px, en el orden de una matriz
+// de Bayer 4×4 (el mismo orden de la trama), y deja ver la foto. Al sacar el mouse se vuelve a armar.
+// Cada cuadro es una máscara de 12×12 px con los bloques que siguen en pie.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const cuadro = (k: number) => {
+  const d = BAYER.map((v, i) => (v >= k ? `M${(i % 4) * 3} ${Math.floor(i / 4) * 3}h3v3h-3z` : "")).join("");
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" shape-rendering="crispEdges"><path d="${d || "M0 0"}" fill="#fff"/></svg>`)}")`;
+};
+const DESARME = Array.from({ length: 17 }, (_, k) => `${((k / 16) * 100).toFixed(2)}%{mask-image:${cuadro(k)}}`).join("");
+
 export const ESTILOS = /* css */ `
 @font-face{font-family:Geist;src:url("${GEIST}/geist-sans/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url("${GEIST}/geist-mono/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
@@ -275,8 +285,10 @@ body.con-dialogo{overflow:hidden}
 .img{position:relative;overflow:hidden;background:var(--bg-3)}
 .img img{width:100%;height:100%;object-fit:cover}
 .img.doble img{position:absolute;inset:0}
-.img.doble img.rojo{filter:url(#trama);transition:opacity .32s ease}
-.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{opacity:0}
+.img.doble img.rojo{filter:url(#trama);mask-size:12px 12px;mask-repeat:repeat}
+@keyframes desarme{${DESARME}}
+.img.doble img.rojo.arma{animation:desarme .4s linear reverse both}
+.img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{animation:desarme .5s linear both}
 .lectura .img img{filter:none}
 .img.sin{display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--mute)}
 
@@ -462,6 +474,8 @@ body.con-dialogo{overflow:hidden}
 .lectura .puntos li{animation:entra .5s cubic-bezier(.2,.7,.2,1) both}
 .lectura .puntos li:nth-child(2){animation-delay:260ms}.lectura .puntos li:nth-child(3){animation-delay:320ms}.lectura .puntos li:nth-child(4){animation-delay:380ms}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
+  /* Sin animación, la foto aparece entera al pasar el mouse. */
+  .img.doble:hover img.rojo,a:focus-visible .img.doble img.rojo{opacity:0}
   /* El sol de la carga es lo único que se mueve igual (más lento): sin eso no se sabe que está cargando. */
   .carga .carga-halo{animation:brillo 2.4s ease-in-out infinite!important}}
 `;

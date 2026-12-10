@@ -153,7 +153,7 @@ export async function leerFeed(
   nombre: string,
   url: string,
   tema: Item["tema"],
-  opciones: { desde: Date; max?: number; puntaje?: number; primaria?: boolean },
+  opciones: { desde: Date; max?: number; puntaje?: number; primaria?: boolean; lanzamientos?: boolean },
 ): Promise<Item[]> {
   const res = await traer(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -174,7 +174,8 @@ export async function leerFeed(
     items.push({
       fuente: nombre,
       tema,
-      titulo: limpiar(texto(e.title), 200),
+      // En Product Hunt cada entrada es un lanzamiento: "Nombre launches on Product Hunt: lo que hace".
+      titulo: opciones.lanzamientos ? limpiar(`${texto(e.title)} launches on Product Hunt: ${limpiar(texto(e.content).match(/<p>([\s\S]*?)<\/p>/i)?.[1] ?? bajada(e), 140)}`, 200) : limpiar(texto(e.title), 200),
       url: link,
       fecha: fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString() : undefined,
       // Si el feed trae la nota entera, la bajada es su primer párrafo (no los epígrafes de las fotos).
@@ -262,7 +263,7 @@ export async function leerTodo(opciones: { horas: number; temas?: Tema[] }): Pro
     if (!quiere(f.tema)) continue;
     tareas.push({
       fuente: f.nombre,
-      correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: opciones.horas > 200 ? 60 : opciones.horas > 48 ? 30 : 10, primaria: f.primaria }),
+      correr: () => leerFeed(f.nombre, f.url, f.tema, { desde, max: opciones.horas > 200 ? 60 : opciones.horas > 48 ? 30 : 10, primaria: f.primaria, lanzamientos: f.lanzamientos }),
     });
   }
   for (const b of BLUESKY) {

@@ -25,6 +25,26 @@ export const CLIENTE = String.raw`
   var $vista = document.getElementById("vista");
   var movil = window.matchMedia("(max-width:900px)").matches;
   var quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // La trama de las fotos: el ruido que la hace hervir se para con movimiento reducido o con la pestaña
+  // oculta. Al sacar el mouse de una foto, la trama se vuelve a armar (la clase "arma" corre el desarme al revés).
+  (function () {
+    var tr = document.getElementById("trama-svg");
+    function parar() { if (tr && tr.pauseAnimations) { if (quieto || document.hidden) tr.pauseAnimations(); else tr.unpauseAnimations(); } }
+    parar();
+    document.addEventListener("visibilitychange", parar);
+    document.addEventListener("mouseout", function (ev) {
+      var d = ev.target && ev.target.closest ? ev.target.closest(".img.doble") : null;
+      if (!d || (ev.relatedTarget && d.contains(ev.relatedTarget))) return;
+      var r = d.querySelector("img.rojo");
+      if (!r) return;
+      r.classList.remove("arma");
+      void r.offsetWidth;
+      r.classList.add("arma");
+    });
+    document.addEventListener("animationend", function (ev) {
+      if (ev.target && ev.target.classList && ev.target.classList.contains("arma")) ev.target.classList.remove("arma");
+    }, true);
+  })();
 
   function lang() { return raiz.dataset.lang === "en" ? "en" : "es"; }
   function L(es, en) { return lang() === "en" ? en : es; }
