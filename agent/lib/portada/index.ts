@@ -89,7 +89,7 @@ export function notasDeEdiciones(eds: Edicion[]): NotaEdicion[] {
 
 // Filtro de trama para las fotos de las listas: pasa la imagen a gris, la compara contra una matriz
 // de Bayer 4×4 (celdas de 1 px) y la pinta en puntos rojos sobre un rojo casi negro. Valores elegidos por
-// el estudio con la herramienta de ajuste (10/12/2026): contraste 1,90, brillo +0,17, blancos 0,86 y ruido 0,31.
+// el estudio con la herramienta de ajuste (10/12/2026): contraste 2,25, brillo +0,09, blancos 0,79 y ruido 0,38.
 // Al abrir la nota, la foto se ve completa.
 // En reposo la trama hierve apenas: un ruido fino, que cambia cinco veces por segundo, mueve el umbral de
 // los puntos que están en el borde. Con movimiento reducido, o con la pestaña oculta, se queda quieta.
@@ -105,11 +105,11 @@ const PATRON =
 const TRAMA = `<svg id="trama-svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <filter id="trama" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
   <feColorMatrix type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 0 1"/>
-  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0 0.437 0.86 0.86"/><feFuncG type="table" tableValues="0 0 0.437 0.86 0.86"/><feFuncB type="table" tableValues="0 0 0.437 0.86 0.86"/></feComponentTransfer>
+  <feComponentTransfer result="gris"><feFuncR type="table" tableValues="0 0 0.314 0.79 0.79"/><feFuncG type="table" tableValues="0 0 0.314 0.79 0.79"/><feFuncB type="table" tableValues="0 0 0.314 0.79 0.79"/></feComponentTransfer>
   <feImage href="${PATRON}" x="0" y="0" width="4" height="4" preserveAspectRatio="none" result="celda"/>
   <feTile in="celda" result="patron"/>
   <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="1" result="ruido"><animate attributeName="seed" values="1;2;3;4;5;6" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence>
-  <feComposite in="gris" in2="ruido" operator="arithmetic" k2="1" k3="0.31" k4="-0.155" result="gris2"/>
+  <feComposite in="gris" in2="ruido" operator="arithmetic" k2="1" k3="0.38" k4="-0.19" result="gris2"/>
   <feComposite in="gris2" in2="patron" operator="arithmetic" k2="1" k3="-1" k4="0.5"/>
   <feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>
   <feColorMatrix type="matrix" values="0.93 0 0 0 0.07  0.22 0 0 0 0.016  0.08 0 0 0 0  0 0 0 0 1"/>
