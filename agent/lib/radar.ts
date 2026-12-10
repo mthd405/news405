@@ -86,6 +86,8 @@ export interface Radar {
   duenos: Record<string, Dueno>;
   trad_en?: Record<string, string>; // los datos escritos en castellano, en inglés (los traduce el traductor)
   // El título y el artículo de cada hilo, escritos por el agente de los hilos (ver lib/hilos.ts).
+  // Los hilos que encontró el conector (Haiku), además de los fijos de hilos.ts: notas por url.
+  hilos_ia?: Array<{ id: string; es: string; en: string; urls: string[] }>;
   hilos_escritos?: Record<string, { es: { titulo: string; parrafos: string[] }; en: { titulo: string; parrafos: string[] } }>;
 }
 
@@ -230,7 +232,7 @@ export async function radarGuardado(horas: number, forzar = false, fondo?: (p: P
     await aplicarRedaccion(d, horas);
     // Los hilos: lo que el agente ya escribió se suma siempre; escribir hilos nuevos, solo desde el schedule.
     const { armarHilos, escribirHilos } = await import("./hilos");
-    const escritos = await escribirHilos(armarHilos(d.notas), horas, escribir).catch(() => ({}));
+    const escritos = await escribirHilos(armarHilos(d.notas, d.hilos_ia), horas, escribir).catch(() => ({}));
     d.hilos_escritos = Object.fromEntries(Object.entries(escritos).map(([id, w]) => [id, { es: w.es, en: w.en }]));
     await escribirJSON(clave, d).catch((e) => console.error(`[news_405] no se pudo guardar ${clave}`, e));
     return d;
@@ -284,7 +286,15 @@ export function completarFormato(n: Nota): void {
 export async function aplicarRedaccion(d: Radar, horas: number): Promise<void> {
   const { leerEditadas, leerOrden, leerTraducciones, leerTitulares, hash, vozMala } = await import("./editor");
   // (vozMala: lo editado que habla como la empresa, con emojis o como publicidad no se muestra)
-  const [ed, orden, trad, tits] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones(), leerTitulares()]);
+  const { leerConexiones } = await import("./conector");
+  const [ed, orden, trad, tits, con] = await Promise.all([leerEditadas(), leerOrden(), leerTraducciones(), leerTitulares(), leerConexiones()]);
+  // El conector: la ciudad de las notas que no tenían, y los hilos que encontró (con al menos dos notas del período).
+  for (const n of d.notas) {
+    const c = !n.lugar || n.motivo_lugar === "lo ubicó la redacción" ? con?.lugares[n.url] : undefined;
+    if (c && CIUDADES[c]) { n.lugar = CIUDADES[c]; n.motivo_lugar = "lo ubicó la redacción"; }
+  }
+  const urls = new Set(d.notas.filter((n) => n.portada || n.ampliada || (n.curada0 ?? 0) >= 1).map((n) => n.url));
+  d.hilos_ia = (con?.hilos ?? []).map((h) => ({ ...h, urls: h.urls.filter((u) => urls.has(u)) })).filter((h) => h.urls.length >= 2);
   for (const n of d.notas) {
     // Se parte siempre de lo que decidió la curaduría: así se puede volver a aplicar sobre lo guardado.
     if (n.curada0 === undefined) n.curada0 = n.portada ? 2 : n.ampliada ? 1 : 0;
@@ -389,7 +399,7 @@ export async function reaplicarRedaccion(): Promise<void> {
   const { armarHilos, escribirHilos } = await import("./hilos");
   for (const { horas, d } of await radaresGuardados()) {
     await aplicarRedaccion(d, horas);
-    const escritos = await escribirHilos(armarHilos(d.notas), horas).catch(() => ({}));
+    const escritos = await escribirHilos(armarHilos(d.notas, d.hilos_ia), horas).catch(() => ({}));
     d.hilos_escritos = Object.fromEntries(Object.entries(escritos).map(([id, w]) => [id, { es: w.es, en: w.en }]));
     await escribirJSON(claveRadar(horas), d).catch((e) => console.error(`[news_405] no se pudo guardar ${claveRadar(horas)}`, e));
   }

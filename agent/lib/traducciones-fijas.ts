@@ -320,6 +320,7 @@ export function traducirFormula(s: string, fijas: Record<string, string>): strin
   if (m) return `${m[1]} is based in ${c(m[2])}`;
   m = s.match(/^quien lo publica está en (.+)$/);
   if (m) return `the poster is based in ${c(m[1])}`;
+  if (s === "lo ubicó la redacción") return "placed by the newsroom";
   if (/ \(la empresa\)$/.test(s)) return empresaMisma(s);
   return null;
 }

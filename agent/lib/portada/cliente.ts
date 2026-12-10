@@ -163,6 +163,7 @@ export const CLIENTE = String.raw`
     if ((m = /^pasa en (.+)$/.exec(s))) return "happens in " + (t[m[1]] || m[1]);
     if ((m = /^(.+) tiene sede en (.+)$/.exec(s))) return m[1] + " is based in " + (t[m[2]] || m[2]);
     if ((m = /^quien lo publica está en (.+)$/.exec(s))) return "the poster is based in " + (t[m[1]] || m[1]);
+    if (s === "lo ubicó la redacción") return "placed by the newsroom";
     if (/ \(la empresa\)$/.test(s)) return s.replace(/ \(la empresa\)$/, " (the company)");
     return s;
   }
@@ -505,21 +506,34 @@ export const CLIENTE = String.raw`
       resto.forEach(function (n) { if (otras.length < 4) sumar(n, otras); });
       if (curadas.length < 2 && curadas.length + otras.length < 3) return;
       curadas.sort(function (a, b) { return (b.ed ? 99 : b.puntaje) - (a.ed ? 99 : a.puntaje); });
-      var mias = curadas.concat(otras).slice(0, 10);
-      // Las ciudades del hilo en el orden en que pasaron las noticias: el globo las une una tras otra.
-      var porCiudad = {}, ciudades = [], recorrido = [];
-      mias.slice().sort(function (a, b) { return Date.parse(a.fecha || 0) - Date.parse(b.fecha || 0); }).forEach(function (n) {
-        if (!n.lugar) return;
-        var k = n.lugar.ciudad;
-        if (!porCiudad[k]) { porCiudad[k] = { lugar: n.lugar, n: 0 }; ciudades.push(porCiudad[k]); }
-        porCiudad[k].n++;
-        if (!recorrido.length || recorrido[recorrido.length - 1].ciudad !== k) recorrido.push(n.lugar);
-      });
-      out.push({ id: h.id, nombre: L(h.es, h.en), notas: mias, curadas: curadas.length, ciudades: ciudades.slice().sort(function (a, b) { return b.n - a.n; }), recorrido: recorrido });
+      out.push(armarHilo(h.id, L(h.es, h.en), curadas.concat(otras).slice(0, 10), curadas.length));
+    });
+    // Los hilos que encontró el conector (Haiku): sus notas por url, si están en el período. Si todas sus
+    // notas ya están juntas en un hilo fijo, no se repite.
+    var porId = {};
+    notas.forEach(function (n) { porId[n.id] = n; });
+    ((R && R.hilos_ia) || []).forEach(function (h) {
+      var mias = [], vistos = {};
+      h.urls.forEach(function (u) { var n = porId[idDeUrl(u)]; if (n && !vistos[n.cruce || n.id]) { vistos[n.cruce || n.id] = 1; mias.push(n); } });
+      if (mias.length < 2) return;
+      if (out.some(function (o) { return mias.every(function (n) { return o.notas.some(function (x) { return x.id === n.id; }); }); })) return;
+      out.push(armarHilo(h.id, L(h.es, h.en), mias, mias.length));
     });
     out.sort(function (a, b) { return b.curadas - a.curadas || b.notas.length - a.notas.length; });
-    _hilos = { R: R, per: PERIODO, lang: lang(), val: out.slice(0, 18) };
+    _hilos = { R: R, per: PERIODO, lang: lang(), val: out.slice(0, 24) };
     return _hilos.val;
+  }
+  // Un hilo con sus ciudades, en el orden en que pasaron las noticias: el globo las une una tras otra.
+  function armarHilo(id, nombre, mias, cuantas) {
+    var porCiudad = {}, ciudades = [], recorrido = [];
+    mias.slice().sort(function (a, b) { return Date.parse(a.fecha || 0) - Date.parse(b.fecha || 0); }).forEach(function (n) {
+      if (!n.lugar) return;
+      var k = n.lugar.ciudad;
+      if (!porCiudad[k]) { porCiudad[k] = { lugar: n.lugar, n: 0 }; ciudades.push(porCiudad[k]); }
+      porCiudad[k].n++;
+      if (!recorrido.length || recorrido[recorrido.length - 1].ciudad !== k) recorrido.push(n.lugar);
+    });
+    return { id: id, nombre: nombre, notas: mias, curadas: cuantas, ciudades: ciudades.slice().sort(function (a, b) { return b.n - a.n; }), recorrido: recorrido };
   }
   function hilosDeNota(n) {
     return hilosActuales().filter(function (h) { return h.notas.some(function (x) { return x.id === n.id; }); });
@@ -584,11 +598,11 @@ export const CLIENTE = String.raw`
         "<small>" + h.notas.length + L(" noticias", " stories") + (h.ciudades.length ? " · " + h.ciudades.slice(0, 4).map(function (c) { return esc(tr(c.lugar.ciudad)); }).join(", ") : "") + "</small></a>";
     }).join("") + "</div>";
   }
-  // En cada nota: con qué otras noticias del período está conectada.
+  // Al pie de cada nota: con qué otras noticias del período está conectada, hilo por hilo.
   function conexiones(n) {
-    var hs = hilosDeNota(n);
+    var hs = R ? hilosDeNota(n) : [];
     if (!hs.length) return "";
-    return "<h2>" + L("Conectada con", "Connected to") + '</h2><div class="conexiones">' + hs.slice(0, 3).map(function (h) {
+    return "<h2>" + L("Conexiones", "Connections") + '</h2><p class="nota-h">' + L("Otras noticias del período conectadas con esta. Cada hilo abre la historia completa.", "Other stories from this period connected to this one. Each thread opens the full story.") + '</p><div class="conexiones">' + hs.slice(0, 4).map(function (h) {
       var otras = h.notas.filter(function (x) { return x.id !== n.id; }).slice(0, 4);
       return '<div class="conexion"><a class="hilo-nombre" href="' + hrefHilo(h.id) + '"><span class="hilo-ico" aria-hidden="true"></span>' + esc(h.nombre) +
         "<small>" + h.notas.length + L(" noticias", " stories") + "</small></a>" +
@@ -844,6 +858,7 @@ export const CLIENTE = String.raw`
       o.involucrados.map(function (x) { return "<li><b>" + esc(x.nombre) + "</b><span>" + esc(x.rol) + "</span></li>"; }).join("") + "</ul>";
     if (o.quien) h += "<h2>" + L("Quién la publica", "Who publishes it") + "</h2>" + o.quien;
     if (o.donde) h += "<h2>" + L("Dónde", "Where") + '</h2><p class="nota-h">' + o.donde + "</p>";
+    if (o.nota) h += conexiones(o.nota);
     return h + "</article>";
   }
 
@@ -858,6 +873,7 @@ export const CLIENTE = String.raw`
     var fuentes = cruce ? cruce.fuentes : [n.fuente];
     var resto = fuentes.filter(function (f) { return !(n.quien && f === n.fuente); });
     return formatoNota({
+      nota: n,
       meta: metaNota(n),
       titulo: esc(tit(n)),
       imagen: imagen(n.imagen, "oficial"),
@@ -1047,6 +1063,7 @@ export const CLIENTE = String.raw`
           esc(dominio(f.url)) + (f.interes ? " · " + esc(tr(f.interes)) : "") + (primero ? L(" · la publicó primero", " · first to publish") : "") + "</small></li>";
       }).join("") + "</ul>";
     var h = formatoNota({
+      nota: { id: e.id },
       meta: (D.prueba ? avisoPrueba().replace('class="prueba"', 'class="prueba" style="margin:0 0 20px"') : "") +
         '<div class="meta"><span class="ed">' + esc(tr(e.kicker)) + "</span><span>" + L("Edición ", "Issue ") + tres(e.edicion) + "</span><span>" + esc(tr(e.lugar.ciudad)) + "</span></div>",
       titulo: bi(e.titulo),
@@ -1098,6 +1115,7 @@ export const CLIENTE = String.raw`
     var aside = document.querySelector(".globo");
     function aviso(es, en) { aside.insertAdjacentHTML("beforeend", '<div class="aviso">' + L(es, en) + "</div>"); }
 
+    var hud = { t: 0, txt: "", alcance: "", el: document.getElementById("hud-coord") };
     var g = crearGlobo({
       contenedor: document.getElementById("mapa"), quieto: quieto, movil: movil,
       fuente: getComputedStyle(raiz).getPropertyValue("--mono"),
@@ -1118,7 +1136,18 @@ export const CLIENTE = String.raw`
         if (x + 290 > innerWidth) x = ev.clientX - 290;
         tip.style.left = x + "px"; tip.style.top = ev.clientY + 14 + "px"; tip.style.display = "block";
       },
-      alFallar: function () { aviso("No se pudo cargar el mapa del mundo.", "The world map could not load."); }
+      alFallar: function () { aviso("No se pudo cargar el mapa del mundo.", "The world map could not load."); },
+      // Las coordenadas del centro del globo y el zoom, arriba a la derecha, como en el video.
+      alMirar: function (lat, lon, k) {
+        var ahora = Date.now();
+        if (ahora - hud.t < 120) return;
+        hud.t = ahora;
+        var f = function (v, w) { return ("000" + Math.abs(v).toFixed(3)).slice(-w); };
+        var d = new Date(), utc = d.toISOString().slice(0, 16).replace("T", " ");
+        var txt = "LAT <b>" + f(lat, 6) + (lat >= 0 ? "N" : "S") + "</b>  LON <b>" + f(lon, 7) + (lon >= 0 ? "E" : "W") + "</b>\n" +
+          "ZOOM <b>" + k.toFixed(2) + "×</b>  " + utc + " UTC\n" + hud.alcance;
+        if (txt !== hud.txt) { hud.txt = txt; hud.el.innerHTML = txt; }
+      }
     });
     document.querySelectorAll("[data-zoom]").forEach(function (b) {
       b.addEventListener("click", function () { g.zoom(Number(b.dataset.zoom)); });
@@ -1205,6 +1234,17 @@ export const CLIENTE = String.raw`
         return { id: h.id, nombre: h.nombre, n: h.notas.length, lineas: ls, nodos: nodos };
       }), hiloSel, VER_HILOS || r.tema === "hilos");
       var conHilos = VER_HILOS || !!elegido || r.tema === "hilos";
+      // El alcance del mapa (recorte y ampliada) y los hilos del período, numerados, arriba a la izquierda.
+      hud.alcance = L("Recorte + ampliada · ", "Cut + extended · ") + "<b>" + notas.length + "</b>" + L(" noticias", " stories");
+      hud.txt = "";
+      var nomPer = { hoy: L("hoy", "today"), semana: L("semana", "week"), mes: L("mes", "month") }[PERIODO] || "";
+      var cuantos = conHilos ? 5 : 3, top = hs.slice(0, cuantos);
+      if (elegido && top.indexOf(elegido) < 0) top = top.slice(0, cuantos - 1).concat([elegido]);
+      document.getElementById("hud-hilos").innerHTML = hs.length ? '<span class="cab">' + hs.length + L(hs.length === 1 ? " hilo · " : " hilos · ", hs.length === 1 ? " thread · " : " threads · ") + esc(nomPer) + "</span><ol>" +
+        top.map(function (h) {
+          var cs = h.ciudades.slice(0, 2).map(function (c) { return esc(tr(c.lugar.ciudad)); }).join(" — ");
+          return '<li><a href="' + hrefHilo(h.id) + '"' + (h.id === hiloSel ? ' aria-current="true"' : "") + "><span>" + ("0" + (hs.indexOf(h) + 1)).slice(-2) + "</span><span>" + esc(h.nombre) + '</span><span class="cs">' + cs + "</span></a></li>";
+        }).join("") + "</ol>" : "";
       var boton = document.getElementById("ver-hilos");
       boton.setAttribute("aria-pressed", String(conHilos));
       document.getElementById("c-hilos").textContent = hs.length || "";

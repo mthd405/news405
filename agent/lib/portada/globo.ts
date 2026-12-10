@@ -357,57 +357,87 @@ function crearGlobo(o) {
     ctx.setLineDash([]);
     pintarHilos(t || 0);
 
-    // Noticias por ciudad: una mira chica, como un radar: un disco que crece con la cantidad, con el
-    // centro calado y un anillo fino alrededor; con tres o más noticias, un segundo anillo punteado.
-    // Separada del semitono por un filo negro. Blanca si alguna llegó a portada, gris si no; roja la de
-    // la edición y la elegida.
-    var rotulos = [], marcas = [], deEdicion = {};
+    // Noticias por ciudad, como en el video: un punto chico con su nombre y la cantidad al lado. Donde
+    // pesan más noticias, anillos de radar alrededor (uno con 2, dos con 4, tres con 8). Blanco si alguna
+    // llegó al recorte, gris si está solo en la ampliada. La ciudad elegida y la de la edición, en rojo, con
+    // una mira de esquinas, su número de seguimiento y sus coordenadas.
+    var rotulos = [], marcas = [], deEdicion = {}, ROJO = "#ff2400";
     edicion.forEach(function (e, i) { deEdicion[e.lat.toFixed(1) + "," + e.lon.toFixed(1)] = i; });
     var conEdicion = function (c) { return deEdicion[c.lat.toFixed(1) + "," + c.lon.toFixed(1)]; };
-    ciudades.forEach(function (c) {
+    var radar = function (x, y, n, color) {
+      var k = n >= 8 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0;
+      for (var a = 1; a <= k; a++) {
+        if (a === k && k > 1) ctx.setLineDash([2, 3]);
+        circulo(x, y, 3 + 5.5 * a, null, color, 1);
+        ctx.setLineDash([]);
+      }
+      return 3 + 5.5 * k;
+    };
+    var miras = [];
+    ciudades.forEach(function (c, i) {
       var q = proyectar(c.lon, c.lat); if (!q) return;
-      var r = Math.min(10, 3.6 + 1.3 * Math.sqrt(c.n)), activa = c.ciudad === resaltada, ed = conEdicion(c) !== undefined;
-      var tono = activa || ed ? "#ff2400" : c.p ? "#f4f4f2" : "#8c8c8c", aro = activa || ed ? "#ff2400" : c.p ? "rgba(244,244,242,0.55)" : "rgba(140,140,140,0.55)";
-      var fuera = r + (c.n >= 3 ? 10 : 5);
-      circulo(q.x, q.y, r + 3, "#000");
-      circulo(q.x, q.y, r, tono);
-      circulo(q.x, q.y, Math.max(1.2, r * 0.36), "#000");
-      circulo(q.x, q.y, r + 5, null, aro, 1);
-      if (c.n >= 3) { ctx.setLineDash([2, 3]); circulo(q.x, q.y, r + 10, null, aro, 1); ctx.setLineDash([]); }
+      var activa = c.ciudad === resaltada || (sel && sel.ciudad === c.ciudad), ed = conEdicion(c) !== undefined;
+      var tono = activa || ed ? ROJO : c.p ? "#f4f4f2" : "#9a9a98";
+      var aro = activa || ed ? "rgba(255,36,0,0.6)" : c.p ? "rgba(244,244,242,0.42)" : "rgba(154,154,152,0.4)";
+      var fuera = Math.max(6, radar(q.x, q.y, c.n, aro));
+      circulo(q.x, q.y, 4.4, "#000");
+      circulo(q.x, q.y, 2.8, tono);
       marcas.push([q.x - fuera, q.y - fuera, q.x + fuera, q.y + fuera]);
-      blancos.push({ x: q.x, y: q.y, r: fuera + 2, tipo: "ciudad", d: c });
-      if (c.n >= 2 || activa || ed) rotulos.push({ x: q.x + fuera + 4, y: q.y, nombre: c.nombre || c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
+      blancos.push({ x: q.x, y: q.y, r: fuera + 3, tipo: "ciudad", d: c });
+      if (activa) miras.push({ q: q, c: c, i: i });
+      rotulos.push({ x: q.x + 8, y: q.y, nombre: c.nombre || c.ciudad, n: String(c.n), peso: c.n + (activa ? 1000 : 0) + (ed ? 50 : 0), activa: activa, ed: ed });
     });
-    // Las notas de la edición en un lugar sin otras noticias: solo el punto rojo con su anillo.
+    // Las notas de la edición en un lugar sin otras noticias: el punto rojo con un anillo.
     edicion.forEach(function (e, i) {
       var q = proyectar(e.lon, e.lat); if (!q) return;
       blancos.push({ x: q.x, y: q.y, r: 10, tipo: "edicion", d: e, i: i });
       var suelta = !ciudades.some(function (c) { return conEdicion(c) === i; });
-      if (suelta) { circulo(q.x, q.y, 7.5, "#000"); circulo(q.x, q.y, 4.6, "#ff2400"); circulo(q.x, q.y, 1.6, "#000"); circulo(q.x, q.y, 9.6, null, "#ff2400", 1); }
+      if (suelta) { circulo(q.x, q.y, 4.4, "#000"); circulo(q.x, q.y, 2.8, ROJO); circulo(q.x, q.y, 8.5, null, "rgba(255,36,0,0.6)", 1); }
     });
-    if (sel) { var q = proyectar(sel.lon, sel.lat); if (q) circulo(q.x, q.y, 14, null, "#ff2400", 1.5); }
+    if (sel && !miras.length) { var qs = proyectar(sel.lon, sel.lat); if (qs) miras.push({ q: qs, c: sel, i: -1 }); }
+
+    // La mira: líneas finas que cruzan el globo, esquinas alrededor del punto, el número de seguimiento
+    // con las coordenadas arriba y el nombre con las coordenadas abajo.
+    ctx.font = "500 10px " + o.fuente; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    miras.forEach(function (m) {
+      var x = Math.round(m.q.x) + 0.5, y = Math.round(m.q.y) + 0.5, L = 13, t2 = 5;
+      ctx.strokeStyle = "rgba(255,36,0,0.28)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(lado, y); ctx.moveTo(x, 0); ctx.lineTo(x, lado); ctx.stroke();
+      ctx.strokeStyle = ROJO; ctx.lineWidth = 1.4; ctx.beginPath();
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s) {
+        ctx.moveTo(x + s[0] * L, y + s[1] * (L - t2)); ctx.lineTo(x + s[0] * L, y + s[1] * L); ctx.lineTo(x + s[0] * (L - t2), y + s[1] * L);
+      });
+      ctx.stroke();
+      var coord = Math.abs(m.c.lat).toFixed(2) + (m.c.lat >= 0 ? "N " : "S ") + ("00" + Math.abs(m.c.lon).toFixed(2)).slice(-6) + (m.c.lon >= 0 ? "E" : "W");
+      var tag = (m.i >= 0 ? "TRK " + ("0" + (m.i + 1)).slice(-2) + " · " : "") + coord;
+      var w = ctx.measureText(tag).width + 10, tx = Math.min(lado - w - 2, x - L), ty = y - L - 13;
+      ctx.fillStyle = "rgba(0,0,0,0.85)"; ctx.fillRect(tx, ty - 7, w, 14);
+      ctx.strokeStyle = ROJO; ctx.lineWidth = 1; ctx.strokeRect(tx + 0.5, ty - 6.5, w - 1, 13);
+      ctx.fillStyle = ROJO; ctx.fillText(tag, tx + 5, ty);
+      marcas.push([tx, ty - 7, tx + w, ty + 7], [x - L, y - L, x + L, y + L]);
+    });
 
     // Rótulos sin pisarse entre sí ni con los marcadores: primero los de más noticias. El nombre en
-    // gris claro y la cantidad en gris, con un halo negro para leerse sobre el semitono.
-    ctx.font = "500 12.5px " + o.fuente;
-    ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    var ocupado = marcas.slice(), puestos = 0, maximo = estado.k < 1.5 ? 6 : 30;
+    // blanco y la cantidad en gris, con un halo negro para leerse sobre el semitono.
+    ctx.font = "500 11px " + o.fuente;
+    var ocupado = marcas.slice(), puestos = 0, maximo = estado.k < 1.5 ? 8 : 30;
     rotulos.sort(function (a, b) { return b.peso - a.peso; }).forEach(function (r) {
       if (puestos >= maximo) return;
-      var w1 = ctx.measureText(r.nombre).width, w = w1 + 6 + ctx.measureText(r.n).width, caja = [r.x - 2, r.y - 8, r.x + w + 2, r.y + 8];
+      var w1 = ctx.measureText(r.nombre).width, w = w1 + 5 + ctx.measureText(r.n).width, caja = [r.x - 1, r.y - 7, r.x + w + 1, r.y + 7];
       if (caja[2] > lado - 4) return;
       for (var i = 0; i < ocupado.length; i++) {
         var b = ocupado[i];
-        // El marcador propio no cuenta.
-        if (b[2] < r.x && r.x - b[2] < 10 && b[1] < r.y && b[3] > r.y) continue;
+        // El marcador propio (y su radar) no cuenta.
+        if (b[0] < r.x && b[2] > r.x - 10 && b[1] < r.y && b[3] > r.y && Math.abs((b[0] + b[2]) / 2 - (r.x - 8)) < 1) continue;
         if (caja[0] < b[2] && caja[2] > b[0] && caja[1] < b[3] && caja[3] > b[1]) return;
       }
       ocupado.push(caja); puestos++;
-      ctx.lineWidth = 4.5; ctx.strokeStyle = "#000";
-      ctx.strokeText(r.nombre, r.x, r.y); ctx.strokeText(r.n, r.x + w1 + 6, r.y);
-      ctx.fillStyle = r.activa || r.ed ? "#ff2400" : "#e6e6e4"; ctx.fillText(r.nombre, r.x, r.y);
-      ctx.fillStyle = r.activa || r.ed ? "#ff7a5c" : "#7a7a78"; ctx.fillText(r.n, r.x + w1 + 6, r.y);
+      ctx.lineWidth = 4; ctx.strokeStyle = "#000";
+      ctx.strokeText(r.nombre, r.x, r.y); ctx.strokeText(r.n, r.x + w1 + 5, r.y);
+      ctx.fillStyle = r.activa || r.ed ? ROJO : "#ececea"; ctx.fillText(r.nombre, r.x, r.y);
+      ctx.fillStyle = r.activa || r.ed ? "#ff7a5c" : "#8a8a88"; ctx.fillText(r.n, r.x + w1 + 5, r.y);
     });
+    if (o.alMirar) o.alMirar(estado.lat, ((estado.lon % 360) + 540) % 360 - 180, estado.k);
   }
 
   // El hilo más cerca del puntero (a menos de 10 px de un tramo o de un anillo), o null.

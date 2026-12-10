@@ -106,6 +106,24 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .globo .rotulo{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:12px;color:var(--mute)}
 .globo .rotulo b{color:var(--texto);font-weight:500}
 .esfera{position:relative}
+/* El marco del globo, como en el video: esquinas rojas, y encima los paneles de hilos y coordenadas. */
+.esfera::after{content:"";position:absolute;inset:0;pointer-events:none;--c:var(--rojo);
+  background:linear-gradient(var(--c),var(--c)) 0 0/9px 1px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/1px 9px no-repeat,
+  linear-gradient(var(--c),var(--c)) 100% 0/9px 1px no-repeat,linear-gradient(var(--c),var(--c)) 100% 0/1px 9px no-repeat,
+  linear-gradient(var(--c),var(--c)) 0 100%/9px 1px no-repeat,linear-gradient(var(--c),var(--c)) 0 100%/1px 9px no-repeat,
+  linear-gradient(var(--c),var(--c)) 100% 100%/9px 1px no-repeat,linear-gradient(var(--c),var(--c)) 100% 100%/1px 9px no-repeat}
+.hud{position:absolute;z-index:2;font-family:var(--mono);font-size:9.5px;line-height:1.5;letter-spacing:.03em;text-transform:uppercase;pointer-events:none}
+.hud-izq{top:8px;left:8px;max-width:calc(100% - 16px)}
+.hud-der{bottom:8px;left:8px;color:var(--dim);white-space:pre;text-shadow:0 0 3px #000,0 0 3px #000}
+.hud-der b{color:var(--rojo);font-weight:500}
+.hud-izq .cab{display:inline-block;background:#000;color:var(--texto);padding:0 5px;margin-bottom:3px}
+.hud-izq ol{list-style:none;margin:0;padding:0}
+.hud-izq a{pointer-events:auto;display:grid;grid-template-columns:2.2em auto 1fr;gap:0 1em;align-items:baseline;color:var(--rojo);background:rgba(0,0,0,.82);padding:0 5px;margin-bottom:1px;width:max-content;max-width:100%}
+.hud-izq a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hud-izq a .cs{color:var(--dim)}
+.hud-izq a:hover{color:var(--texto)}
+.hud-izq a[aria-current]{background:var(--rojo);color:#000}
+.hud-izq a[aria-current] .cs{color:#000}
 #mapa{width:100%;aspect-ratio:1;touch-action:pan-y}
 #mapa canvas{display:block;cursor:grab}
 .zoom{position:absolute;right:0;bottom:0;display:flex;flex-direction:column;gap:2px}
@@ -114,6 +132,7 @@ main{min-width:0;border-right:1px solid var(--linea);min-height:calc(100dvh - va
 .globo .ley{display:flex;gap:16px;font-family:var(--mono);font-size:11.5px;color:var(--mute)}
 .globo .ley i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--texto);margin-right:6px;vertical-align:0}
 .globo .ley i.h{width:16px;height:0;border-radius:0;background:none;border-top:1px dashed var(--texto);vertical-align:3px}
+.globo .ley i.a{background:#9a9a98}
 .globo .ley i.r{background:var(--rojo);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--rojo);margin:0 9px 0 3px}
 .ciudades{list-style:none;border-top:1px solid var(--linea);font-family:var(--mono);font-size:12px}
 .ciudades a{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--linea);color:var(--dim)}
@@ -433,6 +452,7 @@ body.con-dialogo{overflow:hidden}
   .app{grid-template-columns:minmax(0,1fr)}
   .globo{position:relative;top:auto;height:auto;order:-1;border-bottom:1px solid var(--linea);padding:12px var(--pad)}
   .esfera{max-width:240px;margin:0 auto;width:100%}
+  .hud{display:none}
   .globo .ley{display:none}
   .ciudades,.globo .credito{display:none}
   main{border-right:0}

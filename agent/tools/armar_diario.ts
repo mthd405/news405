@@ -7,6 +7,7 @@
 //   2. El traductor (Haiku) pasa al inglés los datos que están escritos solo en castellano.
 //      El titulero (Haiku) escribe en castellano y en inglés el título y la bajada de las notas curadas
 //      que el editor todavía no armó: todo lo que se ve queda en el idioma del lector.
+//      El conector (Haiku) junta las noticias curadas conectadas entre sí y ubica las que no tienen ciudad.
 //   3. El redactor (Haiku) escribe los hilos que cambiaron.
 //   4. El jefe de redacción (Sonnet) ordena el recorte de hoy, solo si cambió.
 //
@@ -28,6 +29,10 @@ const OrdenSalida = z.object({ orden: z.array(z.string()), bajar: z.array(z.obje
 const TradSalida = z.object({ textos: z.array(z.object({ n: z.number(), en: z.string() })) });
 const TitVersion = z.object({ titulo: z.string(), bajada: z.string() });
 const TitSalida = z.object({ textos: z.array(z.object({ n: z.number(), es: TitVersion, en: TitVersion })) });
+const ConSalida = z.object({
+  hilos: z.array(z.object({ es: z.string(), en: z.string(), notas: z.array(z.number()) })),
+  lugares: z.array(z.object({ n: z.number(), ciudad: z.string() })),
+});
 const HiloTexto = z.object({ titulo: z.string(), parrafos: z.array(z.string()) });
 const HiloSalida = z.object({ es: HiloTexto, en: HiloTexto });
 
@@ -105,6 +110,13 @@ export default defineWorkflowTool({
       }
     }
 
+    // 2c. El conector: hilos nuevos y ciudades, solo si cambiaron las notas curadas.
+    let conexiones = 0;
+    if (t.conectar) {
+      const r = await pedir(ctx, "conector", t.conectar.mensaje, ConSalida);
+      if (r) conexiones = await guardarCon(t.conectar.firma, t.conectar.urls, t.conectar.sinCiudad, r);
+    }
+
     // 3. El redactor de hilos.
     let hilos = 0;
     for (const h of t.hilos) {
@@ -135,6 +147,7 @@ export default defineWorkflowTool({
       notas_pendientes: t.quedan,
       textos_traducidos: traducidos,
       titulares_traducidos: titulares,
+      hilos_conectados: conexiones,
       hilos_escritos: hilos,
       recorte_ordenado: ordenado,
     };
@@ -159,7 +172,7 @@ async function tareas() {
   const { radaresGuardados } = await import("../lib/radar");
   const { armarHilos, hilosPendientes } = await import("../lib/hilos");
   // Apagada hasta que se prenda a propósito: es lo único del diario que gasta modelo.
-  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], titular: [] as Array<{ url: string; firma: string; titulo: string; bajada: string; quien: string; intentos: number }>, hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }> };
+  if (process.env.REDACCION_CON_MODELO !== "1") return { buscar: [] as Array<{ url: string; largo: number; mensaje: string }>, notas: [], quedan: 0, traducir: [] as string[], titular: [] as Array<{ url: string; firma: string; titulo: string; bajada: string; quien: string; intentos: number }>, hilos: [] as Array<{ horas: number; id: string; firma: string; mensaje: string }>, conectar: null as null | { firma: string; mensaje: string; urls: string[]; sinCiudad: number[] } };
   const tope = Number(process.env.EDITOR_POR_CORRIDA ?? 60);
 
   // Las notas: primero las del recorte, después las más recientes.
@@ -226,11 +239,39 @@ async function tareas() {
       return { url: n.url, firma: hash(n.titulo), titulo: n.titulo, bajada: /\d+ puntos, \d+ comentarios|https?:\/\//.test(b) ? "" : b.slice(0, 400), quien, intentos };
     });
 
+  // El conector: las notas curadas de los tres períodos (las del mes primero), con su ciudad si la tienen.
+  const { leerConexiones } = await import("../lib/conector");
+  const { CIUDADES } = await import("../lib/lugares");
+  const vistasC = new Set<string>();
+  const curadas = [...radares]
+    .sort((a, b) => b.horas - a.horas)
+    .flatMap((r) => r.d.notas)
+    .filter((n) => (n.portada || n.ampliada) && !vistasC.has(n.url) && vistasC.add(n.url))
+    .slice(0, 160);
+  const firmaC = hash(curadas.map((n) => n.url).sort().join("|"));
+  const previas = await leerConexiones();
+  let conectar: null | { firma: string; mensaje: string; urls: string[]; sinCiudad: number[] } = null;
+  if (curadas.length >= 4 && previas?.firma !== firmaC) {
+    const sinCiudad: number[] = [];
+    const lineas = curadas.map((n, i) => {
+      const lugar = n.lugar?.ciudad ?? previas?.lugares[n.url];
+      if (!lugar) sinCiudad.push(i + 1);
+      const titulo = n.editada?.es.titulo ?? n.titular?.es.titulo ?? n.titulo;
+      return `${i + 1}. [${n.tema} · ${lugar ?? "sin ciudad"} · ${n.fuente}] ${titulo}`;
+    });
+    conectar = {
+      firma: firmaC,
+      urls: curadas.map((n) => n.url),
+      sinCiudad,
+      mensaje: `Ciudades posibles: ${Object.keys(CIUDADES).join(", ")}.\n\nNoticias:\n\n${lineas.join("\n")}`,
+    };
+  }
+
   // Los hilos que cambiaron, en los tres períodos.
   const hilos: Array<{ horas: number; id: string; firma: string; mensaje: string }> = [];
-  for (const { horas, d } of radares) for (const h of await hilosPendientes(armarHilos(d.notas), horas)) hilos.push({ horas, ...h });
+  for (const { horas, d } of radares) for (const h of await hilosPendientes(armarHilos(d.notas, d.hilos_ia), horas, Object.fromEntries((d.hilos_ia ?? []).map((h) => [h.id, { es: h.es }])))) hilos.push({ horas, ...h });
 
-  return { buscar, notas, quedan: Math.max(0, pend.length - notas.length), traducir, titular, hilos: hilos.slice(0, Number(process.env.HILOS_POR_CORRIDA ?? 8)) };
+  return { buscar, notas, quedan: Math.max(0, pend.length - notas.length), traducir, titular, hilos: hilos.slice(0, Number(process.env.HILOS_POR_CORRIDA ?? 8)), conectar };
 }
 
 // Lee los links del buscador como cualquier página. Se queda con el primero que tenga más texto que lo que
@@ -274,6 +315,28 @@ async function guardarTrad(t: Record<string, string>) {
   "use step";
   const { guardarTraducciones } = await import("../lib/editor");
   await guardarTraducciones(t);
+}
+
+// Lo del conector: hilos de 2 o más notas, con nombre, sin repetir; ciudades solo de la lista. Lo anterior
+// que no cambió se conserva (las ciudades), así no se pierde lo ubicado si una nota sale y vuelve.
+async function guardarCon(firma: string, urls: string[], sinCiudad: number[], r: z.infer<typeof ConSalida>) {
+  "use step";
+  const { leerConexiones, guardarConexiones, slug } = await import("../lib/conector");
+  const { CIUDADES } = await import("../lib/lugares");
+  const previas = await leerConexiones();
+  const sinEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}!¡]/gu, "").replace(/\s+/g, " ").trim();
+  const usados = new Set<string>();
+  const hilos = r.hilos
+    .map((h) => ({ es: sinEmoji(h.es), en: sinEmoji(h.en), urls: [...new Set(h.notas.filter((n) => Number.isInteger(n) && n >= 1 && n <= urls.length).map((n) => urls[n - 1]))] }))
+    .filter((h) => h.es && h.en && h.urls.length >= 2 && h.urls.length <= 10)
+    .map((h) => ({ ...h, id: slug(h.es) }))
+    .filter((h) => h.id.length > 3 && !usados.has(h.id) && usados.add(h.id))
+    .slice(0, 15);
+  const puede = new Set(sinCiudad);
+  const lugares: Record<string, string> = { ...(previas?.lugares ?? {}) };
+  for (const l of r.lugares) if (puede.has(l.n) && CIUDADES[l.ciudad.trim()]) lugares[urls[l.n - 1]] = l.ciudad.trim();
+  await guardarConexiones({ firma, fecha: new Date().toISOString(), hilos, lugares });
+  return hilos.length;
 }
 
 async function guardarTit(t: Record<string, { firma: string; es: { titulo: string; bajada: string }; en: { titulo: string; bajada: string }; mala?: boolean; intentos: number }>) {

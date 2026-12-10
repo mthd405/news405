@@ -64,6 +64,7 @@ export const HILOS: Hilo[] = [
 
 export interface NotaHilo {
   id: string;
+  url?: string;
   titulo: string;
   fuente: string;
   fecha?: string;
@@ -88,7 +89,8 @@ export interface HiloEscrito {
   en: { titulo: string; parrafos: string[] };
 }
 
-export function armarHilos(todas: NotaHilo[]): HiloArmado[] {
+// extra: los hilos que encontró el conector (agent/lib/conector.ts), con sus notas por url.
+export function armarHilos(todas: NotaHilo[], extra: Array<{ id: string; es: string; en: string; urls: string[] }> = []): HiloArmado[] {
   const curadas = todas.filter((n) => n.portada || n.ampliada);
   const ids = new Set(curadas.map((n) => n.id));
   const resto = todas.filter((n) => !ids.has(n.id) && n.clase === "noticia" && n.puntaje >= 2).sort((a, b) => b.puntaje - a.puntaje);
@@ -112,9 +114,19 @@ export function armarHilos(todas: NotaHilo[]): HiloArmado[] {
     mias.sort((a, b) => b.puntaje - a.puntaje);
     out.push({ id: h.id, notas: [...mias, ...otras].slice(0, 10), c: mias.length });
   }
+  // Los del conector: con al menos dos notas curadas, y que no repitan un hilo fijo (todas sus notas ya
+  // están juntas en otro hilo).
+  const porUrl = new Map(curadas.filter((n) => n.url).map((n) => [n.url as string, n]));
+  for (const h of extra) {
+    const notas = h.urls.map((u) => porUrl.get(u)).filter((n): n is NotaHilo => !!n);
+    if (notas.length < 2) continue;
+    const ids = new Set(notas.map((n) => n.id));
+    if (out.some((o) => [...ids].every((id) => o.notas.some((n) => n.id === id)))) continue;
+    out.push({ id: h.id, notas: notas.sort((a, b) => b.puntaje - a.puntaje), c: notas.length });
+  }
   return out
     .sort((a, b) => b.c - a.c || b.notas.length - a.notas.length)
-    .slice(0, 18)
+    .slice(0, 24)
     .map(({ id, notas }) => ({ id, notas }));
 }
 
@@ -130,13 +142,13 @@ export async function escribirHilos(hilos: HiloArmado[], horas: number, _escribi
 }
 
 // Los hilos que el redactor tiene que escribir o reescribir, con el mensaje para él.
-export async function hilosPendientes(hilos: HiloArmado[], horas: number): Promise<Array<{ id: string; firma: string; mensaje: string }>> {
+export async function hilosPendientes(hilos: HiloArmado[], horas: number, nombres?: Record<string, { es: string }>): Promise<Array<{ id: string; firma: string; mensaje: string }>> {
   const { leerJSON } = await import("./store");
   const guardados = (await leerJSON<Record<string, HiloEscrito>>(`hilos-escritos/${horas}.json`).catch(() => null)) ?? {};
   return hilos
     .filter((h) => guardados[h.id]?.notas !== firmaHilo(h))
     .map((h) => {
-      const def = HILOS.find((x) => x.id === h.id);
+      const def = HILOS.find((x) => x.id === h.id) ?? nombres?.[h.id];
       const notas = [...h.notas]
         .sort((a, b) => Date.parse(a.fecha ?? "0") - Date.parse(b.fecha ?? "0"))
         .map((n, i) => `${i + 1}. [${(n.fecha ?? "").slice(0, 10)} · ${n.fuente}${n.lugar ? " · " + n.lugar.ciudad : ""}] ${n.titulo}\n${(n.abstract ?? n.resumen ?? "").slice(0, 1200)}`)

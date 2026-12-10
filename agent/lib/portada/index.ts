@@ -162,10 +162,13 @@ ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
       <button type="button" id="ver-hilos" class="ver-hilos" aria-pressed="false" title="Noticias conectadas entre sí"><span class="l-es">Hilos</span><span class="l-en">Threads</span><sup id="c-hilos"></sup></button></div>
     <div class="esfera">
       <div id="mapa"></div>
+      <div class="hud hud-izq" id="hud-hilos"></div>
+      <div class="hud hud-der" id="hud-coord" aria-hidden="true"></div>
       <div class="zoom"><button type="button" data-zoom="1.5" aria-label="Acercar">+</button><button type="button" data-zoom="0.66" aria-label="Alejar">−</button></div>
     </div>
     <div class="ley">
-      <span><i></i><span class="l-es">noticias por ciudad</span><span class="l-en">stories by city</span></span>
+      <span><i></i><span class="l-es">recorte</span><span class="l-en">cut</span></span>
+      <span><i class="a"></i><span class="l-es">ampliada</span><span class="l-en">extended</span></span>
       <span><i class="r"></i><span class="l-es">edición</span><span class="l-en">issue</span></span>
       <span class="ley-hilo"><i class="h"></i><span class="l-es">hilo</span><span class="l-en">thread</span></span>
     </div>
