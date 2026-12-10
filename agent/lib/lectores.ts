@@ -64,6 +64,9 @@ export function limpiar(texto: unknown, max = 280): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
+// "Google's image model", "Cora by Canva": un lanzamiento de una empresa grande. Un plugin para Figma no.
+const GRANDES = /\b(by (google|canva|adobe|openai|anthropic|meta|apple|microsoft|nvidia|amazon|vercel|figma)|(google|canva|adobe|openai|anthropic|meta|apple|microsoft|nvidia|amazon|vercel)['’]s)\b/i;
+
 function texto(v: unknown): string {
   if (v == null) return "";
   if (typeof v === "string") return v;
@@ -170,6 +173,8 @@ export async function leerFeed(
     const fecha = fechaTxt ? new Date(fechaTxt) : undefined;
     if (fecha && !Number.isNaN(fecha.getTime()) && fecha < opciones.desde) continue;
     const link = texto(e.link) || linkAtom(e.link) || texto(e.guid);
+    // De Product Hunt solo lo chico: lo de Google, Canva o Adobe ya llega por los medios (y saldría repetido).
+    if (opciones.lanzamientos && GRANDES.test(`${texto(e.title)} ${texto(e.content)}`)) continue;
     const cuerpo = cuerpoDe(e);
     items.push({
       fuente: nombre,
