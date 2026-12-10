@@ -223,9 +223,12 @@ async function tareas() {
   const { leerTitulares, hash } = await import("../lib/editor");
   const tits = await leerTitulares();
   const vistasT = new Set<string>();
+  // También las notas de afuera del recorte que entran a un hilo: se leen en Conexiones y en el hilo.
+  const { armarHilos: hilosDe } = await import("../lib/hilos");
+  const enHilo = new Set(radares.flatMap((r) => hilosDe(r.d.notas, r.d.hilos_ia).flatMap((h) => h.notas.map((n) => n.id))));
   const titular = radares
     .flatMap((r) => r.d.notas)
-    .filter((n) => (n.portada || n.ampliada) && !n.editada)
+    .filter((n) => (n.portada || n.ampliada || enHilo.has(n.id)) && !n.editada)
     .filter((n) => !vistasT.has(n.url) && vistasT.add(n.url))
     .filter((n) => { const t = tits[n.url]; return !t || t.firma !== hash(n.titulo) || (t.mala && (t.intentos ?? 1) < 2); })
     .sort((a, b) => Number(!!b.portada) - Number(!!a.portada))
