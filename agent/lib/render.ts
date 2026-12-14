@@ -144,6 +144,7 @@ export function pagina(opciones: {
 <title>${esc(opciones.titulo)}</title>
 ${FUENTES_CSS}
 <style>${CSS}${CSS_HECHOS}</style>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script><script defer src="/_vercel/insights/script.js"></script>
 <script>
 (function(){try{var g=localStorage.getItem('news405-tema');if(g==='light'||g==='dark')document.documentElement.setAttribute('data-theme',g);
 var l=localStorage.getItem('news405-lang');if(l==='en'||l==='es'){document.documentElement.setAttribute('data-lang',l);document.documentElement.lang=l;}}catch(e){}})();

@@ -135,6 +135,7 @@ export function renderPortada(opciones: { edicion: NotaEdicion[]; prueba?: boole
 ${opciones.prueba ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <style>${ESTILOS}</style>
+${opciones.prueba ? "" : '<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script><script defer src="/_vercel/insights/script.js"></script>'}
 <script>try{var l=localStorage.getItem("news405-lang");if(l==="en"||l==="es"){document.documentElement.dataset.lang=l;document.documentElement.lang=l}}catch(e){}</script>
 </head>
 <body>
